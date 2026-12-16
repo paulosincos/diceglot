@@ -108,6 +108,21 @@ test('a result that is not a number is an error, in the middle of a formula and 
   }
 });
 
+test('of equal dice the first written stays, in every keep and drop, also after an explosion and in order', () => {
+  assert.equal(roll('2d20kh1', script(faces(20, 7, 7))).breakdown, '[7, 7d]');
+  assert.equal(roll('2d20kl1', script(faces(20, 7, 7))).breakdown, '[7, 7d]');
+  assert.equal(roll('2d20dl1', script(faces(20, 7, 7))).breakdown, '[7, 7d]');
+  assert.equal(roll('2d20dh1', script(faces(20, 7, 7))).breakdown, '[7, 7d]');
+  // The extra die of an explosion is written after the die that exploded.
+  assert.equal(roll('2d6!kh2', script(faces(6, 6, 3, 3))).breakdown, '[6!, 3, 3d]');
+  assert.equal(roll('2d6!dl1', script(faces(6, 6, 3, 3))).breakdown, '[6!, 3, 3d]');
+  // Each step acts on the dice still kept by the one before.
+  const steps = roll('4d6kh3dl1', script(faces(6, 5, 5, 5, 2)));
+  assert.equal(steps.breakdown, '[5, 5, 5d, 2d]');
+  assert.equal(steps.total, 10);
+  assert.equal(roll('4d6dh1kh2', script(faces(6, 2, 2, 2, 2))).breakdown, '[2, 2, 2d, 2d]');
+});
+
 test('standard dice: sum and breakdown', () => {
   const r = roll('2d6+3', script(faces(6, 3, 5)));
   assert.equal(r.total, 11);

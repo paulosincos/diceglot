@@ -49,8 +49,10 @@ export type Step =
   | { type: 'reroll'; times: number; targets: Target[] }
   | { type: 'unique' }
   /**
-   * `ties` says which of the equal dice stays: the first written or the last. `skipLone`: with a
-   * single die in the term at that moment (explosions and dice already dropped counted), the step does nothing.
+   * `ties` says which of the equal dice the step picks, to stay in a `keep` and to go in a `drop`: the first
+   * written or the last. Roll20 picks the first. Dice Roller always keeps the first, so a drop picks the last.
+   * `skipLone`: with a single die in the term at that moment (explosions and dice already dropped counted),
+   * the step does nothing.
    */
   | { type: 'keep' | 'drop'; which: 'high' | 'low'; count: number; ties: 'first' | 'last'; skipLone: boolean }
   /** An external modifier, with what was written after its name. The evaluator rolls the target when its turn comes. */

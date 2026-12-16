@@ -2,9 +2,7 @@
  * The Dice Roller notation against what Dice Roller 11.4.2 does, recorded in
  * fixtures/parity-diceroller-source.json: the examples of its documentation, the
  * rolls its code gives where the documentation says nothing, and the places where
- * this notation chooses the documentation over the code. An `observed` row that
- * carries a `task` is not implemented yet and runs as `todo`; the task that
- * implements it takes out the `task` field and the entry of `PASSING` if it has one.
+ * this notation chooses the documentation over the code.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,7 +15,6 @@ type Faces = number | 'F' | [number, number];
 
 interface Row {
   section?: string;
-  task?: string;
   formula: string;
   /** The dice that came out, in order: `[faces, value, value, ...]`. */
   dice: [Faces, ...number[]][];
@@ -35,9 +32,6 @@ const source = JSON.parse(readFileSync(new URL('./fixtures/parity-diceroller-sou
   observed: Row[];
   differences: Row[];
 };
-
-/** Rows with a `task` that already pass, and stay as a guard against regressions. */
-const PASSING = new Set(['2d20kl1', '2d20dh1']);
 
 /** The number that makes a die of `faces` show `value`. */
 function drawn(faces: Faces, value: number): number {
@@ -78,8 +72,7 @@ for (const row of source.documented) {
 }
 
 for (const row of source.observed) {
-  const pending = row.task !== undefined && !PASSING.has(row.formula);
-  test(`observed${row.task ? ` (${row.task})` : ''}: ${row.formula} = ${row.value}`, { todo: pending }, () => check(row));
+  test(`observed: ${row.formula} = ${row.value}`, () => check(row));
 }
 
 // Where this notation does what the documentation says and not what the code does.

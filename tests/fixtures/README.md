@@ -47,10 +47,10 @@ As fórmulas de `recorded` foram, em boa parte, geradas ao acaso. Se uma falhar,
 | Lista | Conteúdo | O teste confere |
 | --- | --- | --- |
 | `documented` | os exemplos da documentação, com dados escolhidos por nós | o total e o detalhamento, e as notas, quando há |
-| `observed` | o que o código dele dá onde a documentação se cala. `task` é a tarefa do plano que ainda vai implementar o caso; enquanto houver `task`, o teste é `todo` | o mesmo |
+| `observed` | o que o código dele dá onde a documentação se cala. | o mesmo |
 | `differences` | onde ficamos com a documentação e não com o código. `diceRoller` é só informativo, e `reason` diz o porquê | o mesmo, com o nosso resultado |
 
-Em `dice`, `[[3,5], 4]` é um dado com faces de 3 a 5 que mostra 4, e `names` alimenta o `resolve`. A tarefa que implementa um `observed` tira o `task` da linha. Cinco linhas já passam hoje e estão numa lista do teste, como proteção contra regressão.
+Em `dice`, `[[3,5], 4]` é um dado com faces de 3 a 5 que mostra 4, e `names` alimenta o `resolve`.
 
 Os dois arquivos abaixo **não são paridade com o Dice Roller**. Eles provam que nada mudou desde a herança do Dice Rolls, e só as fórmulas que uma tarefa do plano muda são regravadas.
 
