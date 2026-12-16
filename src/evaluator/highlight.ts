@@ -36,8 +36,9 @@ export function criticalOf(
 
 /**
  * The dice that color a result. An inline roll `[[...]]` is worth a finished number, so its dice do not color
- * the formula around it: `[[1d1]]+1d20` is colored by the d20 alone (`docs/plans/open-points.md` asks to check this
- * in Roll20). A formula that is nothing but an inline roll has no outside, so it is colored by the dice inside.
+ * the formula around it: `[[1d1]]+1d20` is colored by the d20 alone. The Roll20 reference does not say what Roll20 does
+ * here, so this is a choice, and this function is the one place to change it. A formula that is nothing but an
+ * inline roll has no outside, so it is colored by the dice inside.
  */
 export function coloringDice(root: Node, evaluated: Evaluated, item: RolledItem): readonly RolledDie[] {
   return root.type === 'inline' && evaluated.inside ? evaluated.inside : item.dice;

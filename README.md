@@ -34,6 +34,7 @@ The request says how to roll. Only `notation` is required:
 | --- | --- |
 | `notation` | `'roll20'`, `'diceroller'` or `'narrative'`, below. |
 | `average` | Every die counts as the average of its faces. |
+| `defaults` | `{ count, faces }`: how many dice, and how many faces, a die has when it omits them in the `diceroller` notation (`d6` has `count` dice, `3d` has `faces` faces). Each is a whole number from 1; anything else, or nothing, is 1 die and 100 faces. A saved formula and a rolled target (`3d6>1d`) read it too. The other notations never do. |
 | `random` | A function that returns a number from 0 up to, but not including, 1. `Math.random` when absent; give your own for tests. |
 | `resolve` | What a name in the formula stands for, below. |
 | `functions`, `modifiers` | The registries of functions and modifiers, below. |
@@ -45,7 +46,7 @@ The request says how to roll. Only `notation` is required:
 | Notation | Reads |
 | --- | --- |
 | `roll20` | The Roll20 notation, with our extensions. |
-| `diceroller` | The notation of the Dice Roller plugin, as it was. It does not change. |
+| `diceroller` | The notation of the Dice Roller plugin (version 11.4.2), with [a few differences](docs/syntax.md#a-notação-dice-roller). |
 | `narrative` | Genesys and Star Wars dice, such as `2g1y1p` or `3pro boo`. |
 
 Nothing chooses the notation for you. A program that wants narrative dice to work with any other notation asks `isNarrative(formula)` first:
@@ -171,6 +172,21 @@ A formula of the Roll20 notation can name a table (`1d6+[[Arms#Damage]]`). The e
 - `table(target)` gets what is written before the `|` in the link, such as `Arms#Damage`. It gives a table source, `{ error }` to fail with a text, or `undefined` when the table is not read yet.
 - A table source has `pick(random, column)`. It draws one row with a single use of `random`, and gives the cell: `{ text }`, or `{ text, formula }` when the whole cell is an inline code that rolls.
 - With no `table` in the request, a formula with a table fails with `noTables`. With `undefined`, it fails with `tableNotLoaded` and the `target`.
+
+A `[[...]]` in a formula is a table or an inline roll (`[[2d6]]`, `[[5+3]]`), and the text inside decides which: [docs/syntax.md](docs/syntax.md#rolagem-inline) has the rule. A program that has to tell them apart, for instance to split a formula at a `|`, asks the package, so there is one rule:
+
+```ts
+import { findLinks, isInlineRoll } from 'dice-parsers';
+
+isInlineRoll('2d6'); // true
+isInlineRoll('Arms#Damage|2'); // false
+findLinks('1d6+[[Arms#Damage|2]]+[[2d6]]d5');
+// [{ start: 4, end: 21, inside: 'Arms#Damage|2', roll: false }, { start: 22, end: 29, inside: '2d6', roll: true }]
+```
+
+- `isInlineRoll(inside, request?)` says whether the text between `[[` and `]]` is an inline roll. It is false for `5`, `2026-12-16` and anything with a `|` or a `#`.
+- `findLinks(text, request?)` gives the outermost `[[...]]` that are closed, in order: where each starts and ends, the text inside, and `roll`. Brackets are counted until they balance, so `[[ 3d6>[[1+3]] ]]` is one link.
+- A `request` with `functions` or `modifiers` decides with them, and without one the built-in ones decide. Only the Roll20 notation reads inline rolls.
 
 `tableNotLoaded` is the way to ask for a table, and it is never wrapped in another message. The program reads the table and rolls again **with the same random numbers**, so waiting does not change the result:
 

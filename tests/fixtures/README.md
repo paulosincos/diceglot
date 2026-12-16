@@ -67,4 +67,4 @@ Os dois arquivos abaixo **não são paridade com o Dice Roller**. Eles provam qu
 
 O sorteio de cada semente é a função `seeded` de [parity-diceroller.test.ts](../parity-diceroller.test.ts), que lê este arquivo e o próximo.
 
-[parity-diceroller-more.json](parity-diceroller-more.json) tem o mesmo formato, sem o campo `roll20`, e foi gerado com a notação Dice Roller no commit `9839e54`, com as sementes 1, 2 e 3 e, para a média, a semente 1. Cobre cada modificador, os pares de modificadores, cada condição, cada tipo de dado, quantidades calculadas, nomes, resultados infinitos e os limites. Um `value` que é `"Infinity"` ou `"NaN"` está escrito como texto, porque o JSON não tem esses números.
+[parity-diceroller-more.json](parity-diceroller-more.json) tem o mesmo formato, sem o campo `roll20`, e foi gerado com a notação Dice Roller no commit `9839e54`, com as sementes 1, 2 e 3 e, para a média, a semente 1. Cobre cada modificador, os pares de modificadores, cada condição, cada tipo de dado, quantidades calculadas, nomes, resultados infinitos (hoje são erros) e os limites.

@@ -1,5 +1,5 @@
 {
-"source": "the Dice Roller engine at commit 9839e54, rolled with the seeds 1 to 3 and, for the average, the seed 1. A value of Infinity or NaN is written as text.",
+"source": "the Dice Roller engine at commit 9839e54, rolled with the seeds 1 to 3 and, for the average, the seed 1.",
 "names": {"ataque":"1d20+5","dex":3,"dano":"2d6","forte":"dano+dex","nivel":"forte+1","fixo":"2+3","sinal":"-3","ciclo":"ciclo","quebrada":"2d6+","alvo":4,"um":"1d1","moeda":"1d2"},
 "cases": [
   {"formula":"+3","runs":[{"seed":1,"value":3,"breakdown":"+3","highlight":null},{"seed":2,"value":3,"breakdown":"+3","highlight":null},{"seed":3,"value":3,"breakdown":"+3","highlight":null}],"average":{"value":3,"breakdown":"+3","highlight":null}},

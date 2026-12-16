@@ -13,8 +13,7 @@ import { roll } from '../src/index.ts';
 import type { Outcome } from '../src/index.ts';
 
 interface Result {
-  /** Infinity and NaN are recorded as text, since JSON has no such numbers. */
-  value: number | string;
+  value: number;
   breakdown: string;
   highlight: Outcome['highlight'];
   notes?: string[];
@@ -58,9 +57,6 @@ function seen(outcome: Outcome): Result {
   return result;
 }
 
-/** A recorded `"Infinity"` or `"NaN"` is the number the engine gives. */
-const decoded = (r: Result): Result => (typeof r.value === 'string' ? { ...r, value: Number(r.value) } : r);
-
 /**
  * The text a recorded error has now. The engine no longer says where a name can be
  * found, because that depends on the program that uses them: `unknownName` is the one text that differs.
@@ -83,12 +79,12 @@ for (const [file, minimum] of Object.entries(files)) {
         const rolled = tryRoll(c.formula, { random: seeded(run.seed), resolve });
         assert.ok('outcome' in rolled, `seed ${run.seed}: ${'error' in rolled ? rolled.error.text : ''}`);
         const { seed, ...expected } = run;
-        assert.deepEqual(seen(rolled.outcome), decoded(expected), `seed ${seed}`);
+        assert.deepEqual(seen(rolled.outcome), expected, `seed ${seed}`);
       }
       if (c.average) {
         const rolled = tryRoll(c.formula, { random: seeded(1), resolve, average: true });
         assert.ok('outcome' in rolled, `average: ${'error' in rolled ? rolled.error.text : ''}`);
-        assert.deepEqual(seen(rolled.outcome), decoded(c.average), 'average');
+        assert.deepEqual(seen(rolled.outcome), c.average, 'average');
       }
     });
   }

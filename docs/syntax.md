@@ -1,8 +1,8 @@
-# Sintaxe da notação Roll20
+# Sintaxe das notações
 
 Especificação da notação Roll20, baseada na [Dice Reference do Roll20](https://help.roll20.net/hc/en-us/articles/360037773133-Dice-Reference), com **100% de [paridade](#paridade-com-o-roll20)**. O que é nosso está marcado como **extensão**. Onde a referência é omissa, o comportamento foi observado na caixa de testes da própria página, em 15/12/2026.
 
-Os [dados narrativos](#dados-narrativos), como `2g1y`, são uma notação à parte. A API do pacote está no [README](../README.md).
+Os [dados narrativos](#dados-narrativos), como `2g1y`, e a [notação Dice Roller](#a-notação-dice-roller) são notações à parte. A API do pacote está no [README](../README.md).
 
 A versão executável deste documento são os casos de [notation-cases.json](../tests/fixtures/notation-cases.json) e de [parity-roll20.json](../tests/fixtures/parity-roll20.json). Se um caso e o texto divergirem, pare e pergunte; não escolha um lado.
 
@@ -17,18 +17,19 @@ potência    := rotulado ('**' unário)?                  associa à direita; -2
 rotulado    := rótulo* primário rótulo*
 rótulo      := '[' [texto] ']'
 separador   := espaços | [espaços] '\' | (',' | ';' | ':' | '.') espaços
-primário    := dado | grupo | chamada | nome | número | tabela | '(' expr ')'
+primário    := dado | grupo | chamada | nome | número | tabela | rolagem | '(' expr ')'
 chamada     := função '(' [arg (',' arg)*] ')'
 grupo       := '{' arg (',' arg)* '}' modGrupo*
 arg         := expr
 dado        := [quantidade] 'd' faces modDado*
-quantidade  := inteiro | '(' expr ')'
-faces       := inteiro | '%' | 'F' | '(' expr ')'
+quantidade  := inteiro | '(' expr ')' | rolagem
+faces       := inteiro | '%' | 'F' | '(' expr ')' | rolagem
 nome        := [A-Za-z_][A-Za-z0-9_]*
 função      := nome ('.' nome)*
 número      := dígitos ['.' dígitos] | '.' dígitos
 tabela      := '[[' link ['|' inteiro] ']]'
 link        := [nota] ['#' ['^'] seção]                  sem '[', ']' nem '|'; a nota ou a seção é obrigatória
+rolagem     := '[[' expr ']]'                            qual `[[...]]` é rolagem e qual é tabela: veja "Rolagem inline"
 
 modDado     := '!' [cp] | '!!' [cp] | '!p' [cp]
              | 'r' [cp] | 'ro' [cp]
@@ -42,7 +43,7 @@ modGrupo    := ('k' | 'kh' | 'kl' | 'd' | 'dh' | 'dl') [inteiro]
 cp          := [op] alvo
 cpOp        := op alvo
 op          := '=' | '>' | '<' | '>=' | '<='
-alvo        := número | '(' expr ')'
+alvo        := número | '(' expr ')' | rolagem
 ```
 
 Regras de leitura:
@@ -70,7 +71,7 @@ Depois da fórmula pode vir um texto, como no Roll20: `1d20+5 Iniciativa`. Ele n
   - um dado (`d4`, `2d6`, `d%`, `dF`);
   - um modificador com número (`kh3`, `r<2`), ou `kh`, `kl`, `dh`, `dl`, `ro` e `mt` sozinhos.
 - **Numa fórmula salva,** o texto é descartado quando ela é usada por nome.
-- **Limites que vêm do plugin,** antes do motor: num código inline, um texto com `|`, `](`, `#palavra` ou `dv(` corta a fórmula ou faz o código ser ignorado. O mesmo vale para rótulos. O `|` e o `#` dentro de `[[...]]` são de uma [tabela](#tabelas) e não contam.
+- **Limites que vêm do plugin,** antes do motor: num código inline, um texto com `|`, `](`, `#palavra` ou `dv(` corta a fórmula ou faz o código ser ignorado. O mesmo vale para rótulos. O `|` e o `#` dentro de um `[[...]]` fechado, tabela ou [rolagem inline](#rolagem-inline), não contam.
 
 Como expressão regular, com as flags `iu`:
 
@@ -190,7 +191,7 @@ Na expressão única com dados:
 
 - **Nome** (**extensão**): fórmula salva ou campo numérico da nota. Vale o que a fórmula devolver, inclusive uma lista.
 - **Nome desconhecido** só dá erro ao rolar. `check` não confere nomes, porque os campos dependem da nota.
-- **Rótulo** `[texto]`: comentário que aparece no detalhamento, antes ou depois do valor. Pode ser vazio, e não pode conter `]`. Um `[[...]]` fechado com `]]` não é rótulo: é uma [tabela](#tabelas).
+- **Rótulo** `[texto]`: comentário que aparece no detalhamento, antes ou depois do valor. Pode ser vazio, e não pode conter `]`. Um `[[...]]` fechado com `]]` não é rótulo: é uma [tabela](#tabelas) ou uma [rolagem inline](#rolagem-inline).
 - **Rótulo no fim de um argumento** de função ou de grupo dá nome aos resultados desse argumento: `each({1d20+5[Ataque], 2d6+3[Dano]})` mostra `Ataque: 25, Dano: 10`.
   - O nome acompanha o resultado nas contas seguintes: `each({1d20[Ataque], 2d6[Dano]})+2` continua com os dois nomes.
   - Numa conta entre dois resultados com nome, fica o da esquerda.
@@ -232,9 +233,9 @@ wild(3d4!, 1d6!)+2        →  5, 4, 7       o +2 vale para cada um
 
 ### Como se lê
 
-- **Só é tabela com `]]` fechado:** a expressão `\[\[[^[\]]+\]\]`, no lugar de um valor. Antes de ler um rótulo, o parser confere se ali há uma tabela, antes e depois de um valor. Um rótulo pode vir antes ou depois dela: `[[A]][Nome]` e `[Nome][[A]]`.
+- **Só é tabela um `[[...]]` fechado com `]]`,** com texto sem colchetes e que [não é uma rolagem inline](#rolagem-inline), no lugar de um valor. Antes de ler um rótulo, o parser confere se ali há uma tabela ou uma rolagem, antes e depois de um valor. Um rótulo pode vir antes ou depois dela: `[[A]][Nome]` e `[Nome][[A]]`.
 - **`[[fogo] 1d6` e `1d6 [[fogo]` continuam sendo rótulos,** como no Roll20, porque falta o segundo `]`.
-- **Depois de um valor** (`1d6 [[Armas]]`, `1d6[[Armas]]`), é `error.unexpected` na posição do `[`: falta o operador. O Roll20 ignora a tabela em silêncio.
+- **Depois de um valor** (`1d6 [[Armas]]`, `1d6[[Armas]]`, `1d6 [[2d6]]`), é `error.unexpected` na posição do `[`: falta o operador. O Roll20 ignora a tabela em silêncio.
 - **A coluna** vem depois do `|`, dentro do link, e é um inteiro de 1 em diante. Outra coisa (`0`, `x`, vazia, `1.5`, `2|3`) ou um link sem nota nem seção (`[[#]]`, `[[|2]]`) dá `error.tableShape`, com o texto de dentro dos colchetes. Os espaços ao redor do link e da coluna não contam.
 - **Só a notação Roll20 tem tabelas.**
 
@@ -252,6 +253,44 @@ wild(3d4!, 1d6!)+2        →  5, 4, 7       o +2 vale para cada um
 - **Detalhamento:** o `[[...]]` é trocado pelo número, pelo detalhamento da fórmula ou pelo texto.
 - **O sorteio da linha** usa um `random`, e conta como um dado do limite de 10.000.
 - **`|avg`** dá `error.averageTable`.
+
+## Rolagem inline
+
+`[[2d6]]` rola a fórmula que está dentro e vale o total, como um número já pronto. É a rolagem embutida da referência do Roll20, que mostra `[[2d6]]d5`.
+
+| Fórmula | Dados | Resultado |
+| --- | --- | --- |
+| `[[3d6]]` | 3, 4, 5 | 12, detalhamento `([3, 4, 5])` |
+| `[[5+3]]` | | 8, detalhamento `(5+3)` |
+| `[[2d6]]+3` | 3, 4 | 10, detalhamento `([3, 4])+3` |
+| `[[2d6]]d5` | 3 e 4 no 2d6, depois sete d5 | a quantidade é 7 |
+| `1d[[2d4]]` | 2 e 3 nos d4 | um dado de 5 faces |
+| `3d6>[[1+3]]` | 3, 4, 5 | 2: o alvo é 4 |
+| `[[ 3d6>[[1+3]] ]]` | 3, 4, 5 | 2, uma dentro da outra |
+| `{[[1d6]], 5}kh1` | 3 | 5: o grupo compara dois números |
+
+### Quando é rolagem e quando é tabela
+
+Um `[[...]]` fechado é **rolagem** quando o texto de dentro:
+
+1. tem outro `[[` dentro; ou
+2. não tem `|` nem `#`, é lido **inteiro** como fórmula do Roll20, sem sobrar texto, e tem um dado ou uma função, ou é uma conta só de números com `+`, `*`, `%` ou `**` e ao menos um operador.
+
+Todo o resto continua [tabela](#tabelas): `[[Armas]]`, `[[2026-12-16]]`, `[[5]]`, `[[dex]]`, `[[Armas + Escudos]]`, e também `[[-5]]`, `[[1-3]]`, `[[10/12]]`, `[[{1,2}kh1]]` e `[[1d6 fogo]]`, em que o texto de dentro não é uma rolagem. Um `|` ou um `#` dentro faz a tabela: `[[1d6|1]]` é a coluna 1 da nota `1d6`, e é assim que se lê uma nota com esse nome.
+
+- **Muda de sentido** uma nota cujo nome já é uma fórmula com dado, ou uma conta de `+ * % **`: `[[d20]]`, `[[1d6]]`, `[[2d6+3]]`, `[[5+3]]`, `[[2*3]]`, `[[3%2]]`, `[[max(1,2)]]`. Antes eram a tabela da nota com esse nome.
+- **A regra é uma só.** O pacote exporta `isInlineRoll(texto)`, que decide por um texto, e `findLinks(texto)`, que acha os `[[...]]` fechados e diz se cada um é rolagem ou tabela. O plugin usa as duas. Quem passa `functions` ou `modifiers` no pedido decide com os dele.
+- **Colchetes** são contados até se fecharem: `[[1d6[fire]]]` e `[[ 3d6>[[1+3]] ]]` fecham no fim. `[[fogo] 1d6` e `1d6 [[fogo]` continuam rótulos, porque não fecham.
+- **No plugin,** `dice: [[2d6]]` rola, e `dice: [[2d6]]|avg` rola com a flag `avg`. Uma coluna depois do link é tabela: `dice: [[2d6]]|2` é a coluna 2 da nota `2d6`. Um `|` dentro de qualquer `[[...]]` fechado não separa flags.
+
+### O que vale
+
+- **O total.** Os dados de dentro são sorteados na ordem em que aparecem (`[[1d4]]+[[1d6]]` sorteia o d4 primeiro), e **não são peças** do que está em volta: em `{[[1d6]], 5}kh1` o grupo compara dois números.
+- **Onde cabe:** no lugar de um valor, da quantidade, das faces e de um alvo de sucesso, uma dentro da outra. Um alvo de sucesso é sorteado depois dos dados, como qualquer outro. Uma lista de resultados dentro dela dá `error.listHere`. No `N` de `k` e `d` (`2d6kh[[1d2]]`) e dentro de rótulos, não cabe.
+- **Detalhamento:** como valor, a rolagem aparece entre parênteses, com o detalhamento de dentro e os rótulos dele: `([3, 4])`, `([4][fire])`. Como quantidade, faces ou alvo, a de dentro não aparece.
+- **Destaque:** os dados de dentro **não colorem** o resultado de fora, porque a rolagem vale como um número pronto. `[[1d1]]+1d20` com 20 no d20 é colorido pelo d20, e `[[1d20]]+1d20` com 20 e 5 não tem destaque. Uma fórmula que é só uma rolagem inline não tem "fora", e `[[1d20]]` com 20 é colorida como `1d20`. A referência do Roll20 não diz o que ele faz aqui; a escolha está numa função só, `coloringDice`.
+- **`|avg`:** vale a média de dentro. `[[2d6]]` dá 7, com detalhamento `([3.5, 3.5])`.
+- **Só a notação Roll20** lê rolagem inline. Na Dice Roller, `[[1d6]]` dá `error.unexpected`.
 
 ## Funções
 
@@ -298,6 +337,7 @@ Cada resultado tem o seu: `max` (verde), `min` (vermelho), `mixed` (azul) ou nen
 - **Um dado Fate** só é crítico com `cs` ou `cf`.
 - **Com `!!`**, vale a soma: `1d6!!` com 6 e 5 vale 11 e não é crítico.
 - **Contagens** (`>`, `f`, `mt`) também têm destaque, pelos dados.
+- **Os dados de uma [rolagem inline](#rolagem-inline)** não contam para o resultado de fora.
 - **Uma função pode definir o destaque** (**extensão**), inclusive "sem destaque", como `wild`. Aí só contam as marcas de funções daquele resultado, e não os dados.
 
 Numa lista, o resultado inteiro só tem destaque quando todos os itens têm o mesmo.
@@ -313,6 +353,7 @@ O texto da fórmula, com cada parte rolada trocada pelo que saiu. Espaços, sina
 | Parte | Como aparece |
 | --- | --- |
 | dado, com os modificadores | `[5, 2d, 6, 3]` |
+| rolagem inline, como valor | entre parênteses, com o detalhamento de dentro: `([3, 4])` |
 | modificadores de grupo | somem: `{[3d], [6!, 2]}` |
 | campo da nota | o valor |
 | fórmula salva | o detalhamento dela; entre parênteses se for uma conta (`+ - * / % **` ou sinal) e não estiver sozinha |
@@ -403,6 +444,81 @@ Da face 1 à última. S sucesso, F falha, V vantagem, A ameaça, T triunfo, D de
 - **`|avg`** dá `error.averageSymbols`, mesmo em `0g`.
 - **Fórmula salva narrativa:** pode ser usada por nome. Sozinha, dá o resultado dela; em `repeat(3, pericia)`, dá três resultados; numa conta, num grupo, em `max` ou em `min`, dá `error.notNumber`.
 
+## A notação Dice Roller
+
+A segunda notação, que o programa escolhe com `notation: 'diceroller'`: a do plugin [Dice Roller](https://github.com/javalent/dice-roller), versão 11.4.2. Não tem grupos, funções, tabelas, rolagem inline nem texto livre. Espaços e `{}` são ignorados.
+
+```
+fórmula     := expr
+expr        := termo (('+' | '-') termo)*
+termo       := unário (('*' | '/') unário)*
+unário      := ('+' | '-') unário | potência
+potência    := primário ('^' unário)?                    associa à direita
+primário    := número | dado | nome | 'F' | '(' expr ')' modDado*
+dado        := [quantidade] 'd' [faces] modDado* condição*
+quantidade  := inteiro | '(' expr ')'
+faces       := inteiro | '%' | 'F' | 'S' | inteiro '%' | '[' lista ']'
+modDado     := '!' [vezes] | '!!' [vezes] | 'r' [vezes] | 'k' ['h' | 'l'] [inteiro]
+             | 'd' ('h' | 'l') [inteiro] | 's' ['a' | 'd'] | 'u'
+vezes       := inteiro | 'i'
+condição    := ('=' | '=!' | '<' | '>' | '<=' | '>=' | '=<' | '=>' | '-=' | '=-') alvo
+alvo        := número | [inteiro] 'd' [facesSimples]       um alvo rolado
+```
+
+### A regra de paridade
+
+1. **O que a documentação dele diz** vale.
+2. **Onde ela se cala, vale o que o código 11.4.2 faz.**
+3. **Um defeito claro não é copiado:** o que contraria a documentação, zera o total ou ignora em silêncio o que foi escrito. Cada um está na tabela abaixo, com o motivo em [parity-diceroller-source.json](../tests/fixtures/parity-diceroller-source.json).
+4. **O que ele recusa ou quebra** pode ser extensão nossa: `-1d6`, `2^-1`, `1.5`, `dF`, `dS`, `(1d4)dF`, `4d6sdl1`, `>d6`.
+
+Os exemplos da documentação e o que o código dá onde ela se cala são os testes de [parity-diceroller-source.test.ts](../tests/parity-diceroller-source.test.ts). Os outros dois arquivos de paridade só provam que nada mudou desde o Dice Rolls 0.3.0, e não são a referência (veja o [README das fixtures](../tests/fixtures/README.md)). Onde o Dice Roller e o Dice Rolls divergem, vale esta regra.
+
+### O que esta notação faz
+
+- **Quantidade e faces omitidas:** `d6` é um dado e `3d` tem 100 faces. O pedido pode trazer `defaults: { count, faces }`, e cada um vale se for um inteiro de 1 em diante; o resto vale o padrão. `%` é sempre 100, `F` sozinho usa `count`, e o `defaults` vale também no alvo (`3d6>1d`) e numa fórmula salva. Só esta notação lê `defaults`: no Roll20, `3d` é erro.
+- **`F` sozinho** é `1dF`, quando não vem letra, dígito ou `_` depois. `Foo` e `F1` são nomes. No Roll20, `F` é um nome, e `reviewFormula` marca a fórmula como mudada.
+- **Alvo rolado** (`5d6>1d6`) é sorteado de novo para cada dado conferido, da esquerda para a direita, com todas as condições na ordem escrita. Em `!` e `r`, é sorteado a cada conferência. No Roll20, é sorteado uma vez por dado escrito. Com a quantidade escrita, o alvo pode omitir as faces (`3d6>1d`, de 100 faces) ou escolhê-las (`3d6>1d[1,3]`). Um alvo que é número não sorteia nada.
+- **Um dado só no termo:** `k`, `kh`, `kl`, `d`, `dl` e `dh` não agem. `1d20dl1` dá o valor do dado, e no Roll20 dá 0. Contam os extras de explosão e os dados já descartados: `1d6!dl1` com 6 e 2 tem dois dados e descarta o 2. `reviewFormula` marca `1d6dl1` como mudada.
+- **Modificador repetido:** `!`, `!!`, `r`, `u` e `s` existem uma vez por dado. O último substitui o anterior e fica no lugar do primeiro, só com as condições dele: `1d6!3!1` explode uma vez. `!` e `!!` são tipos diferentes. `k`, `kh`, `kl`, `dl` e `dh` valem na ordem escrita.
+- **O `i`** (sem limite, até 100 vezes) vale também antes de outro modificador: `4d6rikh3`. `4d6rix` continua erro.
+- **Parêntese com um termo de dados** aceita modificadores depois, como o termo: `(4d6)kh3` e `(4d6!)kh3` valem `4d6kh3` e `4d6!kh3`, e `(4d6!)!` é o `!` repetido. `(4d6+1)kh3`, `(2d6)>3` e `(4d6>3)kh2` continuam erro.
+- **Dígito 0 em `dX%`:** vale sempre 0 e não sorteia. `1d20%` dá 10 ou 20, e `1d100%` dá 100. Zeros à esquerda não são dados: `1d06%` é um d6, e só zeros (`1d00%`) valem 0.
+- **Dado Fate** aceita modificadores com letra: `4dFkh2`, `4dFr`, `4dFs`, `4dFu`, `4dFdl1`. Sem quantidade, `dF` seguido de letra é um nome.
+- **Empate ao manter ou descartar:** entre dados iguais, fica sempre o primeiro escrito. `2d20kh1` e `2d20dl1` com 7 e 7 dão `[7, 7d]`.
+- **Resultado que não é finito** (`2^1024`, `(-8)^(1/3)`) é `error.notFinite`, como no Roll20.
+- **Destaque:** conta só se todos os dados que contam são críticos, e não basta um, como no Roll20.
+
+### Diferenças que ficam
+
+Cada uma tem um teste em `differences`, no arquivo de referência:
+
+| Escrita | Dice Roller 11.4.2 | Aqui |
+| --- | --- | --- |
+| `5d6>=5-=1` | `-=` nunca casa | vale -1, como documentado |
+| `1d[3,5]` | só 3 ou 5 | de 3 a 5, como documentado |
+| `1d[3-5]` | 3 ou 4 | de 3 a 5 |
+| `2d6!!N` | até N+1 extras | até N, como documentado |
+| `4d6kh3>=4`, `4d6s>3`, `4d6u>3` | ignora a condição e soma | conta |
+| `4d6kh3dl1`, `3d6dh1kh1` | o último `k`/`kh`/`dl` substitui o anterior, o mesmo entre `kl` e `dh`, e um grupo não vê o que o outro tirou | valem na ordem escrita |
+| `2d6kl2`, `2d6dh0` | 0 | mantém todos |
+| `2d6dl3` | sobra um dado | descarta todos |
+| `2d4!dl1` | descarta dados a mais | descarta 1 |
+| `(3-3)d6`, `0d6` | rola 1 dado | não rola nenhum |
+| `(1d4)d6` | quebrado: rola `1d6` | quantidade calculada |
+| `3d6=>4`, `=<` | nunca casam | `>=` e `<=` |
+| `1d[5,1,3]!` | explode na última face escrita | explode na maior |
+
+Também ficam diferentes, sem teste próprio:
+
+- `1d0` dá `error.noFaces`, e `1d-5` é lido como `1d` menos 5. O plano não registra o que o Dice Roller faz com faces sem sentido.
+- `1d20 1d8` e `2(3)` dão erro aqui. No Dice Roller vale só o último.
+- Um modificador ou uma condição em `1d66%` ou `1dS` dá erro aqui (`1d66%kh1` dá `error.modifiersRegular`, e `1dSkh1` dá `error.unknownModifier`). No Dice Roller são ignorados, e o plano diz o mesmo de um número ou de um parêntese com conta, sem registrar a fórmula.
+- Uma explosão com alvo rolado (`1d6!>1d6`) sorteia o alvo a cada conferência. No Dice Roller, o alvo é conferido duas vezes.
+- `u` depois de `!`, com mais dados que faces: o plano só diz que difere.
+- `4d6kh3` com `average` usa o `kh3` (10,5 com três dados). No Dice Roller, a média ignora o `kh3`. `1dS` e `1d66%` com `average` dão a média (10,5 e 38,5), e no Dice Roller eles rolam.
+- O destaque por máximo e mínimo da fórmula, e `diff` como dado de proficiência (aqui é dificuldade, como na documentação dele): o plano só diz que diferem.
+
 ## Paridade com o Roll20
 
 ### A regra
@@ -423,6 +539,7 @@ Antes de acrescentar sintaxe, teste a escrita na [página de referência](https:
 | `>=`, `<=` | corta: `3d6>=3` vale 3 |
 | tabela de uma nota: `[[Armas]]`, `[[Armas#Dano\|2]]+1d6`, `repeat(3, [[Tesouro]])`, `{[[Armas]], 1d6}kh1` | recusa |
 | tabela no meio de uma conta: `1d6+[[Armas#Dano]]`, `2d6*[[Armas]]` | corta: rola só os dados do começo |
+| rolagem inline como faces ou alvo: `1d[[2d4]]`, `3d6>[[1+3]]` | não conferido no Roll20: a referência mostra a quantidade, `[[2d6]]d5` |
 | alvo, quantidade ou faces rolados: `5d6>(1d6)`, `(1d4)d6` | corta |
 | alvo decimal: `3d6>2.5`, `1d20cs>19.5` | corta |
 | sinal no começo: `-1d6`, `+1d6` | corta: `-1d6` vale -1 |
@@ -468,7 +585,7 @@ Nada disto é sintaxe documentada. São escritas que o Roll20 corta em silêncio
 
 Recursos da mesa virtual, não da notação: `?{...}`, `@{...}`, `%{...}`, `#macro`, `&{...}`, `/roll`, `/gmroll` e roll templates.
 
-O `[[...]]` do Roll20 é uma rolagem inline da mesa e não é lido aqui: `[[...]]` é uma [tabela](#tabelas). A escrita que o Roll20 aceita (`[[fogo] 1d6`, um rótulo que não fecha) continua valendo como no Roll20.
+O `[[...]]` do Roll20 é a rolagem inline, lida aqui como [rolagem inline](#rolagem-inline) quando o texto de dentro é uma fórmula, e como [tabela](#tabelas) nos outros casos. A escrita que o Roll20 aceita (`[[fogo] 1d6`, um rótulo que não fecha) continua valendo como no Roll20.
 
 ### O que não deu para observar
 
