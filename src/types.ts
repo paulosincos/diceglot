@@ -45,7 +45,7 @@ export interface Outcome {
 export type SelectableNotation = 'roll20' | 'diceroller';
 
 /**
- * How a formula is read: the Roll20 notation, the frozen Dice Roller one,
+ * How a formula is read: the Roll20 notation, the Dice Roller one,
  * or the narrative dice (`2g1y`), which a program picks by the look of the formula
  * (see `isNarrative`) and nobody selects.
  */

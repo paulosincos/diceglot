@@ -1,8 +1,9 @@
 /**
  * Pins the Dice Roller notation to what it did, recorded in
  * fixtures/parity-diceroller.json (commit 9f1cc26) and
- * fixtures/parity-diceroller-more.json (commit 9839e54). It stays green in every
- * task: the Dice Roller notation is frozen.
+ * fixtures/parity-diceroller-more.json (commit 9839e54). A guard against
+ * regressions, not parity with Dice Roller (see parity-diceroller-source.test.ts):
+ * only the formulas a task of the parity plan changes are recorded again.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
