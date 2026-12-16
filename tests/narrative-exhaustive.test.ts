@@ -47,7 +47,7 @@ interface Found {
   readByEngines: string[];
   /** The text where `isNarrative` and the narrative parser disagree. */
   readerDiffers: string[];
-  /** The text where `isNarrative` and the expression of the plan disagree. */
+  /** The text where `isNarrative` and the expression of `docs/syntax.md` disagree. */
   planDiffers: string[];
 }
 
@@ -101,7 +101,7 @@ test('isNarrative and the narrative reader agree on every one of those texts', (
   assert.deepEqual(all.readerDiffers, []);
 });
 
-test('isNarrative is the expression of the plan, but for a lone sb, which is one die and so needs its number', () => {
+test('isNarrative is the expression of `docs/syntax.md`, but for a lone sb, which is one die and so needs its number', () => {
   assert.deepEqual(all.planDiffers, ['sb']);
 });
 
@@ -136,7 +136,7 @@ test('random texts made of dice, words, spaces and digits: the expression, the p
       reads = false;
     }
     assert.equal(narrative, reads, JSON.stringify(text));
-    // The expression of the plan only differs where `sb` stands alone.
+    // The expression of `docs/syntax.md` only differs where `sb` stands alone.
     if (text !== 'sb') assert.equal(narrative, PLAN.test(text), JSON.stringify(text));
   }
 });

@@ -22,7 +22,7 @@ type CallNode = Extract<Node, { type: 'call' }>;
 export const functionsOf = (request: EvalRequest): ReadonlyMap<string, RollFunction> => request.functions ?? BUILT_IN;
 
 /**
- * The argument opened in parts, for `each` and `wild`. The rules are in "Desenho do avaliador" of the plan.
+ * The argument opened in parts, for `each` and `wild`. The rules are in `docs/syntax.md`, under `each(x)`.
  * `items` are the results of `ev` with the label of the argument.
  */
 function partsOf(ev: Evaluated, items: RolledItem[]): RolledItem[] | null {

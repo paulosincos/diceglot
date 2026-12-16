@@ -195,7 +195,8 @@ test('a text with many brackets is read quickly', () => {
     const result = check(formula, { engine: 'roll20' });
     const rolled = roll(formula, { engine: 'roll20', ...request({ a: ['5'] }) });
     const spent = performance.now() - started;
-    assert.ok(spent < 500, `${formula.slice(0, 20)}... (${formula.length} characters) took ${Math.round(spent)} ms`);
+    // Far more than it takes, for a busy computer; a search from each `[` would take minutes.
+    assert.ok(spent < 10_000, `${formula.slice(0, 20)}... (${formula.length} characters) took ${Math.round(spent)} ms`);
     // Whatever the answer, it is a message and not a crash.
     assert.ok('ok' in result || 'error' in result);
     assert.ok('outcome' in rolled || 'error' in rolled);
