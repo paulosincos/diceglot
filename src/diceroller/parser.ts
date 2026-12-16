@@ -329,6 +329,23 @@ class Parser {
     return { faces: { kind: 'list', values }, critical: true };
   }
 
+  /**
+   * Whether the `d` at the cursor, right after a condition, makes the value a die. Its faces are
+   * simple: a number, `%`, `F`, or, when a count is written, `[...]` or none at all (100). `d66%` and
+   * `dS` are not target faces, and `dl` and `dh` after a count are a drop.
+   */
+  private isTargetDie(counted: boolean): boolean {
+    const next = this.r.peek(1);
+    if (isDigit(next)) {
+      let k = 1;
+      while (isDigit(this.r.peek(k))) k++;
+      return this.r.peek(k) !== '%';
+    }
+    if (next === '%' || next === 'F') return true;
+    if (!counted) return false;
+    return next !== 'S' && next !== 'l' && next !== 'h';
+  }
+
   private condition(): Condition {
     const from = this.r.i;
     const ops: [string, Op | 'neg'][] = [
@@ -349,8 +366,8 @@ class Parser {
     const valueFrom = this.r.i;
     const n = this.r.readInteger();
     let value: Node;
-    if (this.isD(this.r.peek()) && (isDigit(this.r.peek(1)) || this.r.peek(1) === '%' || this.r.peek(1) === 'F')) {
-      // A rolled comparison value, such as `>1d6`.
+    if (this.isD(this.r.peek()) && this.isTargetDie(n !== null)) {
+      // A rolled comparison value, such as `>1d6`, `>1d` (100 faces) or `>1d[1,3]`.
       const count: Node | null = n === null ? null : { type: 'number', value: n, ...this.span(valueFrom) };
       this.r.i++;
       const { faces, critical } = this.faces(count);
