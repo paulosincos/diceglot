@@ -492,8 +492,6 @@
   {"formula":"3d6>d","error":"The condition \">\" needs a number."},
   {"formula":"5d6>dex","error":"The condition \">\" needs a number."},
   {"formula":"5d6>(1d4)","error":"The condition \">\" needs a number."},
-  {"formula":"3dFu","error":"Unknown modifier \"Fu\" at position 3."},
-  {"formula":"4dFu","error":"Unknown modifier \"Fu\" at position 3."},
   {"formula":"(dano)d(2)","error":"Unexpected \"(\" at position 8."},
   {"formula":"ciclo","error":"\"ciclo\" refers to itself."},
   {"formula":"ciclo+1","error":"\"ciclo\" refers to itself."},

@@ -294,7 +294,8 @@ class Parser {
       this.r.i++;
       return { faces: { kind: 'range', min: 1, max: 100 }, critical: true };
     }
-    if (c === 'F' && !isWord(this.r.peek(1))) {
+    // With a count written the F is always a Fudge face and what follows is read as modifiers; alone, a letter after it makes it a name.
+    if (c === 'F' && (count !== null || !isWord(this.r.peek(1)))) {
       this.r.i++;
       return { faces: { kind: 'range', min: -1, max: 1 }, critical: false };
     }

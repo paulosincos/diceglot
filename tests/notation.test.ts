@@ -137,6 +137,17 @@ test('percentile, Fudge, stunt and custom-percent dice', () => {
   assert.equal(p('2d7367%'), '2d7367%');
 });
 
+test('a Fudge die with a count is read before the modifiers that follow it', () => {
+  assert.equal(p('4dFkh2'), '4dF kh2');
+  assert.equal(p('4dFr'), '4dF r1');
+  assert.equal(p('4dFdl1'), '4dF dl1');
+  assert.equal(p('(1d4)dFkh1'), '(1d4)dF kh1');
+  assert.equal(p('3d6>1dFu'), '3d6 u ?>1dF');
+  // Without a count the letter still makes a name, and an unknown letter after the face is a modifier that does not exist.
+  assert.equal(p('dFoo'), '$dFoo');
+  assert.equal(err('4dFx'), 'Unknown modifier "x" at position 4.');
+});
+
 test('custom faces: ranges and lists', () => {
   assert.equal(p('1d[3,5]'), '1d[3..5]');
   assert.equal(p('1d[3, 5]'), '1d[3..5]');
