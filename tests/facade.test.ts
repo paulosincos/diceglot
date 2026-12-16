@@ -443,14 +443,14 @@ test('a saved calculation with a function in it still goes in parentheses', () =
   assert.deepEqual(oneNumber(roll20('a', script(faces(6, 3)), { resolve })), { total: 4, breakdown: 'max([3], 2)+1' });
 });
 
-test('a die of the Dice Roller notation that explodes in two steps stays one item inside each', () => {
-  const resolve = names({ duas: '2d6!1!1|diceroller' });
-  // 6 and 2; the first `!` gives a 6; the second `!` gives a 6 to the first 6 and a 2 to the other.
-  const outcome = roll20('each(duas)', script(faces(6, 6, 2, 6, 6, 2)), { resolve });
+test('a die of the Dice Roller notation that explodes twice stays one item inside each', () => {
+  const resolve = names({ duas: '2d6!2|diceroller' });
+  // 6 and 2; the 6 gives a 6, and that one gives a 2; the 2 does not explode.
+  const outcome = roll20('each(duas)', script(faces(6, 6, 2, 6, 2)), { resolve });
   assert.ok(outcome.value.kind === 'list');
   assert.deepEqual(outcome.value.items.map((i) => i.value), [
-    { kind: 'number', value: 20 },
+    { kind: 'number', value: 14 },
     { kind: 'number', value: 2 },
   ]);
-  assert.equal(outcome.breakdown, 'each([6!, 6, 6!, 2, 2])');
+  assert.equal(outcome.breakdown, 'each([6!, 6!, 2, 2])');
 });

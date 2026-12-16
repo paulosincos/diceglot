@@ -240,6 +240,29 @@ test('a rolled target may omit its faces or choose them, when it has a count', (
   assert.match(err('3d6>1dS'), /Unknown modifier "dS"/);
 });
 
+test('a repeated modifier replaces the earlier one, at its place', () => {
+  assert.equal(p('1d6!3!1'), '1d6 !1');
+  assert.equal(p('4d6r<2r>5'), '4d6 r1>5');
+  assert.equal(p('4d6!>5!<2'), '4d6 !1<2');
+  assert.equal(p('4d6rr'), '4d6 r1');
+  assert.equal(p('4d6ss'), '4d6 sasc');
+  assert.equal(p('4d6sasd'), '4d6 sdesc');
+  assert.equal(p('4d6sds'), '4d6 sasc');
+  assert.equal(p('1d6uu'), '1d6 u');
+  // The first place is kept: the explosion stays before the reroll, and the new conditions are the only ones.
+  assert.equal(p('1d6!2r1!>4'), '1d6 !1>4 r1');
+  assert.equal(p('1d6!!r!!3'), '1d6 !!3 r1');
+  // `!` and `!!` are two kinds, and the keep and drop steps are never replaced.
+  assert.equal(p('4d6!!!'), '4d6 !!1 !1');
+  assert.equal(p('4d6!!2!3'), '4d6 !!2 !3');
+  assert.equal(p('4d6kh3kh2'), '4d6 kh3 kh2');
+  assert.equal(p('4d6dl1dl1'), '4d6 dl1 dl1');
+  // What was written in the modifier that is replaced is still read, and its errors are still reported.
+  assert.match(err('1d6!99999999999999999999!'), /too large/);
+  assert.match(err('1d6!>99999999999999999999!'), /too large/);
+  assert.match(err('1d6r>x r1'), /needs a number/);
+});
+
 test('conditions after explode or reroll belong to it, and chain', () => {
   assert.equal(p('1d4!=3'), '1d4 !1=3');
   assert.equal(p('1d4!i=!3'), `1d4 !${INFINITE}!=3`);

@@ -27,12 +27,9 @@ test('every recorded Dice Roller formula is reviewed as its roll20 field says', 
 });
 
 test('a formula the Dice Roller notation refuses is not reviewed: it never worked', () => {
-  // `1d1!i!i` is read and only fails when rolled (too many dice), and the Roll20 notation has no `!i`.
-  const onlyWhenRolled = '1d1!i!i';
-  for (const { formula } of parity.errors) {
-    if (formula !== onlyWhenRolled) assert.equal(reviewFormula(formula), null, formula);
-  }
-  assert.equal(reviewFormula(onlyWhenRolled)?.reason, 'invalid');
+  for (const { formula } of parity.errors) assert.equal(reviewFormula(formula), null, formula);
+  // A repeated `!i` is the last one now, so it is read, and the Roll20 notation has no `!i`.
+  assert.equal(reviewFormula('1d1!i!i')?.reason, 'invalid');
 });
 
 test('the formulas that look the same and mean something else are changed', () => {

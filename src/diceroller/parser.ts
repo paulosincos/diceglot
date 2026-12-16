@@ -180,6 +180,8 @@ class Parser {
     /** The steps in the order written; keep and drop go after them. */
     const steps: Step[] = [];
     const late: Step[] = [];
+    /** Where in `steps` each kind of modifier that exists once per die was written: a repeat takes its place. */
+    const placed = new Map<string, number>();
     const conditions: Condition[] = [];
     /** Conditions written right after `!`, `!!` or `r` belong to it; any others to the die. */
     let owner: (condition: Condition) => void = (condition) => conditions.push(condition);
@@ -227,7 +229,15 @@ class Parser {
         late.push(step);
         owner = (condition) => conditions.push(condition);
       } else {
-        steps.push(step);
+        const kind = step.type === 'explode' && step.merge ? '!!' : step.type;
+        const at = placed.get(kind);
+        if (at === undefined) {
+          placed.set(kind, steps.length);
+          steps.push(step);
+        } else {
+          // The last one written replaces the earlier one, and stays where the first was.
+          steps[at] = step;
+        }
         if (step.type === 'explode' || step.type === 'reroll') {
           const targets = step.targets;
           // Inside `!` and `r`, a negative condition never matches.
