@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "rootDir": "src",
+    "module": "ESNext",
+    "target": "ES2018",
+    "allowImportingTsExtensions": true,
+    "moduleResolution": "node",
+    "strictNullChecks": true,
+    "noEmit": true,
+    "lib": [
+      "ES2018"
+    ],
+    "types": []
+  },
+  "include": [
+    "src"
+  ]
+}

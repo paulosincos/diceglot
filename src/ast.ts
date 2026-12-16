@@ -1,0 +1,130 @@
+/**
+ * The tree the parsers build, and the evaluator rolls. Every notation writes
+ * this same tree: what differs between them is in the nodes and in `Rules`,
+ * never in a question the evaluator asks. Positions are 0-based offsets into
+ * the formula as written; `end` is exclusive and never includes spaces. A
+ * node does not include the `[label]`s around it: the labels stay in the
+ * text, and only an `Arg` remembers the label that names its results.
+ */
+
+import type { DiceModifier } from './modifiers/types.ts';
+
+export interface Span {
+  start: number;
+  end: number;
+}
+
+/**
+ * How a die is compared with a target. `>` and `<` do not include the target,
+ * and a notation that wants them to writes `>=` and `<=`. `never` is never
+ * true: the Dice Roller notation has a condition that never matches inside
+ * `!` and `r` (`1d6r-=4`), and the target is still rolled.
+ */
+export type Op = '=' | '!=' | '>' | '>=' | '<' | '<=' | 'never';
+
+/** A condition such as `>4` or `=(1d6)`, with the place where it was written. */
+export type Target = Span & {
+  op: Op;
+  /** A number, or the expression that gives it. */
+  value: Node;
+};
+
+export type Faces =
+  /** `d6`, `d%`, `dF` (-1 to 1) and `d[3-5]`. */
+  | { kind: 'range'; min: number; max: number }
+  /** `d(2+4)`: from 1 to the value of the expression, rounded. */
+  | { kind: 'expr'; expr: Node }
+  /** `d[1,3,5]`: exactly these faces. */
+  | { kind: 'list'; values: number[] }
+  /** `d66%`: one die for each digit, read together as a number. */
+  | { kind: 'digits'; digits: number[] }
+  /** `dS`: three dice, with stunt points on doubles. */
+  | { kind: 'stunt' };
+
+/** What happens to the dice that are already rolled, one step at a time. */
+export type Step =
+  /** Rolls again on every die that matches. Without targets, the largest face. */
+  | { type: 'explode'; merge: boolean; times: number; targets: Target[] }
+  /** Without targets, the smallest face. */
+  | { type: 'reroll'; times: number; targets: Target[] }
+  | { type: 'unique' }
+  /** `ties` says which of the equal dice stays: the first written or the last. */
+  | { type: 'keep' | 'drop'; which: 'high' | 'low'; count: number; ties: 'first' | 'last' }
+  /** An external modifier, with what was written after its name. The evaluator rolls the target when its turn comes. */
+  | { type: 'custom'; name: string; modifier: DiceModifier; number: number | null; target: Target | null }
+  /** `exclusive`: a failure wins over a success on the same value. */
+  | { type: 'count'; hits: Target[]; misses: Target[]; exclusive: boolean }
+  /** `m` marks the repeated values and `mt` (`distinct`) counts the values that repeat. */
+  | { type: 'match'; distinct: boolean; count: number; target: Target | null }
+  /** `shownOnly`: only the order of the breakdown changes. */
+  | { type: 'sort'; order: 'asc' | 'desc'; shownOnly: boolean };
+
+export type DiceNode = Span & {
+  type: 'dice';
+  /** Null for a single die; a calculated count, as in `(1d4)d6`, is its expression. */
+  count: Node | null;
+  /** `round`: rounds, and 0 or less rolls nothing. `truncate`: cuts the fraction, and a negative count subtracts. */
+  quantity: 'round' | 'truncate';
+  faces: Faces;
+  /** When a die is critical: it changes the highlight, never the total. */
+  critical: {
+    /** Without targets, the largest face is a success and the smallest a failure. */
+    faces: boolean;
+    success: Target[];
+    failure: Target[];
+  };
+  /** A target of `draw` is compared with the value of the die, or with the position of the face (1 to 3 on a Fate die). */
+  targets: 'value' | 'index';
+  /** What happens while each die is drawn. */
+  draw: {
+    explode: { mode: 'add' | 'merge' | 'penetrate'; target: Target | null } | null;
+    rerolls: { once: boolean; target: Target | null }[];
+  };
+  /** What happens to the dice already rolled, in this order. */
+  steps: Step[];
+};
+
+/** An argument of a group or a function. `label` is the `[name]` that ends it. */
+export type Arg = Span & {
+  expr: Node;
+  label?: string;
+};
+
+export type BinaryOp = '+' | '-' | '*' | '/' | '%' | '**';
+
+export type Node =
+  | (Span &
+      (
+        | { type: 'number'; value: number }
+        | { type: 'paren'; expr: Node }
+        /** A sign before an expression; `+` leaves the value as it is. */
+        | { type: 'negate'; sign: '+' | '-'; expr: Node }
+        | { type: 'binary'; op: BinaryOp; left: Node; right: Node }
+        /** A saved formula or a note field. */
+        | { type: 'name'; name: string }
+        /** `modifiersAt` is where the first modifier starts: the breakdown drops the text from there on. */
+        | { type: 'group'; args: Arg[]; steps: Step[]; modifiersAt: number | null }
+        | { type: 'call'; name: string; args: Arg[] }
+      ))
+  | DiceNode;
+
+/** What holds for a whole formula, not for a die. */
+export interface Rules {
+  /** `any`: one critical die is enough. `all`: every die kept shows the largest face, or the smallest. */
+  highlight: 'any' | 'all';
+  /** `|avg` on a count of successes ignores the count, instead of failing. */
+  averageCounts: boolean;
+  /** An infinite result is an error. */
+  finite: boolean;
+  /** A saved formula, and a die of an average, count toward the limit of dice. */
+  countsNames: boolean;
+  /** A saved formula with nothing rolled in it shows as its total, and not as its text. */
+  constantNames: boolean;
+}
+
+export interface Formula {
+  node: Node;
+  /** Where the formula stops and the free text begins. */
+  end: number;
+  rules: Rules;
+}

@@ -1,0 +1,32 @@
+/**
+ * The registry of functions a formula can call. There is no global state: a
+ * registry is built from a list, and the request carries the one to use.
+ */
+import { LISTS } from './lists.ts';
+import { MATH } from './math.ts';
+import { SAVAGE } from './savage.ts';
+import type { RollFunction } from './types.ts';
+
+/** `function` in the grammar: names joined by dots, such as `user.attack`. */
+const NAME = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/;
+/** Names that either engine reads as a die: `d`, `dF`, `d20`, `d6fire`. */
+const DIE_LIKE = /^d(f|\d\w*)?$/i;
+
+/**
+ * Builds a registry. It fails on a repeated name, on a name outside the
+ * grammar and on a name that reads as a die, so a function never replaces
+ * another one, or a die, without a warning.
+ */
+export function createRegistry(entries: Iterable<readonly [string, RollFunction]>): ReadonlyMap<string, RollFunction> {
+  const registry = new Map<string, RollFunction>();
+  for (const [name, fn] of entries) {
+    if (!NAME.test(name)) throw new Error(`"${name}" is not a valid function name.`);
+    if (DIE_LIKE.test(name)) throw new Error(`"${name}" cannot be a function name: it reads as a die.`);
+    if (registry.has(name)) throw new Error(`The function "${name}" is registered twice.`);
+    registry.set(name, fn);
+  }
+  return registry;
+}
+
+/** The functions that come with the package. */
+export const BUILT_IN: ReadonlyMap<string, RollFunction> = createRegistry([...MATH, ...LISTS, ...SAVAGE]);
