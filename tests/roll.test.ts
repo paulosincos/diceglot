@@ -378,6 +378,15 @@ test('a die with a rolled target is not drawn without dice, and the draws count 
   assert.deepEqual(tryRoll('5001d1>1d1', { random: () => 0 }), { error: english('error.tooManyDice', { max: 10_000 }) });
 });
 
+test('a target die with digits is the digits die, drawn for each die checked', () => {
+  // Three d6, then each die checks a `d66%`, which is two d6 read together (11 here, more than any die).
+  for (const formula of ['3d6>1d66%', '3d6>d66%']) {
+    const r = roll(formula, script(faces(6, 2, 5, 4), faces(6, 1, 1, 1, 1, 1, 1)));
+    assert.equal(r.total, 0, formula);
+    assert.equal(r.breakdown, '[2, 5, 4]', formula);
+  }
+});
+
 test('a saved formula with a rolled target keeps its way inside a Roll20 formula', () => {
   const resolve = (name: string): Resolved | undefined => (name === 'ataque' ? { formula: '5d6>1d6', notation: 'diceroller' } : undefined);
   for (let seed = 1; seed <= 50; seed++) {

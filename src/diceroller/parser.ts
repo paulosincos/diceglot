@@ -331,17 +331,12 @@ class Parser {
 
   /**
    * Whether the `d` at the cursor, right after a condition, makes the value a die. Its faces are
-   * simple: a number, `%`, `F`, or, when a count is written, `[...]` or none at all (100). `d66%` and
-   * `dS` are not target faces, and `dl` and `dh` after a count are a drop.
+   * simple: a number, `d66%`, `%`, `F`, or, when a count is written, `[...]` or none at all (100). `dS`
+   * is not a target face, and `dl` and `dh` after a count are a drop.
    */
   private isTargetDie(counted: boolean): boolean {
     const next = this.r.peek(1);
-    if (isDigit(next)) {
-      let k = 1;
-      while (isDigit(this.r.peek(k))) k++;
-      return this.r.peek(k) !== '%';
-    }
-    if (next === '%' || next === 'F') return true;
+    if (isDigit(next) || next === '%' || next === 'F') return true;
     if (!counted) return false;
     return next !== 'S' && next !== 'l' && next !== 'h';
   }

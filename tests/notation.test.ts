@@ -232,13 +232,12 @@ test('a rolled target may omit its faces or choose them, when it has a count', (
   // `d` and then `l` or `h` is a drop after the condition, not a target die.
   assert.equal(p('4d6>3dl1'), '4d6 dl1 ?>3');
   assert.equal(p('4d6>3dh1'), '4d6 dh1 ?>3');
-  // Without a count the faces must be written, and `d66%` and `dS` are never the faces of a target.
+  // Without a count the faces must be written, and `dS` is never the faces of a target.
   assert.match(err('3d6>d'), /needs a number/);
   assert.match(err('5d6>(1d4)'), /needs a number/);
   assert.match(err('5d6>dex'), /needs a number/);
   assert.match(err('3d6>d[1,3]'), /needs a number/);
   assert.match(err('3d6>1dS'), /Unknown modifier "dS"/);
-  assert.match(err('3d6>1d66%'), /Unknown modifier "d66"/);
 });
 
 test('conditions after explode or reroll belong to it, and chain', () => {
