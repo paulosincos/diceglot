@@ -5,10 +5,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { check, roll } from '../src/index.ts';
+import { check, reviewFormula, roll } from '../src/index.ts';
 import type { Notation, Outcome, Resolved, RollRequest } from '../src/index.ts';
 import { createRegistry } from '../src/functions/registry.ts';
-import { english, faces, script } from './helpers.ts';
+import { english, faces, ranged, script } from './helpers.ts';
 
 // The facade runs the notation it is given
 
@@ -453,4 +453,78 @@ test('a die of the Dice Roller notation that explodes twice stays one item insid
     { kind: 'number', value: 2 },
   ]);
   assert.equal(outcome.breakdown, 'each([6!, 6!, 2, 2])');
+});
+
+// The count and the faces a die of the Dice Roller notation leaves out
+
+const dr = (random: () => number, defaults?: RollRequest['defaults'], extra: Partial<RollRequest> = {}) => request('diceroller', { random, defaults, ...extra });
+
+test('the faces left out are the default faces, and a written count or faces are not touched', () => {
+  const twenty = { faces: 20 };
+  const open = rolled('3d', dr(script(faces(20, 5, 7, 9)), twenty));
+  assert.equal(total(open), 21);
+  assert.equal(open.breakdown, '[5, 7, 9]');
+  assert.equal(total(rolled('3d', dr(script(faces(100, 5, 7, 9))))), 21);
+  assert.equal(total(rolled('3d6', dr(script(faces(6, 5, 1, 2)), twenty))), 8);
+  assert.equal(total(rolled('1d6', dr(script(faces(6, 4)), { count: 3, faces: 20 }))), 4);
+  // A `%` is always 100.
+  assert.equal(total(rolled('2d%', dr(script(faces(100, 40, 41)), twenty))), 81);
+  assert.equal(total(rolled('d%', dr(script(faces(100, 77)), twenty))), 77);
+  assert.equal(total(rolled('d', dr(script(faces(20, 17)), twenty))), 17);
+});
+
+test('the count left out is the default count, also for a lone F, and a stunt die has none', () => {
+  const two = { count: 2 };
+  const pair = rolled('d6', dr(script(faces(6, 2, 3)), two));
+  assert.equal(total(pair), 5);
+  assert.equal(pair.breakdown, '[2, 3]');
+  assert.equal(total(rolled('1d6', dr(script(faces(6, 4)), two))), 4);
+  assert.equal(total(rolled('F', dr(script(ranged(-1, 1, 1, 1)), two))), 2);
+  assert.equal(total(rolled('4dF', dr(script(ranged(-1, 1, 1, 1, 0, 1)), two))), 3);
+  assert.equal(total(rolled('d6kh1', dr(script(faces(6, 2, 5)), two))), 5);
+  assert.equal(rolled('dS', dr(script(faces(6, 1, 2, 3)), two)).breakdown, '[1, 2], 3');
+});
+
+test('a default that is not a whole number from 1 up is the usual one', () => {
+  for (const bad of [0, -3, 2.5, NaN, Infinity, 1e12]) {
+    assert.equal(total(rolled('3d', dr(script(faces(100, 5, 7, 9)), { count: bad, faces: bad }))), 21, String(bad));
+    assert.equal(total(rolled('d6', dr(script(faces(6, 4)), { count: bad }))), 4, String(bad));
+  }
+  assert.equal(total(rolled('3d', dr(script(faces(100, 5, 7, 9)), {}))), 21);
+});
+
+test('the defaults reach a saved formula, a rolled target and the check', () => {
+  const defaults = { count: 2, faces: 20 };
+  const saved = names({ ataque: '3d|diceroller', pair: 'd6|diceroller' });
+  assert.equal(total(rolled('ataque', dr(script(faces(20, 5, 7, 9)), defaults, { resolve: saved }))), 21);
+  assert.equal(total(rolled('pair+1', dr(script(faces(6, 2, 3)), defaults, { resolve: saved }))), 6);
+  // A target of a count: three dice of 6 faces, then one die of 20 faces for each of them.
+  const target = rolled('3d6>1d', dr(script(faces(6, 4, 4, 4), faces(20, 3, 3, 3)), { faces: 20 }));
+  assert.equal(total(target), 3);
+  assert.equal(target.breakdown, '[4*, 4*, 4*]');
+  // Without a count written, the target takes the default count: two dice of 20 faces for each die.
+  assert.equal(total(rolled('2d6>d6', dr(script(faces(6, 4, 4), faces(6, 1, 1, 1, 1)), defaults))), 2);
+  assert.ok('ok' in check('3d', dr(script(faces(20, 1)), { faces: 20 })));
+});
+
+test('the Roll20 notation never reads the defaults', () => {
+  const defaults = { count: 5, faces: 20 };
+  assert.equal(total(rolled('d6', request('roll20', { random: script(faces(6, 4)), defaults }))), 4);
+  assert.equal(total(rolled('2d6', request('roll20', { random: script(faces(6, 4, 5)), defaults }))), 9);
+  assert.ok('error' in roll('3d', request('roll20', { defaults })));
+  const hint = check('3d', request('roll20', { defaults }));
+  assert.ok('error' in hint && hint.otherNotation === 'diceroller');
+  // A saved formula of the Roll20 notation, used by a Dice Roller formula, is read as written.
+  const saved = names({ r: '2d6' });
+  assert.equal(total(rolled('r', dr(script(faces(6, 4, 5)), defaults, { resolve: saved }))), 9);
+});
+
+test('the review takes the defaults into account', () => {
+  assert.equal(reviewFormula('d6'), null);
+  assert.deepEqual(reviewFormula('d6', { count: 2 }), { reason: 'changed' });
+  assert.equal(reviewFormula('2d6', { count: 2, faces: 20 }), null);
+  assert.equal(reviewFormula('d6', { faces: 20 }), null);
+  assert.equal(reviewFormula('d6', { count: 1 }), null);
+  assert.deepEqual(reviewFormula('F', { count: 3 }), { reason: 'changed' });
+  assert.equal(reviewFormula('3d', { faces: 20 })?.reason, 'invalid');
 });

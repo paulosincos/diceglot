@@ -1,5 +1,6 @@
 import { message } from '../messages.ts';
 import type { DiceNode, Faces, Formula, Node, Op, Rules, Step, Target } from '../ast.ts';
+import type { Defaults } from '../types.ts';
 import { DiceError } from '../errors.ts';
 import { MAX_NUMBER, Reader, isDigit, isNameStart, isWord } from '../reader.ts';
 
@@ -25,9 +26,16 @@ export const INFINITE = 100;
 /** What holds for every formula of this notation. */
 export const DICEROLLER_RULES: Rules = { highlight: 'all', averageCounts: true, countsNames: false, constantNames: true };
 
+/** The count and the faces of a die that omits them, as Dice Roller lets them be set: 1 and 100 unless `defaults` says another whole number. */
+function withDefaults(defaults: Defaults | undefined): { count: number; faces: number } {
+  const whole = (value: number | undefined, fallback: number): number =>
+    value !== undefined && Number.isInteger(value) && value >= 1 && value <= MAX_NUMBER ? value : fallback;
+  return { count: whole(defaults?.count, 1), faces: whole(defaults?.faces, 100) };
+}
+
 /** Parses `formula`, throwing a `DiceError` with a short readable reason. */
-export function parseFormula(formula: string): Formula {
-  return new Parser(formula).parse();
+export function parseFormula(formula: string, defaults?: Defaults): Formula {
+  return new Parser(formula, withDefaults(defaults)).parse();
 }
 
 /** A condition as it was written. `negative` (`-=`) counts against the total, and inside `!` and `r` never matches. */
@@ -48,9 +56,12 @@ class Parser {
   /** `map[i]` is where the clean character `i` sits in the original formula; `map[length]` is its length. */
   private map: number[];
   private original: string;
+  /** What a die that omits its count or its faces has. A `%` is always 100, and never reads these. */
+  private defaults: { count: number; faces: number };
 
-  constructor(original: string) {
+  constructor(original: string, defaults: { count: number; faces: number }) {
     this.original = original;
+    this.defaults = defaults;
     let s = '';
     const map: number[] = [];
     for (let k = 0; k < original.length; k++) {
@@ -294,7 +305,7 @@ class Parser {
     }
     return {
       type: 'dice',
-      count,
+      count: this.counted(count, faces, from),
       quantity: 'truncate',
       faces,
       critical: { faces: critical, success: [], failure: [] },
@@ -303,6 +314,12 @@ class Parser {
       steps,
       ...this.span(from),
     };
+  }
+
+  /** The count of a die: the one written, or the default when it is not 1. A stunt die is always three dice, and has none. */
+  private counted(count: Node | null, faces: Faces, at: number): Node | null {
+    if (count !== null || faces.kind === 'stunt' || this.defaults.count === 1) return count;
+    return { type: 'number', value: this.defaults.count, start: this.map[at], end: this.map[at] };
   }
 
   /** The number after `!`, `!!` or `r`: absent means once, `i` means "infinitely" (capped), also before another modifier (`rikh3`). */
@@ -350,7 +367,7 @@ class Parser {
       return { faces: { kind: 'stunt' }, critical: false };
     }
     if (c === '[') return this.customFaces();
-    return { faces: { kind: 'range', min: 1, max: 100 }, critical: true };
+    return { faces: { kind: 'range', min: 1, max: this.defaults.faces }, critical: true };
   }
 
   /** `[3,5]` or `[3-5]`: a die from 3 to 5; `[1,3,5]`: a die with exactly those faces. */
@@ -410,7 +427,7 @@ class Parser {
       const { faces, critical } = this.faces(count);
       value = {
         type: 'dice',
-        count,
+        count: this.counted(count, faces, valueFrom),
         quantity: 'truncate',
         faces,
         critical: { faces: critical, success: [], failure: [] },

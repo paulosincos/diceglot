@@ -22,7 +22,7 @@ import type { ModifierRegistry } from './modifiers/types.ts';
 import { parseFormula } from './diceroller/parser.ts';
 import { parseNarrative } from './narrative/parser.ts';
 import { parse } from './roll20/parser.ts';
-import type { Notation, Outcome, RollRequest, SelectableNotation } from './types.ts';
+import type { Defaults, Notation, Outcome, RollRequest, SelectableNotation } from './types.ts';
 
 export { DiceError } from './errors.ts';
 export { formatNumber } from './format.ts';
@@ -47,7 +47,7 @@ export type {
   ValueFunction,
 } from './functions/types.ts';
 export type { SymbolId } from './ast.ts';
-export type { Notation, Highlight, ItemValue, Outcome, ResultItem, ResultValue, Resolved, RollRequest, SelectableNotation, TableCell, TableSource } from './types.ts';
+export type { Notation, Defaults, Highlight, ItemValue, Outcome, ResultItem, ResultValue, Resolved, RollRequest, SelectableNotation, TableCell, TableSource } from './types.ts';
 
 /**
  * Why a formula could not be checked or rolled. `otherNotation` is set when the
@@ -64,9 +64,15 @@ export type CheckResult = { ok: true; end: number } | Failure;
 export type RollResult = { outcome: Outcome } | Failure;
 
 /** Reads `formula` with the parser of `notation`. Throws a `DiceError`. */
-export function readFormula(formula: string, notation: Notation, functions: ReadonlyMap<string, RollFunction>, modifiers: ModifierRegistry): Formula {
+export function readFormula(
+  formula: string,
+  notation: Notation,
+  functions: ReadonlyMap<string, RollFunction>,
+  modifiers: ModifierRegistry,
+  defaults?: Defaults,
+): Formula {
   if (notation === 'narrative') return parseNarrative(formula);
-  return notation === 'diceroller' ? parseFormula(formula) : parse(formula, functions, modifiers);
+  return notation === 'diceroller' ? parseFormula(formula, defaults) : parse(formula, functions, modifiers);
 }
 
 /** Does the tree have a die, a table or a function call anywhere? */
@@ -93,7 +99,7 @@ function failure(error: DiceError, formula: string, request: RollRequest): Failu
   if (request.notation === 'narrative') return { error: error.detail };
   const other: SelectableNotation = request.notation === 'diceroller' ? 'roll20' : 'diceroller';
   try {
-    const read = readFormula(formula, other, functionsOf(request), modifiersOf(request));
+    const read = readFormula(formula, other, functionsOf(request), modifiersOf(request), request.defaults);
     if (hasDiceOrCall(read.node)) return { error: error.detail, otherNotation: other };
   } catch (e) {
     if (!(e instanceof DiceError)) throw e;
@@ -109,7 +115,7 @@ function failure(error: DiceError, formula: string, request: RollRequest): Failu
 function readersOf(request: RollRequest): { read: ReadFormula; readCell: ReadCell } {
   const functions = functionsOf(request);
   const modifiers = modifiersOf(request);
-  const read: ReadFormula = (text, notation) => readFormula(text, notation, functions, modifiers);
+  const read: ReadFormula = (text, notation) => readFormula(text, notation, functions, modifiers, request.defaults);
   const readCell: ReadCell = (text) => {
     try {
       const cell = readFormula(text, 'roll20', functions, modifiers);
@@ -129,7 +135,7 @@ function readersOf(request: RollRequest): { read: ReadFormula; readCell: ReadCel
  */
 export function check(formula: string, request: RollRequest): CheckResult {
   try {
-    return { ok: true, end: readFormula(formula, request.notation, functionsOf(request), modifiersOf(request)).end };
+    return { ok: true, end: readFormula(formula, request.notation, functionsOf(request), modifiersOf(request), request.defaults).end };
   } catch (e) {
     if (e instanceof DiceError) return failure(e, formula, request);
     throw e;

@@ -79,11 +79,22 @@ export type Resolved =
   /** A saved formula that cannot be used (invalid flags); the text is the reason. */
   | { error: string };
 
+/**
+ * What a die of the Dice Roller notation has when it omits its count (`d6`, `F`) or its faces (`3d`, `>1d`).
+ * Each one is a whole number from 1 up, and anything else is the usual: 1 die and 100 faces. A `%` is always 100.
+ */
+export interface Defaults {
+  count?: number;
+  faces?: number;
+}
+
 export interface RollRequest {
   /** Which notation reads the formula; the program that calls decides it. */
   notation: Notation;
   /** Every die shows its average instead of being rolled (`|avg`). */
   average?: boolean;
+  /** The count and the faces a die of the Dice Roller notation has when it omits them, also in a saved formula. The other notations never read it. */
+  defaults?: Defaults;
   /** A name in the formula, or undefined when unknown. */
   resolve?: (name: string) => Resolved | undefined;
   /** Returns a number in [0, 1), like `Math.random`; for tests. */

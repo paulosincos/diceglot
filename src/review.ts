@@ -8,6 +8,7 @@ import { functionsOf } from './evaluator/index.ts';
 import type { DiceMessage } from './messages.ts';
 import { parseFormula } from './diceroller/parser.ts';
 import { parse } from './roll20/parser.ts';
+import type { Defaults } from './types.ts';
 
 /** `null`: the formula reads the same (or never worked). */
 export type Review = { reason: 'invalid'; error: DiceMessage } | { reason: 'changed' } | null;
@@ -48,7 +49,7 @@ function changes(node: Node, formula: string): boolean {
       // The Roll20 notation reads `1d66%` as a remainder, and `dS` as a name.
       if (node.faces.kind === 'digits' || node.faces.kind === 'stunt') return true;
       // A lone `F` is a Fudge die there, and a name in the Roll20 notation.
-      if (!node.count && formula[node.start] === 'F') return true;
+      if (formula[node.start] === 'F') return true;
       if (node.count && (countChanges(node.count) || changes(node.count, formula))) return true;
       if (node.steps.some((step) => stepChanges(step, formula))) return true;
       // A lone die is left as it is by `dl1` in the Dice Roller notation, and the Roll20 one drops it.
@@ -74,10 +75,10 @@ function changes(node: Node, formula: string): boolean {
  * read. `invalid` when the Roll20 notation does not read it, `changed` when it
  * reads it but may roll something else.
  */
-export function reviewFormula(formula: string): Review {
+export function reviewFormula(formula: string, defaults?: Defaults): Review {
   let diceroller: Node;
   try {
-    diceroller = parseFormula(formula).node;
+    diceroller = parseFormula(formula, defaults).node;
   } catch (e) {
     if (e instanceof DiceError) return null;
     throw e;
@@ -91,5 +92,7 @@ export function reviewFormula(formula: string): Review {
   }
   // Free text after the formula (`2d6 r`) is dropped by the Roll20 notation, but the Dice Roller one read it.
   if (formula.includes('{') || end < formula.replace(/\s+$/, '').length || changes(diceroller, formula)) return { reason: 'changed' };
+  // A count or faces the formula leaves out are the defaults here, and the usual ones in the Roll20 notation.
+  if (defaults && JSON.stringify(diceroller) !== JSON.stringify(parseFormula(formula).node)) return { reason: 'changed' };
   return null;
 }
