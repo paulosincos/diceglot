@@ -43,7 +43,7 @@ As fórmulas de `recorded` foram, em boa parte, geradas ao acaso. Se uma falhar,
 
 ## Paridade com a notação Dice Roller
 
-[parity-diceroller-source.json](parity-diceroller-source.json) é a referência verdadeira: o que o Dice Roller 11.4.2 (commit `58b3857`) faz, conferido na documentação e no código dele. A regra de paridade está em [dice-parity.md](../../../../docs/plans/dice-parity.md): vale a documentação dele; onde ela se cala, o código; um defeito claro não é copiado.
+[parity-diceroller-source.json](parity-diceroller-source.json) é a referência verdadeira: o que o Dice Roller 11.4.2 (commit `58b3857`) faz, conferido na documentação e no código dele. A regra de paridade está em [syntax.md](../../docs/syntax.md#a-regra-de-paridade): vale a documentação dele; onde ela se cala, o código; um defeito claro não é copiado.
 
 | Lista | Conteúdo | O teste confere |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ As fórmulas de `recorded` foram, em boa parte, geradas ao acaso. Se uma falhar,
 
 Em `dice`, `[[3,5], 4]` é um dado com faces de 3 a 5 que mostra 4, e `names` alimenta o `resolve`.
 
-Os dois arquivos abaixo **não são paridade com o Dice Roller**. Eles provam que nada mudou desde a herança do Dice Rolls, e só as fórmulas que uma tarefa do plano muda são regravadas.
+Os dois arquivos abaixo **não são paridade com o Dice Roller**. Eles provam que nada mudou desde a herança do Dice Rolls, e uma fórmula só foi regravada quando a paridade com o Dice Roller 11.4.2 pediu outro resultado.
 
 [parity-diceroller.json](parity-diceroller.json) foi gerado pelo motor do Dice Rolls 0.3.0, no commit `9f1cc26`.
 

@@ -479,7 +479,7 @@ Os exemplos da documentação e o que o código dá onde ela se cala são os tes
 - **Quantidade e faces omitidas:** `d6` é um dado e `3d` tem 100 faces. O pedido pode trazer `defaults: { count, faces }`, e cada um vale se for um inteiro de 1 em diante; o resto vale o padrão. `%` é sempre 100, `F` sozinho usa `count`, e o `defaults` vale também no alvo (`3d6>1d`) e numa fórmula salva. Só esta notação lê `defaults`: no Roll20, `3d` é erro.
 - **`F` sozinho** é `1dF`, quando não vem letra, dígito ou `_` depois. `Foo` e `F1` são nomes. No Roll20, `F` é um nome, e `reviewFormula` marca a fórmula como mudada.
 - **Alvo rolado** (`5d6>1d6`) é sorteado de novo para cada dado conferido, da esquerda para a direita, com todas as condições na ordem escrita. Em `!` e `r`, é sorteado a cada conferência. No Roll20, é sorteado uma vez por dado escrito. Com a quantidade escrita, o alvo pode omitir as faces (`3d6>1d`, de 100 faces) ou escolhê-las (`3d6>1d[1,3]`). Um alvo que é número não sorteia nada.
-- **Um dado só no termo:** `k`, `kh`, `kl`, `d`, `dl` e `dh` não agem. `1d20dl1` dá o valor do dado, e no Roll20 dá 0. Contam os extras de explosão e os dados já descartados: `1d6!dl1` com 6 e 2 tem dois dados e descarta o 2. `reviewFormula` marca `1d6dl1` como mudada.
+- **Um dado só no termo:** `k`, `kh`, `kl`, `dl` e `dh` não agem. `1d20dl1` dá o valor do dado, e no Roll20 dá 0. Contam os extras de explosão e os dados já descartados: `1d6!dl1` com 6 e 2 tem dois dados e descarta o 2. `reviewFormula` marca `1d6dl1` como mudada.
 - **Modificador repetido:** `!`, `!!`, `r`, `u` e `s` existem uma vez por dado. O último substitui o anterior e fica no lugar do primeiro, só com as condições dele: `1d6!3!1` explode uma vez. `!` e `!!` são tipos diferentes. `k`, `kh`, `kl`, `dl` e `dh` valem na ordem escrita.
 - **O `i`** (sem limite, até 100 vezes) vale também antes de outro modificador: `4d6rikh3`. `4d6rix` continua erro.
 - **Parêntese com um termo de dados** aceita modificadores depois, como o termo: `(4d6)kh3` e `(4d6!)kh3` valem `4d6kh3` e `4d6!kh3`, e `(4d6!)!` é o `!` repetido. `(4d6+1)kh3`, `(2d6)>3` e `(4d6>3)kh2` continuam erro.
@@ -511,13 +511,14 @@ Cada uma tem um teste em `differences`, no arquivo de referência:
 
 Também ficam diferentes, sem teste próprio:
 
-- `1d0` dá `error.noFaces`, e `1d-5` é lido como `1d` menos 5. O plano não registra o que o Dice Roller faz com faces sem sentido.
+- `1d0` dá `error.noFaces`, e `1d-5` é lido como `1d` menos 5. O Dice Roller lê `-5` como o número de faces.
 - `1d20 1d8` e `2(3)` dão erro aqui. No Dice Roller vale só o último.
-- Um modificador ou uma condição em `1d66%` ou `1dS` dá erro aqui (`1d66%kh1` dá `error.modifiersRegular`, e `1dSkh1` dá `error.unknownModifier`). No Dice Roller são ignorados, e o plano diz o mesmo de um número ou de um parêntese com conta, sem registrar a fórmula.
+- Um modificador ou uma condição em `1d66%` ou `1dS` dá erro aqui (`1d66%kh1` dá `error.modifiersRegular`, e `1dSkh1` dá `error.unknownModifier`). No Dice Roller são ignorados, e também depois de um número (`5>3`) ou de um parêntese com conta.
 - Uma explosão com alvo rolado (`1d6!>1d6`) sorteia o alvo a cada conferência. No Dice Roller, o alvo é conferido duas vezes.
-- `u` depois de `!`, com mais dados que faces: o plano só diz que difere.
+- `u` depois de `!`, com mais dados que faces: aqui nenhum dado é trocado, porque não há valores diferentes para todos. A regra do Dice Roller para desistir é outra.
 - `4d6kh3` com `average` usa o `kh3` (10,5 com três dados). No Dice Roller, a média ignora o `kh3`. `1dS` e `1d66%` com `average` dão a média (10,5 e 38,5), e no Dice Roller eles rolam.
-- O destaque por máximo e mínimo da fórmula, e `diff` como dado de proficiência (aqui é dificuldade, como na documentação dele): o plano só diz que diferem.
+- O destaque: aqui vem dos dados que contam, e no Dice Roller o total é comparado com o máximo e o mínimo da fórmula.
+- `diff`, nos dados narrativos, é dificuldade aqui. No código do Dice Roller, é proficiência.
 
 ## Paridade com o Roll20
 

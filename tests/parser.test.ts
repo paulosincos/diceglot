@@ -75,7 +75,7 @@ test('the formulas of every other case are read without an error', () => {
 });
 
 test('the documented Roll20 formulas are read', () => {
-  assert.equal(parity.documented.length, 91);
+  assert.equal(parity.documented.length, 90);
   readsAll(parity.documented.map((c) => c.formula));
 });
 
