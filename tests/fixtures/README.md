@@ -35,7 +35,7 @@ O teste monta o `random` a partir de `dice` e falha se faltar ou **sobrar** sort
 | --- | --- | --- |
 | `documented` | os exemplos da referência, com dados escolhidos por nós. `section` é a seção da página. | o total, o uso de todos os dados e o `highlight`, quando há |
 | `recorded` | rolagens reais do Roll20: os dados que saíram e o total que ele mostrou | o mesmo |
-| `extensions` | escritas só nossas. `roll20` diz o que ele faz: `invalid` (recusa) ou `cut` (rola só o começo). | que rolam sem erro, com `ataque` = `1d20+5` e `dex` = 3 |
+| `extensions` | escritas só nossas. `roll20` diz o que ele faz: `invalid` (recusa) ou `cut` (rola só o começo). | que rolam sem erro, com `ataque` = `1d20+5`, `dex` = 3 e uma `table` em que toda célula é `5` |
 | `refused` | escritas que o Roll20 aceita sem documentar, e aqui são erro | a chave em `error` |
 
 Detalhes do teste:

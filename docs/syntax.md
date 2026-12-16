@@ -19,7 +19,7 @@ potência    := rotulado ('**' unário)?                  associa à direita; -2
 rotulado    := rótulo* primário rótulo*
 rótulo      := '[' [texto] ']'
 separador   := espaços | [espaços] '\' | (',' | ';' | ':' | '.') espaços
-primário    := dado | grupo | chamada | nome | número | '(' expr ')'
+primário    := dado | grupo | chamada | nome | número | tabela | '(' expr ')'
 chamada     := função '(' [arg (',' arg)*] ')'
 grupo       := '{' arg (',' arg)* '}' modGrupo*
 arg         := expr
@@ -29,6 +29,8 @@ faces       := inteiro | '%' | 'F' | '(' expr ')'
 nome        := [A-Za-z_][A-Za-z0-9_]*
 função      := nome ('.' nome)*
 número      := dígitos ['.' dígitos] | '.' dígitos
+tabela      := '[[' alvo ['|' inteiro] ']]'              ver Tabelas
+alvo        := [nota] ['#' ['^'] seção]
 
 modDado     := '!' [cp] | '!!' [cp] | '!p' [cp]
              | 'r' [cp] | 'ro' [cp]
@@ -70,7 +72,7 @@ Depois da fórmula pode vir um texto, como no Roll20: `1d20+5 Iniciativa`. Ele n
   - um dado (`d4`, `2d6`, `d%`, `dF`);
   - um modificador com número (`kh3`, `r<2`), ou `kh`, `kl`, `dh`, `dl`, `ro` e `mt` sozinhos.
 - **Numa fórmula salva,** o texto é descartado quando ela é usada por nome.
-- **Limites que vêm do plugin,** antes do motor: num código inline, um texto com `|`, `[[`, `](`, `#palavra` ou `dv(` corta a fórmula ou faz o código ser ignorado, como hoje. O mesmo vale para rótulos.
+- **Limites que vêm do plugin,** antes do motor: num código inline, um texto com `|`, `](`, `#palavra` ou `dv(` corta a fórmula ou faz o código ser ignorado, como hoje. O mesmo vale para rótulos. O `|` e o `#` dentro de `[[...]]` são de uma [tabela](#tabelas) e não contam.
 
 Como expressão regular, com as flags `iu`:
 
@@ -190,7 +192,7 @@ Na expressão única com dados:
 
 - **Nome** (**extensão**): fórmula salva ou campo numérico da nota. Vale o que a fórmula devolver, inclusive uma lista.
 - **Nome desconhecido** só dá erro ao rolar. `check` não confere nomes, porque os campos dependem da nota.
-- **Rótulo** `[texto]`: comentário que aparece no detalhamento, antes ou depois do valor. Pode ser vazio, e não pode conter `]`.
+- **Rótulo** `[texto]`: comentário que aparece no detalhamento, antes ou depois do valor. Pode ser vazio, e não pode conter `]`. Um `[[...]]` fechado com `]]` não é rótulo: é uma [tabela](#tabelas).
 - **Rótulo no fim de um argumento** de função ou de grupo dá nome aos resultados desse argumento: `each({1d20+5[Ataque], 2d6+3[Dano]})` mostra `Ataque: 25, Dano: 10`.
   - O nome acompanha o resultado nas contas seguintes: `each({1d20[Ataque], 2d6[Dano]})+2` continua com os dois nomes.
   - Numa conta entre dois resultados com nome, fica o da esquerda.
@@ -218,6 +220,70 @@ wild(3d4!, 1d6!)+2        →  5, 4, 7       o +2 vale para cada um
 7. **Uma lista de um só resultado é um número.** Assim, a mesma fórmula serve para um ataque ou vários.
 8. **Onde só cabe um número** (quantidade, faces, alvo), uma lista dá `error.listHere`.
 9. **Limite:** 100 resultados.
+
+## Tabelas
+
+**Extensão.** `[[Nota#Seção]]` sorteia uma linha de uma tabela de uma nota, e vale a célula sorteada.
+
+```
+primário := ... | tabela
+tabela   := '[[' alvo ['|' inteiro] ']]'
+alvo     := [nota] ['#' ['^'] seção]           sem '[', ']' nem '|'; a nota ou a seção é obrigatória
+```
+
+| Fórmula | Resultado |
+| --- | --- |
+| `1d6+[[Armas#Dano]]` | soma o valor sorteado |
+| `[[Armas#Dano\|2]]*2` | usa a segunda coluna |
+| `repeat(3, [[Tesouros]])` | três linhas sorteadas, cada uma um resultado |
+| `[[#Encontros]]+1` | a tabela está na nota da rolagem |
+
+### Como se lê
+
+- **Só é tabela com `]]` fechado:** a expressão `\[\[[^[\]]+\]\]`, no lugar de um valor. Antes de ler um rótulo, o parser confere se ali há uma tabela, antes e depois de um valor. Um rótulo pode vir antes ou depois dela: `[[A]][Nome]` e `[Nome][[A]]`.
+- **`[[fogo] 1d6` e `1d6 [[fogo]` continuam sendo rótulos,** como no Roll20, porque falta o segundo `]`.
+- **Depois de um valor** (`1d6 [[Armas]]`, `1d6[[Armas]]`), é `error.unexpected` na posição do `[`: falta o operador. O Roll20 ignora a tabela em silêncio.
+- **A coluna** vem depois do `|`, dentro do link, e é um inteiro de 1 em diante. Outra coisa (`0`, `x`, vazia, `1.5`, `2|3`) ou um alvo sem nota nem seção (`[[#]]`, `[[|2]]`) dá `error.tableShape`, com o texto de dentro dos colchetes. Os espaços ao redor do alvo e da coluna não contam.
+- **Só o motor Roll20 lê tabelas** (D6). No Dice Roller, o erro sugere `|roll20`, como com qualquer fórmula que só o Roll20 lê.
+
+### O que vale a célula
+
+1. **Um número** (`5`, `-2`, `1.5`): o número. Um número com mais de 9 dígitos inteiros, ou com unidade (`5 gp`), é texto.
+2. **Um código inline inteiro** (`` `dice: 2d6` ``, com ou sem marcador): a fórmula dele, lida com o motor do marcador. É o único caso em que a célula é narrativa: solta, `2g1y` é texto.
+3. **Uma fórmula do Roll20:** a célula inteira é lida sem sobrar texto, tem pelo menos um dado, uma tabela ou uma função, e todos os nomes dela são conhecidos. `2d6+3` é fórmula. `Espada`, `ataque`, `2d6 goblins` e `2d6+forca` (com `forca` desconhecido) não são.
+4. **Qualquer outra coisa é texto.** Vale sozinha, em `repeat` e numa fórmula salva usada sozinha. Numa conta, num grupo, em `max` ou em `min`, dá `error.notNumber`.
+
+- **Uma fórmula na célula** se comporta como uma fórmula salva: os dados dela entram na fórmula, ela conta no limite de nomes dentro de nomes e aparece entre parênteses se for uma conta. O destaque é o dos dados dela.
+- **Um erro dentro dela** vem como `error.tableCell`, com o nome da tabela e o erro. Quando a célula leva a outra, vale a tabela em que o erro aconteceu.
+- **Uma célula que cita um nome desconhecido é texto,** e uma fórmula só de nome (`ataque`) também. Para usar uma fórmula salva na célula, escreva `` `dice: ataque` ``.
+- **Os nomes e os links da célula** partem da nota da rolagem, e não da nota da tabela: `[[#Seção]]` numa célula procura na nota da rolagem. Isso é do programa, que lê as notas.
+- **Detalhamento:** o `[[...]]` é trocado pelo número, pelo detalhamento da fórmula ou pelo texto.
+- **O sorteio da linha** usa um `random`, e conta como um dado do limite de 10.000.
+- **`|avg`** dá `error.averageTable`. Sem `table` no pedido, `error.noTables`.
+
+### O pedido da rolagem
+
+O pacote não sabe o que é uma nota, e o avaliador é síncrono. Quem rola entrega as tabelas já lidas, em `RollRequest.table`:
+
+```ts
+table?: (target: string) => TableSource | { error: string } | undefined;
+
+interface TableSource {
+  /** Sorteia uma linha com um único uso de `random`. `column` é null quando o link não tem número. */
+  pick(random: () => number, column: number | null): TableCell | { error: string };
+}
+/** `formula` quando a célula inteira é um código inline de rolagem. */
+interface TableCell { text: string; formula?: { formula: string; engine: Engine } }
+```
+
+- `target` é o que está antes do `|`, sem os espaços ao redor: `Armas#Dano`, `#Encontros`, `Armas`. Um `{ error }`, de `table` ou de `pick`, é mostrado como veio, como uma mensagem de código `text`.
+- **Ausente:** não há tabelas aqui, e uma fórmula que usa uma dá `error.noTables`.
+- **`undefined`: a tabela ainda não foi lida.** A rolagem falha com `error.tableNotLoaded` e o `target`. É o erro que interrompe a rolagem e nunca é embrulhado em `tableCell`, `savedFormula` ou `functionFailed`, nem vira texto. Uma função externa que capture o erro ao rolar um argumento não consegue seguir adiante: a rolagem falha do mesmo jeito. O programa lê a tabela e **rola de novo com os mesmos números**, na ordem em que a fórmula os pede, e por isso cada `pick` usa um único `random`.
+- **O avaliador não lê nenhuma notação.** A fachada lhe entrega a função que lê um código inline com o motor dele e a que lê o texto de uma célula como fórmula do Roll20, ou dá `null` quando é só texto.
+
+### Na árvore
+
+`{ type: 'table'; target: string; column: number | null }`, com a posição de todo o `[[...]]`. Só o parser do Roll20 o grava.
 
 ## Funções
 
@@ -272,7 +338,7 @@ Numa lista, o resultado inteiro só tem destaque quando todos os itens têm o me
 
 ## Média (`|avg`)
 
-Cada dado vale a média das suas faces. Explosão, rerrolagem, `cs`/`cf` e `m` são ignorados; manter, descartar e as funções funcionam. Sucessos e `mt` dão `error.noAverage`. Não há destaque nem falha crítica. Onde é preciso um número inteiro (quantidade, faces e o `n` de `repeat`), a média é arredondada como `round`: `repeat(1d4, 1d6)` dá 3 resultados.
+Cada dado vale a média das suas faces. Explosão, rerrolagem, `cs`/`cf` e `m` são ignorados; manter, descartar e as funções funcionam. Sucessos e `mt` dão `error.noAverage`, e uma tabela dá `error.averageTable`. Não há destaque nem falha crítica. Onde é preciso um número inteiro (quantidade, faces e o `n` de `repeat`), a média é arredondada como `round`: `repeat(1d4, 1d6)` dá 3 resultados.
 
 ## Detalhamento
 
@@ -284,6 +350,7 @@ O texto da fórmula, com cada parte rolada trocada pelo que saiu. Espaços, sina
 | modificadores de grupo | somem: `{[3d], [6!, 2]}` |
 | campo da nota | o valor |
 | fórmula salva | o detalhamento dela; entre parênteses se for uma conta (`+ - * / % **` ou sinal) e não estiver sozinha |
+| tabela | a célula sorteada: o número, o detalhamento da fórmula (como uma fórmula salva) ou o texto |
 | argumento rolado várias vezes | uma rolagem por vez, separadas por `; ` |
 | dados que a função rola por conta própria | `[...]` depois do `)` |
 
@@ -295,11 +362,11 @@ Num grupo que compara **totais**, a marca `*` ou `-` só aparece quando o elemen
 
 | Limite | Valor | Erro |
 | --- | --- | --- |
-| dados por fórmula, com explosões, rerrolagens e fórmulas salvas. Cada argumento rolado e cada fórmula salva usada também contam 1. | 10.000 | `error.tooManyDice` |
+| dados por fórmula, com explosões, rerrolagens e fórmulas salvas. Cada argumento rolado, cada fórmula salva usada e cada tabela sorteada também contam 1. | 10.000 | `error.tooManyDice` |
 | resultados numa lista | 100 | `error.tooManyResults` |
 | tamanho da fórmula | 1.000 caracteres | `error.tooLong` |
 | expressões dentro de expressões | 100 | `error.tooDeep` |
-| nomes dentro de nomes | 10 | `error.selfRef` |
+| nomes dentro de nomes, e células de tabela que são fórmulas | 10 | `error.selfRef` |
 | número escrito | 1.000.000.000 | `error.tooLarge` |
 
 Um resultado que não é um número finito dá `error.notFinite`.
@@ -404,6 +471,8 @@ Antes de acrescentar sintaxe, teste a escrita na [página de referência](https:
 | nomes: `dex`, `1d20+dex` | recusa no começo; `1d20+dex` vira `1d20` |
 | `d%`, `1d%` | recusa; corta em `1` |
 | `>=`, `<=` | corta: `3d6>=3` vale 3 |
+| tabela de uma nota: `[[Armas]]`, `[[Armas#Dano\|2]]+1d6`, `repeat(3, [[Tesouro]])`, `{[[Armas]], 1d6}kh1` | recusa |
+| tabela no meio de uma conta: `1d6+[[Armas#Dano]]`, `2d6*[[Armas]]` | corta: rola só os dados do começo |
 | alvo, quantidade ou faces rolados: `5d6>(1d6)`, `(1d4)d6` | corta |
 | alvo decimal: `3d6>2.5`, `1d20cs>19.5` | corta |
 | sinal no começo: `-1d6`, `+1d6` | corta: `-1d6` vale -1 |
@@ -428,6 +497,7 @@ Nada disto é sintaxe documentada. São escritas que o Roll20 corta em silêncio
 
 | Escrita | Roll20 | Aqui |
 | --- | --- | --- |
+| `1d6 [[Armas]]`, `1d6[[Armas]]` | corta: rola `1d6` | `error.unexpected`, na posição do `[` |
 | `4d6 kh3`, `4d6 >3`, `1d20 d4`, `1d20+5 > 10` | ignora o que vem depois do espaço | `error.textLooksLikeDice` |
 | `2d6+`, `2d6)`, `2(3)`, `1,5+2`, `2d6u`, `1.5d6`, `3d` | corta no ponto em que deixa de entender | o erro de cada caso |
 | `1d20 + fogo`, com `fogo` desconhecido | rola só `1d20` | `error.unknownName` |
@@ -446,7 +516,9 @@ Nada disto é sintaxe documentada. São escritas que o Roll20 corta em silêncio
 
 ### Fora do escopo
 
-Recursos da mesa virtual, não da notação: `[[...]]`, `?{...}`, `@{...}`, `%{...}`, `#macro`, `&{...}`, `/roll`, `/gmroll` e roll templates.
+Recursos da mesa virtual, não da notação: `?{...}`, `@{...}`, `%{...}`, `#macro`, `&{...}`, `/roll`, `/gmroll` e roll templates.
+
+O `[[...]]` do Roll20 é uma rolagem inline da mesa e não é lido aqui: `[[...]]` é uma [tabela](#tabelas). A escrita que o Roll20 aceita (`[[fogo] 1d6`, um rótulo que não fecha) continua valendo como no Roll20.
 
 ### O que não deu para observar
 

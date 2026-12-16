@@ -51,6 +51,25 @@ export type SelectableEngine = 'roll20' | 'diceroller';
  */
 export type Engine = SelectableEngine | 'narrative';
 
+/**
+ * What a row of a table gives for one cell. The text is the cell as the table has it;
+ * `formula` is set when the whole cell is an inline code that rolls (`` `dice: 2d6` ``),
+ * with the formula inside it and the engine that reads it.
+ */
+export interface TableCell {
+  text: string;
+  formula?: { formula: string; engine: Engine };
+}
+
+/** A table the program has already read. */
+export interface TableSource {
+  /**
+   * Picks a row and gives its cell. It uses `random` exactly once, and `column` is the
+   * number written in the link (1 or more), or null when there is none.
+   */
+  pick(random: () => number, column: number | null): TableCell | { error: string };
+}
+
 /** What `resolve` knows about a name. */
 export type Resolved =
   /** A note field. */
@@ -73,6 +92,13 @@ export interface RollRequest {
   functions?: ReadonlyMap<string, RollFunction>;
   /** The modifiers the Roll20 engine knows; the ones of the notation when absent. Build it with `createModifiers`. */
   modifiers?: ModifierRegistry;
+  /**
+   * The table of a `[[...]]` in the formula, by what is written before the `|`. `undefined`: the
+   * table is not read yet, and the roll fails with `tableNotLoaded`, so the program can read it
+   * and roll again with the same random numbers. An error is shown as it is. Absent: there are no
+   * tables here, and a formula that uses one fails with `noTables`.
+   */
+  table?: (target: string) => TableSource | { error: string } | undefined;
   /** The name of a narrative symbol (`success`, `threat`...) in the breakdown; English when absent. */
   symbolName?: (symbol: string) => string;
 }

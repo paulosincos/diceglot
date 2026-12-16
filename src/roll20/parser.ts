@@ -6,7 +6,7 @@ import { BUILT_IN_MODIFIERS, isExternal, lookupOf } from '../modifiers/registry.
 import type { Lookup } from '../modifiers/registry.ts';
 import { COMPARISONS, OPS } from '../modifiers/roll20.ts';
 import type { Comparison, DiceParts, Modifier, ModifierClass, ModifierRegistry } from '../modifiers/types.ts';
-import { Reader, isDigit, isNameStart, isSpace, isWord } from '../reader.ts';
+import { MAX_NUMBER, Reader, isDigit, isNameStart, isSpace, isWord } from '../reader.ts';
 
 export const MAX_LENGTH = 1000;
 /** Expressions inside expressions, counting signs. */
@@ -36,6 +36,12 @@ interface Found {
 
 /** The letters of a modifier name, as one run. */
 const LETTERS = /[A-Za-z]+/y;
+
+/**
+ * A table: `[[`, one or more characters that are not brackets, and `]]`. It is read
+ * at one place (the sticky flag), so a text with many `[` is never searched from each one.
+ */
+const TABLE = /\[\[([^[\]]+)\]\]/y;
 
 /**
  * Reads a formula into a tree, with a reader over the original text and one
@@ -146,10 +152,14 @@ class Parser {
     return { type: 'binary', op: '**', left: base, right: exponent, start: base.start, end: exponent.end };
   }
 
-  /** `label* primary label*`. The labels stay out of the node. */
+  /**
+   * `label* primary label*`. The labels stay out of the node. A `[[...]]` that is
+   * closed is a table, and it is looked for before each label: `[[fogo] 1d6` and
+   * `1d6 [[fogo]` are still labels, because the table is not closed.
+   */
   private labeled(): Node {
     this.r.skipSpaces();
-    while (this.r.peek() === '[') {
+    while (this.r.peek() === '[' && !this.tableAt(this.r.i)) {
       this.label();
       this.r.skipSpaces();
     }
@@ -161,6 +171,8 @@ class Parser {
         this.r.i = save;
         break;
       }
+      // A table after a value has no operator between them.
+      if (this.tableAt(this.r.i)) this.unexpected(this.r.i);
       this.label();
     }
     return node;
@@ -181,12 +193,45 @@ class Parser {
     if (c === undefined) throw new DiceError(message('endsEarly'));
     if (c === '(') return this.paren();
     if (c === '{') return this.group();
+    if (c === '[') return this.table();
     if (isDigit(c) || (c === '.' && isDigit(s[this.r.i + 1]))) return this.numberOrDice();
     if (isNameStart(c)) {
       if (this.isDieStart(this.r.i, false)) return this.dice(null, this.r.i);
       return this.nameOrCall();
     }
     return this.unexpected(this.r.i);
+  }
+
+  /** The table that is closed at `i`, or null. */
+  private tableAt(i: number): RegExpExecArray | null {
+    TABLE.lastIndex = i;
+    return TABLE.exec(this.r.s);
+  }
+
+  /**
+   * `[[target]]` or `[[target|column]]`. The target is a note, a section or both
+   * (`Note`, `#Heading`, `Note#Heading`, `#^block`), and the column is a whole number
+   * from 1. Anything else between the brackets is `tableShape`.
+   */
+  private table(): Node {
+    const start = this.r.i;
+    const found = this.tableAt(start);
+    if (!found) return this.unexpected(start);
+    this.r.i = start + found[0].length;
+    const inside = found[1];
+    const shape = new DiceError(message('tableShape', { target: inside }));
+    const bar = inside.indexOf('|');
+    const target = (bar < 0 ? inside : inside.slice(0, bar)).trim();
+    const hash = target.indexOf('#');
+    // A table needs a note, or a section after the `#` (and after the `^` of a block).
+    if (hash < 0 ? target === '' : target.slice(hash + 1).replace(/^\^/, '').trim() === '') throw shape;
+    let column: number | null = null;
+    if (bar >= 0) {
+      const written = inside.slice(bar + 1).trim();
+      column = /^\d+$/.test(written) ? Number(written) : 0;
+      if (column < 1 || column > MAX_NUMBER) throw shape;
+    }
+    return { type: 'table', target, column, start, end: this.r.i };
   }
 
   private paren(): Node {

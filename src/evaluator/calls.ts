@@ -14,7 +14,7 @@ import type { ItemValue } from '../types.ts';
 import { addCallSnippets } from './breakdown.ts';
 import { discard } from './steps.ts';
 import { MAX_DICE, MAX_RESULTS } from './types.ts';
-import type { Die, EvalRequest, Evaluated, Scope, Snippet } from './types.ts';
+import type { Die, EvalRequest, Evaluated, Run, Scope, Snippet } from './types.ts';
 import { numberValue, numeric, uniqueDice } from './values.ts';
 
 type CallNode = Extract<Node, { type: 'call' }>;
@@ -176,16 +176,20 @@ function functionContext(scope: Scope, thrown: number[]): FunctionContext {
 }
 
 /** Runs the function and checks what it gave back. */
-function runFunction(fn: RollingFunction, node: CallNode, args: FunctionArg[], ctx: FunctionContext, received: ReadonlySet<RolledDie>): { items: RolledItem[]; notes: DiceMessage[] } {
+function runFunction(fn: RollingFunction, node: CallNode, run: Run, args: FunctionArg[], ctx: FunctionContext, received: ReadonlySet<RolledDie>): { items: RolledItem[]; notes: DiceMessage[] } {
   const { name } = node;
   let result: unknown;
   try {
     result = fn.evaluate(args, ctx);
   } catch (e) {
+    // A table that is not loaded stops the roll, even if the function turned its error into another one.
+    if (run.notLoaded) throw run.notLoaded;
     // Our own errors, and the ones of ctx.fail, are already readable; anything else is a defect of the function.
     if (e instanceof DiceError) throw e;
     throw new DiceError(message('functionFailed', { name, message: e instanceof Error ? e.message : String(e) }));
   }
+  // A function may catch the error of a table that is not loaded, and give a result anyway.
+  if (run.notLoaded) throw run.notLoaded;
   const invalid = new DiceError(message('functionResult', { name }));
   // An async function gives a Promise: it is refused, and its failure must not go unhandled.
   if (typeof (result as { then?: unknown } | null)?.then === 'function') {
@@ -207,7 +211,7 @@ export function call(node: CallNode, scope: Scope): Evaluated {
   const rolling: Rolling = { received: new Set<RolledDie>(), rollings: node.args.map(() => []) };
   const thrown: number[] = [];
   const args = functionArgs(node, scope, rolling);
-  const returned = runFunction(fn, node, args, functionContext(scope, thrown), rolling.received);
+  const returned = runFunction(fn, node, run, args, functionContext(scope, thrown), rolling.received);
 
   // A die the function rolled and did not give back is a die it did not use.
   const used = new Set<RolledDie>();

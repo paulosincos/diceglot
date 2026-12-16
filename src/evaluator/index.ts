@@ -15,19 +15,21 @@ import type { Formula, Node } from '../ast.ts';
 import { DiceError } from '../errors.ts';
 import type { RolledItem } from '../functions/types.ts';
 import type { Highlight, ItemValue, Outcome, ResultItem } from '../types.ts';
-import { addFormulaSnippet, addNumberSnippet, render } from './breakdown.ts';
+import { addNumberSnippet, render } from './breakdown.ts';
 import { call } from './calls.ts';
 import { rollDice } from './dice.ts';
 import { rollGroup } from './groups.ts';
 import { commonHighlight, highlightAll, highlightOf, joinHighlights } from './highlight.ts';
+import { rollSaved } from './saved.ts';
 import { rollSymbols } from './symbols.ts';
+import { rollTable } from './tables.ts';
 import { MAX_DICE, MAX_NAME_DEPTH, MAX_RESULTS } from './types.ts';
-import type { EvalRequest, Evaluated, Pool, ReadFormula, Run, Scope } from './types.ts';
+import type { EvalRequest, Evaluated, Pool, ReadCell, ReadFormula, Run, Scope } from './types.ts';
 import { arith, numberValue, numeric, plainNumber } from './values.ts';
 
 export { functionsOf } from './calls.ts';
 export { MAX_DICE, MAX_NAME_DEPTH, MAX_RESULTS } from './types.ts';
-export type { EvalRequest, ReadFormula } from './types.ts';
+export type { EvalRequest, ReadCell, ReadFormula } from './types.ts';
 
 /** `alone`: nothing around the node needs it to be a single value, so a saved formula needs no parentheses. */
 function evaluate(node: Node, scope: Scope, alone = false): Evaluated {
@@ -46,6 +48,8 @@ function evaluate(node: Node, scope: Scope, alone = false): Evaluated {
       return rollGroup(node, scope);
     case 'symbols':
       return rollSymbols(node, scope);
+    case 'table':
+      return rollTable(node, scope, alone);
     case 'name':
       return rollName(node, scope, alone);
     default:
@@ -122,30 +126,7 @@ function rollName(node: Extract<Node, { type: 'name' }>, scope: Scope, alone: bo
     if (e instanceof DiceError) throw new DiceError(message('savedFormula', { name: node.name, message: e.detail }));
     throw e;
   }
-  // Only the formula is shown: the free text after it is dropped.
-  const inner: Scope = { run, text: found.formula.slice(0, parsed.end), snippets: [], rules: parsed.rules, terms: [] };
-  run.nameDepth++;
-  let evaluated: Evaluated;
-  try {
-    evaluated = evaluate(parsed.node, inner, true);
-  } finally {
-    run.nameDepth--;
-  }
-  if (rules.constantNames) {
-    if (inner.snippets.length === 0) {
-      addNumberSnippet(scope, node, numeric(evaluated.items[0]));
-      return evaluated;
-    }
-    // Only a calculation that is not the whole formula needs parentheses.
-    const whole = scope.text.trim();
-    const first = scope.text.indexOf(whole);
-    const root = node.start <= first && node.end >= first + whole.length;
-    addFormulaSnippet(scope, node, inner, parsed.node.type !== 'dice' && !root, true);
-    return evaluated;
-  }
-  const compound = evaluated.compound === true;
-  addFormulaSnippet(scope, node, inner, compound && !alone, false);
-  return { ...evaluated, compound };
+  return rollSaved(parsed, found.formula, node, scope, alone);
 }
 
 // The result
@@ -159,23 +140,27 @@ function cleanValue(value: ItemValue): ItemValue {
 
 /**
  * Rolls a formula already read into a tree. Throws a `DiceError`; `request.random` is the only source of chance.
- * `text` is what the positions of the tree refer to, and `read` reads the
- * saved formulas it uses.
+ * `text` is what the positions of the tree refer to, `read` reads the
+ * saved formulas it uses, and `readCell` reads the cell of a table. Without it, no cell is a formula.
  */
-export function evaluateFormula(formula: Formula, text: string, request: EvalRequest, read: ReadFormula): Outcome {
+export function evaluateFormula(formula: Formula, text: string, request: EvalRequest, read: ReadFormula, readCell: ReadCell = () => null): Outcome {
   const run: Run = {
     random: request.random ?? Math.random,
     average: request.average ?? false,
     request,
     read,
+    readCell,
     evaluate,
     rolled: 0,
     notes: [],
     nameDepth: 0,
+    notLoaded: null,
   };
   const { rules } = formula;
   const scope: Scope = { run, text, snippets: [], rules, terms: [] };
   const evaluated = evaluate(formula.node, scope, true);
+  // A table that was not loaded never gives a result, whatever a function did with the error.
+  if (run.notLoaded) throw run.notLoaded;
   if (evaluated.items.length > MAX_RESULTS) throw new DiceError(message('tooManyResults', { max: MAX_RESULTS }));
 
   const items: ResultItem[] = evaluated.items.map((item) => {

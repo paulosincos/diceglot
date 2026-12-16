@@ -80,12 +80,12 @@ test('the documented Roll20 formulas are read', () => {
 });
 
 test('the recorded Roll20 formulas are read', () => {
-  assert.equal(parity.recorded.length, 1617);
+  assert.equal(parity.recorded.length, 1619);
   readsAll(parity.recorded.map((c) => c.formula));
 });
 
 test('the extensions are read', () => {
-  assert.equal(parity.extensions.length, 53);
+  assert.equal(parity.extensions.length, 59);
   readsAll(parity.extensions.map((c) => c.formula));
 });
 

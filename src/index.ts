@@ -14,7 +14,7 @@
 import type { Formula, Node } from './ast.ts';
 import { DiceError } from './errors.ts';
 import { evaluateFormula, functionsOf } from './evaluator/index.ts';
-import type { ReadFormula } from './evaluator/index.ts';
+import type { ReadCell, ReadFormula } from './evaluator/index.ts';
 import type { RollFunction } from './functions/types.ts';
 import type { DiceMessage } from './messages.ts';
 import { modifiersOf } from './modifiers/registry.ts';
@@ -47,7 +47,7 @@ export type {
   ValueFunction,
 } from './functions/types.ts';
 export type { SymbolId } from './ast.ts';
-export type { Engine, Highlight, ItemValue, Outcome, ResultItem, ResultValue, Resolved, RollRequest, SelectableEngine } from './types.ts';
+export type { Engine, Highlight, ItemValue, Outcome, ResultItem, ResultValue, Resolved, RollRequest, SelectableEngine, TableCell, TableSource } from './types.ts';
 
 /**
  * Why a formula could not be checked or rolled. `otherEngine` is set when the
@@ -69,11 +69,12 @@ export function readFormula(formula: string, engine: Engine, functions: Readonly
   return engine === 'diceroller' ? parseFormula(formula) : parse(formula, functions, modifiers);
 }
 
-/** Does the tree have a die or a function call anywhere? */
+/** Does the tree have a die, a table or a function call anywhere? */
 function hasDiceOrCall(node: Node): boolean {
   switch (node.type) {
     case 'dice':
     case 'call':
+    case 'table':
       return true;
     case 'binary':
       return hasDiceOrCall(node.left) || hasDiceOrCall(node.right);
@@ -101,6 +102,27 @@ function failure(error: DiceError, formula: string, request: RollRequest): Failu
 }
 
 /**
+ * What reads the formulas a roll finds on its way: a saved formula with the engine it is saved for, and the
+ * text of a table cell. A cell is a formula of the Roll20 notation read to the end, with a die, a table or a
+ * function in it; anything else is text.
+ */
+function readersOf(request: RollRequest): { read: ReadFormula; readCell: ReadCell } {
+  const functions = functionsOf(request);
+  const modifiers = modifiersOf(request);
+  const read: ReadFormula = (text, engine) => readFormula(text, engine, functions, modifiers);
+  const readCell: ReadCell = (text) => {
+    try {
+      const cell = readFormula(text, 'roll20', functions, modifiers);
+      return cell.end === text.length && hasDiceOrCall(cell.node) ? cell : null;
+    } catch (e) {
+      if (e instanceof DiceError) return null;
+      throw e;
+    }
+  };
+  return { read, readCell };
+}
+
+/**
  * Validates `formula` without rolling it. `end` is where the formula ends and
  * free text begins; the Dice Roller engine has no free text, so it is the length
  * of the formula.
@@ -119,17 +141,13 @@ export function check(formula: string, request: RollRequest): CheckResult {
  * suggestion of the other engine that `roll` gives: it is the plain failure.
  */
 export function rollFormula(formula: string, request: RollRequest): Outcome {
-  const functions = functionsOf(request);
-  const modifiers = modifiersOf(request);
-  const read: ReadFormula = (text, engine) => readFormula(text, engine, functions, modifiers);
-  return evaluateFormula(read(formula, request.engine), formula, request, read);
+  const { read, readCell } = readersOf(request);
+  return evaluateFormula(read(formula, request.engine), formula, request, read, readCell);
 }
 
 /** Rolls `formula`. */
 export function roll(formula: string, request: RollRequest): RollResult {
-  const functions = functionsOf(request);
-  const modifiers = modifiersOf(request);
-  const read: ReadFormula = (text, engine) => readFormula(text, engine, functions, modifiers);
+  const { read, readCell } = readersOf(request);
   let tree: Formula;
   try {
     tree = read(formula, request.engine);
@@ -139,7 +157,7 @@ export function roll(formula: string, request: RollRequest): RollResult {
     throw e;
   }
   try {
-    return { outcome: evaluateFormula(tree, formula, request, read) };
+    return { outcome: evaluateFormula(tree, formula, request, read, readCell) };
   } catch (e) {
     if (e instanceof DiceError) return { error: e.detail };
     throw e;

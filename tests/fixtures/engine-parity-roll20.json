@@ -1703,7 +1703,9 @@
   {"formula":"4dFr1r2","dice":[["F",1,-1,-1,0,0,-1,1,-1,-1,-1,0,1,0,1]],"value":4,"highlight":null},
   {"formula":"4dFr2r3","dice":[["F",1,0,1,0,0,-1,0,1,0,-1,1,1,0,0,0,-1,-1]],"value":-4,"highlight":null},
   {"formula":"4dFr2r3","dice":[["F",-1,-1,1,1,1,0,1,-1,-1]],"value":-4,"highlight":null},
-  {"formula":"4dFr2r3","dice":[["F",-1,0,0,-1,0,-1,0,0,-1]],"value":-4,"highlight":null}
+  {"formula":"4dFr2r3","dice":[["F",-1,0,0,-1,0,-1,0,0,-1]],"value":-4,"highlight":null},
+  {"formula":"[[fogo] 1d6","dice":[[6,2]],"value":2},
+  {"formula":"1d6 [[fogo]","dice":[[6,6]],"value":6}
 ],
 "extensions": [
   {"formula":"each(3d4)","roll20":"invalid"},
@@ -1758,7 +1760,13 @@
   {"formula":"3d6!5.5","roll20":"cut"},
   {"formula":"4d6r1ro2","roll20":"cut"},
   {"formula":"3d6>2dh1f1","roll20":"cut"},
-  {"formula":"1d6\\a","roll20":"cut"}
+  {"formula":"1d6\\a","roll20":"cut"},
+  {"formula":"[[Armas]]","roll20":"invalid"},
+  {"formula":"[[Armas#Dano|2]]+1d6","roll20":"invalid"},
+  {"formula":"repeat(3, [[Tesouro]])","roll20":"invalid"},
+  {"formula":"{[[Armas]], 1d6}kh1","roll20":"invalid"},
+  {"formula":"1d6+[[Armas#Dano]]","roll20":"cut"},
+  {"formula":"2d6*[[Armas]]","roll20":"cut"}
 ],
 "refused": [
   {"formula":"4d6 kh3","error":"error.textLooksLikeDice"},
@@ -1795,6 +1803,8 @@
   {"formula":"4dFr=-1","error":"error.conditionNumber"},
   {"formula":"4d6sd1","error":"error.unknownModifier"},
   {"formula":"4d6sdl1","error":"error.unknownModifier"},
-  {"formula":"5d3mt2f1","error":"error.failureAlone"}
+  {"formula":"5d3mt2f1","error":"error.failureAlone"},
+  {"formula":"1d6 [[Armas]]","error":"error.unexpected"},
+  {"formula":"1d6[[Armas]]","error":"error.unexpected"}
 ]
 }

@@ -112,6 +112,12 @@ export type Node =
         | { type: 'group'; args: Arg[]; steps: Step[]; modifiersAt: number | null }
         | { type: 'call'; name: string; args: Arg[] }
         /**
+         * A table of a note, `[[Note#Heading]]` or `[[Note#Heading|2]]`. `target` is what is
+         * written before the `|`, without the spaces around it, and `column` is the number
+         * after it (1 or more), or null. The evaluator asks the request for the table.
+         */
+        | { type: 'table'; target: string; column: number | null }
+        /**
          * Narrative dice, such as `2g1y1p`. The parser says which symbols each die can
          * show and how they combine, so the evaluator knows nothing of any game.
          */

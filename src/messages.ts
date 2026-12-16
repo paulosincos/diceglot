@@ -59,6 +59,14 @@ export interface MessageVars {
   functionFailed: { name: string; message: string };
   functionResult: { name: string };
   modifierGroup: { name: string };
+  /** `[[...]]` that is not a table: the text between the brackets, as written. */
+  tableShape: { target: string };
+  noTables: Record<string, never>;
+  /** The program has not read this table yet. It stops the roll, and the program rolls again once it has. */
+  tableNotLoaded: { target: string };
+  /** An error inside the formula of a table cell, with the table it came from. */
+  tableCell: { target: string; message: DiceMessage };
+  averageTable: Record<string, never>;
   /** Free text, from a function or modifier that fails with a string, or from the program. */
   text: { text: string };
   /** The notes of a roll are messages too. */
@@ -126,6 +134,11 @@ const TEXTS: { [C in MessageCode]: string } = {
   functionFailed: '{name}: {message}',
   functionResult: 'The function {name} returned an invalid result.',
   modifierGroup: '{name} only works on dice, not on a group.',
+  tableShape: '"[[{target}]]" is not a table: write [[Note#Heading]] or [[Note#Heading|2]], with the number of the column.',
+  noTables: 'Tables cannot be used here.',
+  tableNotLoaded: 'The table "{target}" is not loaded.',
+  tableCell: 'Table "{target}": {message}',
+  averageTable: 'The average is not available with a table.',
   text: '{text}',
   stuntPoints: '{points} Stunt Points',
   criticalFailure: 'Critical failure',

@@ -4,6 +4,7 @@
  * `ReadFormula` and the limits.
  */
 import type { DiceNode, Formula, Node, Rules, Target } from '../ast.ts';
+import type { DiceError } from '../errors.ts';
 import type { RolledDie, RolledItem } from '../functions/types.ts';
 import type { DiceMessage } from '../messages.ts';
 import type { Term } from './highlight.ts';
@@ -21,6 +22,12 @@ export type EvalRequest = Omit<RollRequest, 'engine'>;
 
 /** Reads a saved formula into a tree; the caller knows how. Throws `DiceError`. */
 export type ReadFormula = (formula: string, engine: Engine) => Formula;
+
+/**
+ * Reads the text of a table cell as a formula, or gives null when it is only text:
+ * it does not read as a formula, something is left over, or it has no die, table or function.
+ */
+export type ReadCell = (text: string) => Formula | null;
 
 export interface Die extends RolledDie {
   value: number; // the contract only reads it; the evaluator changes it
@@ -76,6 +83,7 @@ export interface Run {
   readonly average: boolean;
   readonly request: EvalRequest;
   readonly read: ReadFormula;
+  readonly readCell: ReadCell;
   /**
    * The evaluator of nodes. The parts that roll dice, groups, functions and
    * names call it, and `index.ts` is what gives it to them: this way no part
@@ -85,8 +93,13 @@ export interface Run {
   /** The dice drawn so far, saved formulas included. */
   rolled: number;
   notes: DiceMessage[];
-  /** Saved formulas inside saved formulas. */
+  /** Saved formulas inside saved formulas, and table cells that are formulas. */
   nameDepth: number;
+  /**
+   * Set when a table was not loaded. Whatever the roll does after that, it does not finish:
+   * not even a function that catches the error can make the roll go on.
+   */
+  notLoaded: DiceError | null;
 }
 
 /** Where a node writes its snippets: each argument that is rolled again has a list of its own. */

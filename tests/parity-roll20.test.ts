@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 
 import { DiceError } from '../src/errors.ts';
-import type { Highlight } from '../src/types.ts';
+import type { Highlight, RollRequest } from '../src/types.ts';
 import { english, resolver, rollFormula } from './helpers.ts';
 
 
@@ -59,9 +59,9 @@ function check(roll: Roll): void {
 
 test('the lists of the file are what the plan counts', () => {
   assert.equal(parity.documented.length, 82);
-  assert.equal(parity.recorded.length, 1617);
-  assert.equal(parity.extensions.length, 53);
-  assert.equal(parity.refused.length, 35);
+  assert.equal(parity.recorded.length, 1619);
+  assert.equal(parity.extensions.length, 59);
+  assert.equal(parity.refused.length, 37);
 });
 
 for (const roll of parity.documented) {
@@ -77,12 +77,14 @@ parity.recorded.forEach((roll, i) => {
 
 const fields: Record<string, number | string> = { ataque: '1d20+5', dex: 3 };
 const resolveFields = resolver(fields);
+/** Every table gives `5`, with one use of `random`, so the extensions with a table roll. */
+const table: RollRequest['table'] = () => ({ pick: (random) => (random(), { text: '5' }) });
 
 for (const { formula, roll20 } of parity.extensions) {
   test(`extension (Roll20 ${roll20}): ${shown(formula)}`, () => {
     // A few rolls with real chance, so a face that breaks the formula has a chance to show.
     for (let i = 0; i < 20; i++) {
-      assert.doesNotThrow(() => rollFormula(formula, { random: Math.random, resolve: resolveFields }), formula);
+      assert.doesNotThrow(() => rollFormula(formula, { random: Math.random, resolve: resolveFields, table }), formula);
     }
   });
 }
