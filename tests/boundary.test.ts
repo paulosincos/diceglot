@@ -101,12 +101,31 @@ test('every file of the package imports only what its group may import', () => {
   assert.deepEqual(found, []);
 });
 
+test('the narrative parser is a parser: the same group, and the same limits as the other two', () => {
+  const parsers = filesIn(src)
+    .map((file) => relative(src, file).split(sep).join('/'))
+    .filter((path) => groupOf(path) === 'parser')
+    .sort();
+  assert.deepEqual(parsers, ['diceroller/parser.ts', 'narrative/parser.ts', 'roll20/parser.ts']);
+  // The evaluator knows no game and reads no notation: it only gets the tree of the narrative dice.
+  assert.equal(groupOf('evaluator/symbols.ts'), 'evaluator');
+});
+
 test('the table catches an import its group may not make', () => {
   const bad: [string, string][] = [
     ['roll20/parser.ts', "import { parse } from '../diceroller/parser.ts';"],
     ['diceroller/parser.ts', "import { roll20 } from '../roll20/parser.ts';"],
     ['roll20/parser.ts', "import { evaluateFormula } from '../evaluator/index.ts';"],
     ['roll20/parser.ts', "import { roll } from '../index.ts';"],
+    ['roll20/parser.ts', "import { isNarrative } from '../narrative/parser.ts';"],
+    ['diceroller/parser.ts', "import { parseNarrative } from '../narrative/parser.ts';"],
+    ['narrative/parser.ts', "import { parse } from '../roll20/parser.ts';"],
+    ['narrative/parser.ts', "import { parseFormula } from '../diceroller/parser.ts';"],
+    ['narrative/parser.ts', "import { evaluateFormula } from '../evaluator/index.ts';"],
+    ['narrative/parser.ts', "import { formatNumber } from '../format.ts';"],
+    ['narrative/parser.ts', "import { roll } from '../index.ts';"],
+    ['evaluator/symbols.ts', "import { parseNarrative } from '../narrative/parser.ts';"],
+    ['evaluator/symbols.ts', "import { Reader } from '../reader.ts';"],
     ['roll20/parser.ts', "import { formatNumber } from '../format.ts';"],
     ['evaluator/index.ts', "import { parse } from '../roll20/parser.ts';"],
     ['evaluator/dice.ts', "import { Reader } from '../reader.ts';"],
@@ -129,6 +148,9 @@ test('the table allows what the design lets each group import', () => {
   const good: [string, string][] = [
     ['index.ts', "import { parse } from './roll20/parser.ts';"],
     ['review.ts', "import { parseFormula } from './diceroller/parser.ts';"],
+    ['index.ts', "import { isNarrative, parseNarrative } from './narrative/parser.ts';"],
+    ['narrative/parser.ts', "import { Reader } from '../reader.ts';\nimport type { Rules, SymbolId } from '../ast.ts';\nimport { message } from '../messages.ts';\nimport { DiceError } from '../errors.ts';"],
+    ['evaluator/symbols.ts', "import type { Node, SymbolId } from '../ast.ts';\nimport { highlightFor } from './highlight.ts';\nimport { MAX_DICE } from './types.ts';"],
     ['roll20/parser.ts', "import { Reader } from '../reader.ts';\nimport type { Node } from '../ast.ts';\nimport { message } from '../messages.ts';"],
     ['roll20/parser.ts', "import { BUILT_IN_MODIFIERS } from '../modifiers/registry.ts';\nimport type { RollFunction } from '../functions/types.ts';"],
     ['diceroller/parser.ts', "import { DiceError } from '../errors.ts';\nimport type { Faces } from '../ast.ts';"],

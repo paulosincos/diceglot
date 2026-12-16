@@ -16,8 +16,8 @@ export type ItemValue =
   | { kind: 'number'; value: number }
   /** Ready-made text, from templates or oracles: "Yes, but...". */
   | { kind: 'text'; text: string }
-  /** A count of symbols, from narrative dice: 2 Successes, 1 Threat (labels already translated). */
-  | { kind: 'tally'; items: { label: string; count: number }[] };
+  /** A count of symbols, from narrative dice: 2 successes, 1 threat. A program shows each `symbol` in its own words (see `RollRequest.symbolName`). */
+  | { kind: 'tally'; items: { symbol: string; count: number }[] };
 
 export type ResultValue =
   | ItemValue
@@ -41,8 +41,15 @@ export interface Outcome {
   average: boolean;
 }
 
-/** Which engine reads a formula: the Roll20 notation, or the frozen Dice Roller one. */
-export type Engine = 'roll20' | 'diceroller';
+/** The engines a user can choose between and mark a formula with. */
+export type SelectableEngine = 'roll20' | 'diceroller';
+
+/**
+ * Which engine reads a formula: the Roll20 notation, the frozen Dice Roller one,
+ * or the narrative dice (`2g1y`), which a program picks by the look of the formula
+ * (see `isNarrative`) and nobody selects.
+ */
+export type Engine = SelectableEngine | 'narrative';
 
 /** What `resolve` knows about a name. */
 export type Resolved =
@@ -66,4 +73,6 @@ export interface RollRequest {
   functions?: ReadonlyMap<string, RollFunction>;
   /** The modifiers the Roll20 engine knows; the ones of the notation when absent. Build it with `createModifiers`. */
   modifiers?: ModifierRegistry;
+  /** The name of a narrative symbol (`success`, `threat`...) in the breakdown; English when absent. */
+  symbolName?: (symbol: string) => string;
 }

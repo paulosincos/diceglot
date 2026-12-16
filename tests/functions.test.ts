@@ -228,7 +228,7 @@ test('an invalid return becomes error.functionResult', () => {
     ['a number that is a string', { items: [{ value: { kind: 'number', value: '1' }, dice: [] }] }],
     ['text that is not text', { items: [{ value: { kind: 'text', text: 1 }, dice: [] }] }],
     ['a tally that is not a list', { items: [{ value: { kind: 'tally', items: 1 }, dice: [] }] }],
-    ['a tally with a bad entry', { items: [{ value: { kind: 'tally', items: [{ label: 'a', count: 'x' }] }, dice: [] }] }],
+    ['a tally with a bad entry', { items: [{ value: { kind: 'tally', items: [{ symbol: 'a', count: 'x' }] }, dice: [] }] }],
     ['no dice', { items: [{ value: number(1) }] }],
     ['a die it was not given', { items: [{ value: number(1), dice: [{ min: 1, max: 6, value: 3, natural: 3, kept: true }] }] }],
     ['a label that is not text', { items: [{ value: number(1), dice: [], label: 3 }] }],
@@ -574,13 +574,13 @@ test('rollDie may use every die of the limit of 10,000 left by the argument, and
 test('a tally is checked entry by entry, and a good one comes back as it is', () => {
   const returns = (value: unknown): ReadonlyMap<string, RollFunction> => withFunctions({ bad: rolling(0, 0, () => value as never) });
   const tally = (entries: unknown) => ({ items: [{ value: { kind: 'tally', items: entries }, dice: [] }] });
-  for (const entry of [5, null, 'a', { label: 'a' }, { label: 1, count: 2 }, { label: 'a', count: NaN }, { label: 'a', count: Infinity }, { count: 2 }]) {
+  for (const entry of [5, null, 'a', { symbol: 'a' }, { symbol: 1, count: 2 }, { symbol: 'a', count: NaN }, { symbol: 'a', count: Infinity }, { count: 2 }]) {
     assert.throws(() => roll('bad()', returns(tally([entry]))), { message: 'The function bad returned an invalid result.' }, JSON.stringify(entry));
   }
-  assert.throws(() => roll('bad()', returns(tally([{ label: 'a', count: 1 }, 5]))), { message: 'The function bad returned an invalid result.' });
+  assert.throws(() => roll('bad()', returns(tally([{ symbol: 'a', count: 1 }, 5]))), { message: 'The function bad returned an invalid result.' });
   const good = [
-    { label: 'Success', count: 2 },
-    { label: 'Threat', count: 0 },
+    { symbol: 'Success', count: 2 },
+    { symbol: 'Threat', count: 0 },
   ];
   assert.deepEqual(roll('bad()', returns(tally(good))).value, { kind: 'tally', items: good });
   assert.deepEqual(roll('bad()', returns(tally([]))).value, { kind: 'tally', items: [] });

@@ -51,6 +51,7 @@ export interface MessageVars {
   tooManyResults: { max: number };
   groupShape: Record<string, never>;
   noAverage: Record<string, never>;
+  averageSymbols: Record<string, never>;
   argInteger: { index: number; name: string; min: number; max: number };
   notParts: { name: string };
   oneWildDie: { name: string };
@@ -117,6 +118,7 @@ const TEXTS: { [C in MessageCode]: string } = {
   tooManyResults: 'That is more than {max} results.',
   groupShape: 'A group can only count successes for one set of dice. Separate the others with commas.',
   noAverage: 'The average is not available when counting successes or matches.',
+  averageSymbols: 'The average is not available for narrative dice.',
   argInteger: 'Argument {index} of {name} must be a whole number from {min} to {max}.',
   notParts: '{name} needs dice without a bonus: write the bonus after the function.',
   oneWildDie: '{name} takes exactly one wild die.',

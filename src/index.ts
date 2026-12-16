@@ -20,11 +20,13 @@ import type { DiceMessage } from './messages.ts';
 import { modifiersOf } from './modifiers/registry.ts';
 import type { ModifierRegistry } from './modifiers/types.ts';
 import { parseFormula } from './diceroller/parser.ts';
+import { parseNarrative } from './narrative/parser.ts';
 import { parse } from './roll20/parser.ts';
-import type { Engine, Outcome, RollRequest } from './types.ts';
+import type { Engine, Outcome, RollRequest, SelectableEngine } from './types.ts';
 
 export { DiceError } from './errors.ts';
 export { formatNumber } from './format.ts';
+export { isNarrative } from './narrative/parser.ts';
 export { createRegistry } from './functions/registry.ts';
 export { isMessage, message, textMessage } from './messages.ts';
 export type { DiceMessage, MessageCode, MessageVars } from './messages.ts';
@@ -44,14 +46,16 @@ export type {
   RollingFunction,
   ValueFunction,
 } from './functions/types.ts';
-export type { Engine, Highlight, ItemValue, Outcome, ResultItem, ResultValue, Resolved, RollRequest } from './types.ts';
+export type { SymbolId } from './ast.ts';
+export type { Engine, Highlight, ItemValue, Outcome, ResultItem, ResultValue, Resolved, RollRequest, SelectableEngine } from './types.ts';
 
 /**
  * Why a formula could not be checked or rolled. `otherEngine` is set when the
  * engine of the request did not read the formula and the other one does, and
- * the formula has dice or a function: a program may suggest it.
+ * the formula has dice or a function: a program may suggest it. Narrative dice
+ * have no other engine to suggest.
  */
-export type Failure = { error: DiceMessage; otherEngine?: Engine };
+export type Failure = { error: DiceMessage; otherEngine?: SelectableEngine };
 
 /** What `check` gives: where the formula ends, or why it cannot be read. */
 export type CheckResult = { ok: true; end: number } | Failure;
@@ -61,6 +65,7 @@ export type RollResult = { outcome: Outcome } | Failure;
 
 /** Reads `formula` with the parser of `engine`. Throws a `DiceError`. */
 export function readFormula(formula: string, engine: Engine, functions: ReadonlyMap<string, RollFunction>, modifiers: ModifierRegistry): Formula {
+  if (engine === 'narrative') return parseNarrative(formula);
   return engine === 'diceroller' ? parseFormula(formula) : parse(formula, functions, modifiers);
 }
 
@@ -84,7 +89,8 @@ function hasDiceOrCall(node: Node): boolean {
 
 /** The failure of `formula` with the engine of the request, and the other engine if it reads the formula and the formula has dice or a function. */
 function failure(error: DiceError, formula: string, request: RollRequest): Failure {
-  const other: Engine = request.engine === 'diceroller' ? 'roll20' : 'diceroller';
+  if (request.engine === 'narrative') return { error: error.detail };
+  const other: SelectableEngine = request.engine === 'diceroller' ? 'roll20' : 'diceroller';
   try {
     const read = readFormula(formula, other, functionsOf(request), modifiersOf(request));
     if (hasDiceOrCall(read.node)) return { error: error.detail, otherEngine: other };

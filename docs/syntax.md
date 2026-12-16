@@ -4,6 +4,8 @@ Especificação do motor Roll20, baseada na [Dice Reference do Roll20](https://h
 
 Onde a referência do Roll20 é omissa, o comportamento foi observado na caixa de testes da própria página, em 15/12/2026.
 
+Os [dados narrativos](#dados-narrativos), como `2g1y`, são uma notação à parte, com parser próprio, e não fazem parte da paridade com o Roll20.
+
 A versão executável deste documento são os casos de [engine-cases.json](../tests/fixtures/engine-cases.json) e de [engine-parity-roll20.json](../tests/fixtures/engine-parity-roll20.json). Se um caso e o texto divergirem, pare e pergunte; não escolha um lado.
 
 ## Gramática
@@ -301,6 +303,88 @@ Num grupo que compara **totais**, a marca `*` ou `-` só aparece quando o elemen
 | número escrito | 1.000.000.000 | `error.tooLarge` |
 
 Um resultado que não é um número finito dá `error.notFinite`.
+
+## Dados narrativos
+
+Os dados de Genesys e Star Wars, escritos como o plugin Dice Roller os escreve: `2g1y1p`, `3pro boo`. Não são do Roll20: são uma terceira notação, lida por um parser próprio (`narrative/parser.ts`) e rolada pelo mesmo avaliador. Valem com qualquer motor selecionado, e o motor não precisa de marcador.
+
+```
+narrativo := dado (' '? dado)*
+dado      := dígitos? (palavra | letra)
+```
+
+| Dado | Faces | Letras (maiúsculas ou minúsculas) | Palavras |
+| --- | --- | --- | --- |
+| Habilidade (ability) | 8 | `g`, `a` | |
+| Proficiência (proficiency) | 12 | `y`, `p` (ver abaixo) | `pro` |
+| Dificuldade (difficulty) | 8 | `p`, `d` | `diff` |
+| Desafio (challenge) | 12 | `r`, `c` | |
+| Vantagem (boost) | 6 | `b` | `boo` |
+| Complicação (setback) | 6 | `s`, `k` | `sb`, `blk` |
+| Força (force) | 12 | `w`, `f` | |
+
+- **Sem número, vale um dado:** `ggp` são dois de habilidade e um de dificuldade. Com número, são tantos dados quanto ele diz: `2g1y`. O zero é válido e não rola nada (`0g`).
+- **As palavras só valem em minúsculas, e a mais longa vence:** `sb` é um dado só, e não um `s` e um `b`. Onde `sb` não pode ser a palavra, como em `sblk` e `sboo`, é um `s` seguido da palavra. `Sb`, com `S` maiúsculo, são dois dados.
+- **`p` é proficiência** quando a fórmula tem `a`, `c` ou `d` em qualquer lugar (inclusive o `d` de `diff`), e **dificuldade** nos outros casos. Em `2g1y1p`, o `p` é dificuldade. Em `1a2p`, é proficiência. Em `1diff1p`, `diff` é dificuldade e `p` é proficiência.
+- **Um espaço, no máximo, entre dois dados**, e nenhum antes do primeiro nem depois do último.
+- **Letras e palavras não se misturam com contas:** `2g1y+1` não é narrativa.
+
+### Quando uma fórmula é narrativa
+
+A fórmula **inteira** é feita de dados narrativos, e tem dois dados ou mais, ou um só **com número** (`1w`, `3pro`). `w`, sozinho, não é: o Dice Roller também não aceita um dado só, e o de Força costuma ser rolado sozinho, então o número é exigido.
+
+```
+letra   = [GgAaYyPpRrCcBbKkWwFfSs]        sem o d
+palavra = pro|diff|boo|blk|sb
+^(?:\d*(?:palavra|letra)(?: ?\d*(?:palavra|letra|[Dd]))+|\d+(?:palavra|letra))$
+```
+
+- **A fórmula não pode começar pela letra `d`**, como no Dice Roller. `1dS`, `4dF` e `3d` são dados comuns, e `d` é um nome.
+- **Nenhuma fórmula que o Roll20 ou o Dice Roller leem hoje vira narrativa.** Isso foi conferido com todos os textos de até 4 caracteres do alfabeto acima, mais `d`, `o`, `i`, `l`, dígitos e espaço (`tests/narrative-exhaustive.test.ts`, com `NARRATIVE_FULL=1`). A única diferença é que um nome (`cab`, `gd`) também tem a forma de dados narrativos: quem escolhe é o programa que usa o pacote. No plugin, **o nome vence**: se a fórmula inteira é uma só palavra e é uma fórmula salva ou um campo numérico da nota, ela é um nome.
+- **`isNarrative(fórmula)`** é a função do pacote que diz se um texto é narrativo. A fórmula já deve vir sem espaços nas pontas e sem marcadores.
+- **Um marcador vence:** `2g1y|roll20` é lida pelo Roll20 e dá erro. Quem lê narrativos é o motor `narrative`, que ninguém seleciona nem marca.
+
+Uma diferença proposital do Dice Roller: lá, um defeito transforma `diff` em proficiência. Aqui, `diff` é dificuldade, como diz a documentação dele.
+
+### Faces
+
+Da face 1 à última. S sucesso, F falha, V vantagem, A ameaça, T triunfo, D desespero, L luz, E escuridão, `–` vazia.
+
+| Dado | Faces |
+| --- | --- |
+| Vantagem (boost) | –, –, VV, V, SV, S |
+| Complicação | –, –, F, F, A, A |
+| Habilidade | –, S, S, SS, V, V, SV, VV |
+| Dificuldade | –, F, FF, A, A, A, AA, FA |
+| Proficiência | –, S, S, SS, SS, V, SV, SV, SV, VV, VV, T |
+| Desafio | –, F, F, FF, FF, A, A, FA, FA, AA, AA, D |
+| Força | E, E, E, E, E, E, EE, L, L, LL, LL, LL |
+
+### Resultado
+
+- **Sucesso e falha se anulam, e vantagem e ameaça também.** Os outros símbolos não se anulam.
+- **O triunfo também vale um sucesso**, e o desespero, uma falha. O triunfo continua na lista: `2 Sucesso, 1 Triunfo`.
+- Aparecem só os símbolos que sobraram, nesta ordem: sucesso ou falha, vantagem ou ameaça, triunfo, desespero, luz, escuridão. Sem nenhum, ou com quantidade zero (`0g`), o resultado é **vazio** (`items: []`), e o programa mostra "Nada".
+- **Destaque:** triunfo é `max`, desespero é `min`, e os dois, `mixed`. Sucesso comum não destaca. Conta o que saiu nos dados, antes de os símbolos se anularem.
+- **Detalhamento:** cada dado escrito é trocado pelas faces que saíram, uma por dado: `[Sucesso, Sucesso + Vantagem][–][2 Ameaça]`. Um dado escrito com quantidade zero mostra `[]`. Os nomes vêm de `RollRequest.symbolName`; sem ele, saem em inglês.
+- **Limite:** cada dado conta no limite de 10.000, conferido **antes** de sortear o primeiro: `10001g` e `5000g5000y1b` dão `error.tooManyDice` sem sortear nada. Cada dado é um sorteio, da esquerda para a direita.
+- **`|avg`** dá `error.averageSymbols`, mesmo em `0g`.
+- **Regras** da árvore: as do Roll20. O destaque vem do próprio nó, e não dos dados.
+- **Fórmula salva narrativa:** pode ser usada por nome. Sozinha, dá o resultado dela; em `repeat(3, pericia)`, dá três resultados; numa conta, num grupo, em `max` ou em `min`, dá `error.notNumber`.
+
+### Na árvore
+
+O avaliador não conhece Genesys. O parser entrega as faces de cada dado e as regras de combinação, e o nó `symbols` basta:
+
+| Campo | O que diz |
+| --- | --- |
+| `dice` | cada dado escrito: a posição, a quantidade e as faces (cada face é a lista de símbolos que ela mostra) |
+| `cancels` | os pares que se anulam: sucesso e falha, vantagem e ameaça |
+| `counts` | o símbolo que também vale outro: triunfo vale sucesso, desespero vale falha |
+| `highlight` | o símbolo que dá `max` (triunfo) e o que dá `min` (desespero) |
+| `order` | a ordem em que o que sobrou é listado |
+
+O resultado é um `tally`: `{ kind: 'tally', items: [{ symbol, count }] }`, com `symbol` sendo `success`, `failure`, `advantage`, `threat`, `triumph`, `despair`, `light` ou `dark`. Quem mostra o resultado traduz cada `symbol` (no plugin, as chaves `symbol.<id>`). Um símbolo que o programa não conhece, vindo de uma função externa, aparece como veio.
 
 ## Paridade com o Roll20
 

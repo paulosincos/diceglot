@@ -53,10 +53,10 @@ function checkedValue(value: Partial<ItemValue> & { items?: unknown }): ItemValu
   if (value.kind === 'number' && typeof value.value === 'number' && Number.isFinite(value.value)) return numberValue(value.value);
   if (value.kind === 'text' && typeof value.text === 'string') return { kind: 'text', text: value.text };
   if (value.kind === 'tally' && Array.isArray(value.items)) {
-    const tally: { label: string; count: number }[] = [];
-    for (const entry of value.items as { label?: unknown; count?: unknown }[]) {
-      if (typeof entry !== 'object' || entry === null || typeof entry.label !== 'string' || typeof entry.count !== 'number' || !Number.isFinite(entry.count)) return null;
-      tally.push({ label: entry.label, count: entry.count });
+    const tally: { symbol: string; count: number }[] = [];
+    for (const entry of value.items as { symbol?: unknown; count?: unknown }[]) {
+      if (typeof entry !== 'object' || entry === null || typeof entry.symbol !== 'string' || typeof entry.count !== 'number' || !Number.isFinite(entry.count)) return null;
+      tally.push({ symbol: entry.symbol, count: entry.count });
     }
     return { kind: 'tally', items: tally };
   }

@@ -59,6 +59,12 @@ export type Step =
   /** `shownOnly`: only the order of the breakdown changes. */
   | { type: 'sort'; order: 'asc' | 'desc'; shownOnly: boolean };
 
+/** What a narrative die can show. */
+export type SymbolId = 'success' | 'failure' | 'advantage' | 'threat' | 'triumph' | 'despair' | 'light' | 'dark';
+
+/** A written narrative die, such as `2g`: how many, and the faces of each one. A face is the symbols it shows; none is a blank face. */
+export type SymbolDice = Span & { count: number; faces: readonly (readonly SymbolId[])[] };
+
 export type DiceNode = Span & {
   type: 'dice';
   /** Null for a single die; a calculated count, as in `(1d4)d6`, is its expression. */
@@ -105,6 +111,22 @@ export type Node =
         /** `modifiersAt` is where the first modifier starts: the breakdown drops the text from there on. */
         | { type: 'group'; args: Arg[]; steps: Step[]; modifiersAt: number | null }
         | { type: 'call'; name: string; args: Arg[] }
+        /**
+         * Narrative dice, such as `2g1y1p`. The parser says which symbols each die can
+         * show and how they combine, so the evaluator knows nothing of any game.
+         */
+        | {
+            type: 'symbols';
+            dice: SymbolDice[];
+            /** Each pair cancels out: a success against a failure. */
+            cancels: readonly (readonly [SymbolId, SymbolId])[];
+            /** A symbol that also counts as another one: a triumph counts as a success. */
+            counts: readonly (readonly [SymbolId, SymbolId])[];
+            /** The symbols that give the highlight: `max` when one of them is rolled, and `min` for the other. */
+            highlight: { max: SymbolId; min: SymbolId };
+            /** The order in which the symbols that are left are listed. */
+            order: readonly SymbolId[];
+          }
       ))
   | DiceNode;
 

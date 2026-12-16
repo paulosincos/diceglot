@@ -20,6 +20,7 @@ import { call } from './calls.ts';
 import { rollDice } from './dice.ts';
 import { rollGroup } from './groups.ts';
 import { commonHighlight, highlightAll, highlightOf, joinHighlights } from './highlight.ts';
+import { rollSymbols } from './symbols.ts';
 import { MAX_DICE, MAX_NAME_DEPTH, MAX_RESULTS } from './types.ts';
 import type { EvalRequest, Evaluated, Pool, ReadFormula, Run, Scope } from './types.ts';
 import { arith, numberValue, numeric, plainNumber } from './values.ts';
@@ -43,6 +44,8 @@ function evaluate(node: Node, scope: Scope, alone = false): Evaluated {
       return rollDice(node, scope);
     case 'group':
       return rollGroup(node, scope);
+    case 'symbols':
+      return rollSymbols(node, scope);
     case 'name':
       return rollName(node, scope, alone);
     default:
