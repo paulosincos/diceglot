@@ -21,6 +21,7 @@ const parity = JSON.parse(fs.readFileSync(new URL('./fixtures/parity-roll20.json
   recorded: Roll[];
   extensions: { formula: string; roll20: 'invalid' | 'cut' }[];
   refused: { formula: string; error: string }[];
+  tabletop: { formula: string; error: string; char: string; pos: number }[];
 };
 
 /**
@@ -58,10 +59,11 @@ function check(roll: Roll): void {
 }
 
 test('the lists of the file are what the plan counts', () => {
-  assert.equal(parity.documented.length, 82);
+  assert.equal(parity.documented.length, 85);
   assert.equal(parity.recorded.length, 1619);
   assert.equal(parity.extensions.length, 59);
   assert.equal(parity.refused.length, 37);
+  assert.equal(parity.tabletop.length, 8);
 });
 
 for (const roll of parity.documented) {
@@ -110,5 +112,23 @@ for (const { formula, error } of parity.refused) {
     }
     assert.ok(message !== null, `${formula} should fail`);
     assert.ok(isMessageOf(error, message), `${formula}: expected ${error}, got "${message}"`);
+  });
+}
+
+// The virtual tabletop's own features (roll queries, attributes, abilities, macros, chat commands, tables) depend on its
+// characters, windows and tables, so they are outside the engine and fail where the first character is not a formula.
+
+for (const { formula, error, char, pos } of parity.tabletop) {
+  test(`tabletop: ${shown(formula)} fails with ${error} at ${pos}`, () => {
+    let caught: DiceError | null = null;
+    try {
+      rollFormula(formula, { random: Math.random, resolve: resolveFields });
+    } catch (e) {
+      if (!(e instanceof DiceError)) throw e;
+      caught = e;
+    }
+    assert.ok(caught !== null, `${formula} should fail`);
+    assert.ok(isMessageOf(error, caught.message), `${formula}: expected ${error}, got "${caught.message}"`);
+    assert.deepEqual(caught.detail.vars, { char, pos }, formula);
   });
 }

@@ -27,7 +27,7 @@ O teste monta o `random` a partir de `dice` e falha se faltar ou **sobrar** sort
 
 ## Paridade com o Roll20
 
-[parity-roll20.json](parity-roll20.json) tem quatro listas. `dice`, `value` e `highlight` são como em `notation-cases.json`.
+[parity-roll20.json](parity-roll20.json) tem cinco listas. `dice`, `value` e `highlight` são como em `notation-cases.json`.
 
 | Lista | Conteúdo | O teste confere |
 | --- | --- | --- |
@@ -35,6 +35,7 @@ O teste monta o `random` a partir de `dice` e falha se faltar ou **sobrar** sort
 | `recorded` | rolagens reais do Roll20: os dados que saíram e o total que ele mostrou | o mesmo |
 | `extensions` | escritas só nossas. `roll20` diz o que ele faz: `invalid` (recusa) ou `cut` (rola só o começo). | que rolam sem erro, com `ataque` = `1d20+5`, `dex` = 3 e uma `table` em que toda célula é `5` |
 | `refused` | escritas que o Roll20 aceita sem documentar, e aqui são erro | a chave em `error` |
+| `tabletop` | recursos da mesa virtual (`?{...}`, `@{...}`, `%{...}`, `#macro`, `/roll`, `1t[tabela]`), que dependem de personagens, janelas ou tabelas de lá e ficam fora do motor | a chave em `error`, o caractere e a posição em `char` e `pos` |
 
 Um caso sem `highlight` não confere o destaque, porque o Roll20 não mostra quais elementos de um grupo saíram.
 

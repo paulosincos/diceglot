@@ -84,7 +84,10 @@
   {"section":"Grouped Rolls","formula":"{2d6!}>4f1","dice":[[6,6,1,4]],"value":1},
   {"section":"Grouped Rolls","formula":"{1d6, {5}}kh1","dice":[[6,3]],"value":5},
   {"section":"Grouped Rolls","formula":"{1d6, 5 + 0d0}kh1","dice":[[6,3]],"value":5},
-  {"section":"Grouped Rolls","formula":"{1d8!, 1d6!}kh1","dice":[[8,4],[6,5]],"value":5}
+  {"section":"Grouped Rolls","formula":"{1d8!, 1d6!}kh1","dice":[[8,4],[6,5]],"value":5},
+  {"section":"How to Roll Dice","formula":"1d20+3","dice":[[20,12]],"value":15},
+  {"section":"Including Additional Information","formula":"1d20 + 5 &{tracker}","dice":[[20,12]],"value":17},
+  {"section":"Computed Dice Roll","formula":"(2+1)dF","dice":[["F",-1,0,1]],"value":0}
 ],
 "recorded": [
   {"formula":"d20+5","dice":[[20,15]],"value":20,"highlight":null},
@@ -1806,5 +1809,15 @@
   {"formula":"5d3mt2f1","error":"error.failureAlone"},
   {"formula":"1d6 [[Armas]]","error":"error.unexpected"},
   {"formula":"1d6[[Armas]]","error":"error.unexpected"}
+],
+"tabletop": [
+  {"formula":"?{Dados}d20","error":"error.unexpected","char":"?","pos":1},
+  {"formula":"?{Dados|1}d20","error":"error.unexpected","char":"?","pos":1},
+  {"formula":"@{forca}","error":"error.unexpected","char":"@","pos":1},
+  {"formula":"2d20kh1 + @{Bob|str}","error":"error.unexpected","char":"@","pos":11},
+  {"formula":"%{Bob|ataque}","error":"error.unexpected","char":"%","pos":1},
+  {"formula":"#macro","error":"error.unexpected","char":"#","pos":1},
+  {"formula":"/roll 1d20+5","error":"error.unexpected","char":"/","pos":1},
+  {"formula":"1t[tabela]","error":"error.unexpected","char":"t","pos":2}
 ]
 }
