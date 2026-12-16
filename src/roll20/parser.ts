@@ -20,7 +20,7 @@ const LOOKS_LIKE_DICE =
   /^(?:[-+*/%^<>=!{}\])]|\(\s*[\d.]|\.\d|\d+(?:[.,]\d+)?(?![\p{L}\w])|\d*d(?:\d|%|f\b|\()|(?:kh|kl|k|dh|dl|ro|r|cs|cf|f|mt|m)[<>=]*\d|(?:kh|kl|dh|dl|ro|mt)\b)/iu;
 
 /** What holds for every formula of this notation. */
-export const ROLL20_RULES: Rules = { highlight: 'any', averageCounts: false, finite: true, countsNames: true, constantNames: false };
+export const ROLL20_RULES: Rules = { highlight: 'any', averageCounts: false, countsNames: true, constantNames: false };
 
 /** What the modifiers of a die or group fill in; the parser puts it in order at the end. */
 interface Parts extends DiceParts {

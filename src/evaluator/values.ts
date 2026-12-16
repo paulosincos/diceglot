@@ -19,7 +19,7 @@ export function numeric(item: RolledItem): number {
   return item.value.value;
 }
 
-export function arith(op: BinaryOp, a: number, b: number, finite: boolean): number {
+export function arith(op: BinaryOp, a: number, b: number): number {
   let result: number;
   switch (op) {
     case '+':
@@ -42,7 +42,7 @@ export function arith(op: BinaryOp, a: number, b: number, finite: boolean): numb
     default:
       result = Math.pow(a, b);
   }
-  if (finite && !Number.isFinite(result)) throw new DiceError(message('notFinite'));
+  if (!Number.isFinite(result)) throw new DiceError(message('notFinite'));
   return result;
 }
 

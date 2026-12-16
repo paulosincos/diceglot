@@ -148,8 +148,6 @@ export interface Rules {
   highlight: 'any' | 'all';
   /** `|avg` on a count of successes ignores the count, instead of failing. */
   averageCounts: boolean;
-  /** An infinite result is an error. */
-  finite: boolean;
   /** A saved formula, and a die of an average, count toward the limit of dice. */
   countsNames: boolean;
   /** A saved formula with nothing rolled in it shows as its total, and not as its text. */

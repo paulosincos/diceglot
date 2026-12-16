@@ -17,7 +17,7 @@ import { Reader } from '../reader.ts';
  */
 
 /** The rules of the Roll20 notation hold for these dice too. */
-export const NARRATIVE_RULES: Rules = { highlight: 'any', averageCounts: false, finite: true, countsNames: true, constantNames: false };
+export const NARRATIVE_RULES: Rules = { highlight: 'any', averageCounts: false, countsNames: true, constantNames: false };
 
 type Kind = 'boost' | 'setback' | 'ability' | 'difficulty' | 'proficiency' | 'challenge' | 'force';
 

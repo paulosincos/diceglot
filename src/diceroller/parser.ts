@@ -23,7 +23,7 @@ import { MAX_NUMBER, Reader, isDigit, isNameStart, isWord } from '../reader.ts';
 /** "Infinite" explosions and rerolls (`!i`, `ri`) stop here, as in Dice Roller. */
 export const INFINITE = 100;
 /** What holds for every formula of this notation. */
-export const DICEROLLER_RULES: Rules = { highlight: 'all', averageCounts: true, finite: false, countsNames: false, constantNames: true };
+export const DICEROLLER_RULES: Rules = { highlight: 'all', averageCounts: true, countsNames: false, constantNames: true };
 
 /** Parses `formula`, throwing a `DiceError` with a short readable reason. */
 export function parseFormula(formula: string): Formula {

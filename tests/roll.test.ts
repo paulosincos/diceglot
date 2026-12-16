@@ -101,6 +101,13 @@ test('division by zero is an error, not Infinity', () => {
   assert.deepEqual(r, { error: 'Division by zero.' });
 });
 
+test('a result that is not a number is an error, in the middle of a formula and in an average', () => {
+  for (const formula of ['2^1024', '2^1024*0', '(-8)^(1/3)', '0^-1', '1d6*2^1024', '2^1024-2^1024']) {
+    assert.deepEqual(tryRoll(formula, { random: () => 0.5 }), { error: english('error.notFinite') }, formula);
+    assert.deepEqual(tryRoll(formula, { random: () => 0.5, average: true }), { error: english('error.notFinite') }, formula);
+  }
+});
+
 test('standard dice: sum and breakdown', () => {
   const r = roll('2d6+3', script(faces(6, 3, 5)));
   assert.equal(r.total, 11);

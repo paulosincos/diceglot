@@ -74,7 +74,6 @@ function binary(node: Extract<Node, { type: 'binary' }>, scope: Scope): Evaluate
   const left = evaluate(node.left, scope);
   const right = evaluate(node.right, scope);
   const { op } = node;
-  const { finite } = scope.rules;
   const a = left.items;
   const b = right.items;
   if (a.length !== b.length && a.length !== 1 && b.length !== 1) {
@@ -85,7 +84,7 @@ function binary(node: Extract<Node, { type: 'binary' }>, scope: Scope): Evaluate
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     const x = a[a.length === 1 ? 0 : i];
     const y = b[b.length === 1 ? 0 : i];
-    const item: RolledItem = { value: numberValue(arith(op, numeric(x), numeric(y), finite)), dice: [...x.dice, ...y.dice] };
+    const item: RolledItem = { value: numberValue(arith(op, numeric(x), numeric(y))), dice: [...x.dice, ...y.dice] };
     const label = x.label ?? y.label;
     if (label !== undefined) item.label = label;
     // A function may set the highlight; then only those marks count, and not the dice.
@@ -98,7 +97,7 @@ function binary(node: Extract<Node, { type: 'binary' }>, scope: Scope): Evaluate
   let parts: Pool['parts'] = null;
   if (l.parts === 'value' && r.parts === 'value') parts = 'value';
   else if (op === '+' && l.parts === 'dice' && r.parts === 'dice') parts = 'dice';
-  return { items, pool: { terms: [...l.terms, ...r.terms], total: (one) => arith(op, l.total(one), r.total(one), finite), parts }, compound: true };
+  return { items, pool: { terms: [...l.terms, ...r.terms], total: (one) => arith(op, l.total(one), r.total(one)), parts }, compound: true };
 }
 
 // Names
@@ -165,8 +164,7 @@ export function evaluateFormula(formula: Formula, text: string, request: EvalReq
 
   const items: ResultItem[] = evaluated.items.map((item) => {
     const result: ResultItem = {
-      // An infinite total is shown as it is where the rules allow it; `+ 0` turns -0 into 0.
-      value: rules.finite ? cleanValue(item.value) : numberValue(numeric(item) + 0),
+      value: cleanValue(item.value),
       highlight: item.highlight !== undefined ? item.highlight : highlightOf(item.dice),
     };
     if (item.label !== undefined) result.label = item.label;

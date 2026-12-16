@@ -233,7 +233,7 @@ test('the two other notations still refuse narrative dice, and suggest nothing',
 
 test('the tree has the rules of the Roll20 notation', () => {
   const formula = parseNarrative('2g1y');
-  assert.deepEqual(formula.rules, { highlight: 'any', averageCounts: false, finite: true, countsNames: true, constantNames: false });
+  assert.deepEqual(formula.rules, { highlight: 'any', averageCounts: false, countsNames: true, constantNames: false });
   // The same rules as the Roll20 notation, written again because a parser cannot import another one.
   assert.deepEqual(NARRATIVE_RULES, ROLL20_RULES);
   assert.equal(formula.end, 4);
