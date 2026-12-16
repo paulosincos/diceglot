@@ -288,7 +288,7 @@ Todo o resto continua [tabela](#tabelas): `[[Armas]]`, `[[2026-12-16]]`, `[[5]]`
 - **O total.** Os dados de dentro são sorteados na ordem em que aparecem (`[[1d4]]+[[1d6]]` sorteia o d4 primeiro), e **não são peças** do que está em volta: em `{[[1d6]], 5}kh1` o grupo compara dois números.
 - **Onde cabe:** no lugar de um valor, da quantidade, das faces e de um alvo de sucesso, uma dentro da outra. Um alvo de sucesso é sorteado depois dos dados, como qualquer outro. Uma lista de resultados dentro dela dá `error.listHere`. No `N` de `k` e `d` (`2d6kh[[1d2]]`) e dentro de rótulos, não cabe.
 - **Detalhamento:** como valor, a rolagem aparece entre parênteses, com o detalhamento de dentro e os rótulos dele: `([3, 4])`, `([4][fire])`. Como quantidade, faces ou alvo, a de dentro não aparece.
-- **Destaque:** os dados de dentro **não colorem** o resultado de fora, porque a rolagem vale como um número pronto. `[[1d1]]+1d20` com 20 no d20 é colorido pelo d20, e `[[1d20]]+1d20` com 20 e 5 não tem destaque. Uma fórmula que é só uma rolagem inline não tem "fora", e `[[1d20]]` com 20 é colorida como `1d20`. A referência do Roll20 não diz o que ele faz aqui; a escolha está numa função só, `coloringDice`.
+- **Destaque:** os dados de dentro **colorem** o resultado de fora, como no Roll20 (conferido lá): `[[1d20]]+1` com 20 no d20 é colorido. Um dado descartado não conta, nem uma rolagem que o grupo ou a função de fora descartou: `{[[1d20]], 5}kh1` com 1 no d20 não tem destaque. Como quantidade, faces ou alvo, a de dentro não colore.
 - **`|avg`:** vale a média de dentro. `[[2d6]]` dá 7, com detalhamento `([3.5, 3.5])`.
 - **Só a notação Roll20** lê rolagem inline. Na Dice Roller, `[[1d6]]` dá `error.unexpected`.
 
@@ -337,7 +337,7 @@ Cada resultado tem o seu: `max` (verde), `min` (vermelho), `mixed` (azul) ou nen
 - **Um dado Fate** só é crítico com `cs` ou `cf`.
 - **Com `!!`**, vale a soma: `1d6!!` com 6 e 5 vale 11 e não é crítico.
 - **Contagens** (`>`, `f`, `mt`) também têm destaque, pelos dados.
-- **Os dados de uma [rolagem inline](#rolagem-inline)** não contam para o resultado de fora.
+- **Os dados de uma [rolagem inline](#rolagem-inline)** usada como valor contam para o resultado de fora.
 - **Uma função pode definir o destaque** (**extensão**), inclusive "sem destaque", como `wild`. Aí só contam as marcas de funções daquele resultado, e não os dados.
 
 Numa lista, o resultado inteiro só tem destaque quando todos os itens têm o mesmo.

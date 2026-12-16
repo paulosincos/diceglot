@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { DiceError } from '../src/errors.ts';
-import { check, findLinks, isInlineRoll, reviewFormula, roll } from '../src/index.ts';
+import { check, createRegistry, findLinks, isInlineRoll, reviewFormula, roll } from '../src/index.ts';
 import type { DiceMessage, Outcome, RollRequest, TableSource } from '../src/index.ts';
 import { parse } from '../src/roll20/parser.ts';
 import { BUILT_IN } from '../src/functions/registry.ts';
@@ -179,27 +179,46 @@ test('the breakdown shows an inline roll in parentheses, and keeps the form when
 
 // Highlight
 
-test('the dice of an inline roll do not color the formula around it, and a lone inline roll colors as its dice would', () => {
+test('the dice of an inline roll color the result it is part of, as in Roll20', () => {
   const colored = (formula: string, ...dice: number[][]): Outcome['highlight'] => rollFormula(formula, { random: script(...dice) }).highlight;
-  // No outside: the same as `1d20`.
   assert.equal(colored('[[1d20]]', faces(20, 20)), 'max');
   assert.equal(colored('[[1d20]]', faces(20, 1)), 'min');
   assert.equal(colored('[[1d20]]', faces(20, 10)), null);
   assert.equal(colored('[[2d6]]', faces(6, 6, 1)), 'mixed');
-  // With an outside, only the dice outside count: `/roll [[1d1]]+1d20`, to be checked in Roll20.
-  assert.equal(colored('[[1d20]]+1', faces(20, 20)), null);
-  assert.equal(colored('1+[[1d20]]', faces(20, 1)), null);
-  assert.equal(colored('[[1d1]]+1d20', faces(1, 1), faces(20, 10)), null);
-  assert.equal(colored('[[1d1]]+1d20', faces(1, 1), faces(20, 20)), 'max');
-  assert.equal(colored('1d20+[[1d1]]', faces(20, 1), faces(1, 1)), 'min');
-  assert.equal(colored('[[1d20]]+[[1d20]]', faces(20, 20, 20)), null);
-  assert.equal(colored('([[1d20]])', faces(20, 20)), null);
-  assert.equal(colored('{[[1d20]], 5}kh1', faces(20, 20)), null);
-  assert.equal(colored('2d20kh1+[[1d20]]', faces(20, 20, 3), faces(20, 20)), 'max');
-  // As the quantity, the faces or a target, a roll colors nothing either.
+  // Checked in Roll20: a 20 colors the total, inside (`/roll [[1d20]]+1`) and outside (`/roll [[1d1]]+1d20`).
+  assert.equal(colored('[[1d20]]+1', faces(20, 20)), 'max');
+  assert.equal(colored('1+[[1d20]]', faces(20, 1)), 'min');
+  assert.equal(colored('[[1d20]]+1', faces(20, 10)), null);
+  assert.equal(colored('[[1d6]]+1d20', faces(6, 3), faces(20, 20)), 'max');
+  // A d1 is at its largest and at its smallest face, as in `1d1+1d20`.
+  assert.equal(colored('[[1d1]]+1d20', faces(1, 1), faces(20, 20)), 'mixed');
+  assert.equal(colored('[[1d20]]+[[1d20]]', faces(20, 20, 1)), 'mixed');
+  assert.equal(colored('-[[1d20]]', faces(20, 20)), 'max');
+  assert.equal(colored('([[1d20]])', faces(20, 20)), 'max');
+  assert.equal(colored('[[ [[1d20]]+1 ]]+1', faces(20, 20)), 'max');
+  assert.equal(colored('floor([[1d20]]/2)', faces(20, 20)), 'max');
+  assert.equal(colored('[[1d20cs>19]]+1', faces(20, 19)), 'max');
+  // The dice discarded, inside or by a group or a function around it, do not count.
+  assert.equal(colored('[[2d20kh1]]+1', faces(20, 1, 12)), null);
+  assert.equal(colored('{[[1d20]], 5}kh1', faces(20, 20)), 'max');
+  assert.equal(colored('{[[1d20]], 5}kh1', faces(20, 1)), null);
+  assert.equal(colored('max([[1d20]], 5)', faces(20, 1)), null);
+  // As the quantity, the faces or a target, a roll colors nothing, like `(1d1)d6`.
   assert.equal(colored('[[1d1]]d6', faces(1, 1), faces(6, 6)), 'max');
   assert.equal(colored('1d[[1d1]]', faces(1, 1), faces(1, 1)), 'mixed');
   assert.equal(colored('3d6>[[1d1]]', faces(6, 3, 4, 5), faces(1, 1)), null);
+});
+
+test('what is around an inline roll does not change its breakdown', () => {
+  const show = (formula: string, ...dice: number[][]): string => rollFormula(formula, { random: script(...dice) }).breakdown;
+  assert.equal(show('{[[1d6]], 5}kh1', faces(6, 1)), '{([1]), 5}');
+  assert.equal(show('max([[1d6]], 5)', faces(6, 1)), 'max(([1]), 5)');
+  assert.equal(show('{[[2d6>5]], 5}>3', faces(6, 5, 2)), '{([5*, 2]), 5}');
+});
+
+test('the highlight a function sets inside an inline roll goes out with it', () => {
+  const functions = createRegistry([['fumble', { args: { min: 1, max: 1 }, evaluate: ([arg]) => ({ items: arg.roll().items.map((item) => ({ ...item, highlight: 'min' as const })) }) }]]);
+  assert.equal(rollFormula('[[fumble(1d20)]]+1', { random: script(faces(20, 20)), functions }).highlight, 'min');
 });
 
 // Errors

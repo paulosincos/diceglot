@@ -19,7 +19,7 @@ import { addNumberSnippet, render } from './breakdown.ts';
 import { call } from './calls.ts';
 import { rollDice } from './dice.ts';
 import { rollGroup } from './groups.ts';
-import { coloringDice, commonHighlight, highlightAll, highlightOf, joinHighlights } from './highlight.ts';
+import { commonHighlight, highlightAll, highlightOf, joinHighlights } from './highlight.ts';
 import { rollInline } from './inline.ts';
 import { rollSaved } from './saved.ts';
 import { rollSymbols } from './symbols.ts';
@@ -168,7 +168,7 @@ export function evaluateFormula(formula: Formula, text: string, request: EvalReq
   const items: ResultItem[] = evaluated.items.map((item) => {
     const result: ResultItem = {
       value: cleanValue(item.value),
-      highlight: item.highlight !== undefined ? item.highlight : highlightOf(coloringDice(formula.node, evaluated, item)),
+      highlight: item.highlight !== undefined ? item.highlight : highlightOf(item.dice),
     };
     if (item.label !== undefined) result.label = item.label;
     return result;

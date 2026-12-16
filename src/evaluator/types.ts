@@ -46,8 +46,6 @@ export interface Evaluated {
   pool: Pool | null;
   /** The kept elements of a group, for each(). */
   elements?: RolledItem[];
-  /** The dice of an inline roll `[[...]]`, which are not part of its value (see `coloringDice`). */
-  inside?: readonly RolledDie[];
   /** The text of the result is a calculation (`a+b`, a sign): a saved formula that gives it goes in parentheses. */
   compound?: boolean;
 }

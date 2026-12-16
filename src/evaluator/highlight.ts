@@ -4,10 +4,8 @@
  * face, or at its smallest. Only the kept dice that make up a result count
  * (see "Destaque" in the syntax).
  */
-import type { Node } from '../ast.ts';
-import type { RolledDie, RolledItem } from '../functions/types.ts';
+import type { RolledDie } from '../functions/types.ts';
 import type { Highlight } from '../types.ts';
-import type { Evaluated } from './types.ts';
 
 /** What the rule reads from a die besides the contract: the evaluator's own dice carry it. */
 interface Critical {
@@ -32,16 +30,6 @@ export function criticalOf(
   const good = cs.length > 0 ? cs.some((test) => test(die.value)) : faces && die.value === die.max;
   const bad = cf.length > 0 ? cf.some((test) => test(die.value)) : faces && die.value === die.min;
   return { good, bad };
-}
-
-/**
- * The dice that color a result. An inline roll `[[...]]` is worth a finished number, so its dice do not color
- * the formula around it: `[[1d1]]+1d20` is colored by the d20 alone. The Roll20 reference does not say what Roll20 does
- * here, so this is a choice, and this function is the one place to change it. A formula that is nothing but an
- * inline roll has no outside, so it is colored by the dice inside.
- */
-export function coloringDice(root: Node, evaluated: Evaluated, item: RolledItem): readonly RolledDie[] {
-  return root.type === 'inline' && evaluated.inside ? evaluated.inside : item.dice;
 }
 
 /** Only successes give `max`, only failures give `min`, and both give `mixed`. */
