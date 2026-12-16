@@ -1,5 +1,5 @@
 import { message } from '../messages.ts';
-import type { Faces, Formula, Node, Op, Rules, Step, Target } from '../ast.ts';
+import type { DiceNode, Faces, Formula, Node, Op, Rules, Step, Target } from '../ast.ts';
 import { DiceError } from '../errors.ts';
 import { MAX_NUMBER, Reader, isDigit, isNameStart, isWord } from '../reader.ts';
 
@@ -140,6 +140,9 @@ class Parser {
       if (this.r.peek() !== ')') throw new DiceError(message('missingClose'));
       this.r.i++;
       const paren: Node = { type: 'paren', expr, ...this.span(from) };
+      // `(4d6)kh3`: a parenthesis with a single dice term and nothing else takes the modifiers as the term does.
+      const term = this.whole(expr, from);
+      if (term && this.startsModifier()) return this.modifiers(from, term.count, term.faces, term.critical.faces);
       // `(1d4)d6`: the parenthesis is the number of dice.
       if (this.isD(this.r.peek())) return this.dice(from, paren);
       return paren;
@@ -153,6 +156,11 @@ class Parser {
       return { type: 'number', value, ...this.span(from) };
     }
     if (this.isD(c) && this.diceWithoutCount()) return this.dice(from, null);
+    // `F` alone is one Fudge die, unless a letter, a digit or `_` follows: that is a name.
+    if (c === 'F' && !isWord(this.r.peek(1))) {
+      this.r.i++;
+      return this.modifiers(from, null, { kind: 'range', min: -1, max: 1 }, false);
+    }
     if (isNameStart(c)) {
       const name = this.r.readName();
       return { type: 'name', name, ...this.span(from) };
@@ -163,6 +171,24 @@ class Parser {
 
   private isD(c: string | undefined): boolean {
     return c === 'd' || c === 'D';
+  }
+
+  /**
+   * The dice term that is all of what a parenthesis holds, from `from` (its `(`) to the `)` just read: no
+   * modifier, no condition, no sign, no other parenthesis. Null for anything else.
+   */
+  private whole(expr: Node, from: number): DiceNode | null {
+    if (expr.type !== 'dice' || expr.steps.length > 0) return null;
+    const open = this.map[from + 1];
+    const close = this.map[this.r.i - 2];
+    return expr.start === open && expr.end === close + 1 ? expr : null;
+  }
+
+  /** Whether what comes next is a modifier (and not a condition), such as `kh3`, `dl1`, `!` or `r`. */
+  private startsModifier(): boolean {
+    const c = this.r.peek();
+    if (c === 'd' || c === 'D') return this.r.peek(1) === 'l' || this.r.peek(1) === 'h';
+    return c === 'k' || c === '!' || c === 'r' || c === 's' || c === 'u';
   }
 
   /** Whether a `d` with no count starts a die (`d20`, `d%`, `dF`, `d`) rather than a name (`dex`). */
@@ -176,6 +202,11 @@ class Parser {
   private dice(from: number, count: Node | null): Node {
     this.r.i++; // the d
     const { faces, critical } = this.faces(count);
+    return this.modifiers(from, count, faces, critical);
+  }
+
+  /** The modifiers and conditions after the faces of a die, and the die. */
+  private modifiers(from: number, count: Node | null, faces: Faces, critical: boolean): DiceNode {
     const regular = faces.kind !== 'digits' && faces.kind !== 'stunt';
     /** The steps in the order written; keep and drop go after them. */
     const steps: Step[] = [];

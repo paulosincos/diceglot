@@ -27,28 +27,30 @@ function countChanges(node: Node): boolean {
 }
 
 /** `>` and `<` do not include the target in the Dice Roller notation, and a rolled target is rolled in another order. */
-function targetChanges(target: Target): boolean {
+function targetChanges(target: Target, formula: string): boolean {
   if (target.op === '>' || target.op === '<') return true;
-  return target.value.type !== 'number' || changes(target.value);
+  return target.value.type !== 'number' || changes(target.value, formula);
 }
 
-function stepChanges(step: Step): boolean {
-  return step.type === 'count' && [...step.hits, ...step.misses].some(targetChanges);
+function stepChanges(step: Step, formula: string): boolean {
+  return step.type === 'count' && [...step.hits, ...step.misses].some((target) => targetChanges(target, formula));
 }
 
-/** Does anything in the Dice Roller tree mean something else in the Roll20 notation? */
-function changes(node: Node): boolean {
+/** Does anything in the Dice Roller tree mean something else in the Roll20 notation? `formula` is the text it was read from. */
+function changes(node: Node, formula: string): boolean {
   switch (node.type) {
     case 'binary':
-      return changes(node.left) || changes(node.right);
+      return changes(node.left, formula) || changes(node.right, formula);
     case 'negate':
     case 'paren':
-      return changes(node.expr);
+      return changes(node.expr, formula);
     case 'dice': {
       // The Roll20 notation reads `1d66%` as a remainder, and `dS` as a name.
       if (node.faces.kind === 'digits' || node.faces.kind === 'stunt') return true;
-      if (node.count && (countChanges(node.count) || changes(node.count))) return true;
-      if (node.steps.some(stepChanges)) return true;
+      // A lone `F` is a Fudge die there, and a name in the Roll20 notation.
+      if (!node.count && formula[node.start] === 'F') return true;
+      if (node.count && (countChanges(node.count) || changes(node.count, formula))) return true;
+      if (node.steps.some((step) => stepChanges(step, formula))) return true;
       // A lone die is left as it is by `dl1` in the Dice Roller notation, and the Roll20 one drops it.
       const lone = !node.count || node.count.type !== 'number' || node.count.value === 1;
       let keeps = false;
@@ -88,6 +90,6 @@ export function reviewFormula(formula: string): Review {
     throw e;
   }
   // Free text after the formula (`2d6 r`) is dropped by the Roll20 notation, but the Dice Roller one read it.
-  if (formula.includes('{') || end < formula.replace(/\s+$/, '').length || changes(diceroller)) return { reason: 'changed' };
+  if (formula.includes('{') || end < formula.replace(/\s+$/, '').length || changes(diceroller, formula)) return { reason: 'changed' };
   return null;
 }

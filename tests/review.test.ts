@@ -40,6 +40,13 @@ test('the formulas that look the same and mean something else are changed', () =
   for (const formula of table) assert.deepEqual(reviewFormula(formula), { reason: 'changed' }, formula);
 });
 
+test('a lone F is changed, and the names that start with F and the dF dice are not', () => {
+  for (const formula of ['F', 'F+2', '2+F', ' F ', '(F)']) assert.deepEqual(reviewFormula(formula), { reason: 'changed' }, formula);
+  for (const formula of ['dF', '4dF', 'Foo', 'F1', 'F_x', '1d20+Fe']) assert.equal(reviewFormula(formula), null, formula);
+  // A parenthesis with modifiers after it is only read by the Dice Roller notation.
+  assert.equal(reviewFormula('(4d6)kh3')?.reason, 'invalid');
+});
+
 test('braces, a signed count, a % die and a rolled target are changed', () => {
   for (const formula of ['{4d6+3d8}k4', '{5d6!!}>8', '(-2)d6', '2d66%+1', 'dS', 'dS+2', '3d6=1d6', '3d6<=1d6', '2d6+1d6!', '(1d4+(1d6/2))d6']) {
     assert.deepEqual(reviewFormula(formula), { reason: 'changed' }, formula);

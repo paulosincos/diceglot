@@ -272,6 +272,47 @@ test('conditions after explode or reroll belong to it, and chain', () => {
   assert.equal(p('6d6!kh3>4'), '6d6 !1 kh3 ?>4');
 });
 
+test('a parenthesis with one dice term takes the modifiers after it', () => {
+  assert.equal(p('(4d6)kh3'), '4d6 kh3');
+  assert.equal(p('( 4d6 )kh3'), '4d6 kh3');
+  assert.equal(p('(2d20)kl1+3'), '[2d20 kl1 + 3]');
+  assert.equal(p('(4d6)dl1'), '4d6 dl1');
+  assert.equal(p('(4d6)dh1'), '4d6 dh1');
+  assert.equal(p('(4d6)!>5'), '4d6 !1>5');
+  assert.equal(p('(4d6)r<2kh3>4'), '4d6 r1<2 kh3 ?>4');
+  assert.equal(p('(4dF)kh2'), '4dF kh2');
+  assert.equal(p('(d20)kh1'), 'd20 kh1');
+  // The term runs from the parenthesis to the last modifier.
+  const tree = parseTree('1+(4d6)kh3');
+  assert.ok(tree.node.type === 'binary' && tree.node.right.start === 2 && tree.node.right.end === 10);
+  // Anything else in the parenthesis, or a condition right after it, is not that.
+  for (const formula of ['(4d6+1)kh3', '(4d6kh3)!', '(4d6kh3)kh2', '((4d6))kh3', '(+4d6)kh3', '(2d6)>3', '(2d6)=3', '(2d6)x', '(dex)kh3', '(1+2)kh3']) {
+    assert.match(err(formula), /Unexpected "[!k>=x]"/, formula);
+  }
+  assert.match(err('(4d6)kh3x'), /Unknown modifier "x"/);
+  assert.match(err('(1d66%)kh3'), /regular dice/);
+  // A calculated count stays a count, and arithmetic stays arithmetic.
+  assert.equal(p('(1d4)d6'), '(1d4)d6');
+  assert.equal(p('(2d6)d6kh1'), '(2d6)d6 kh1');
+  assert.equal(p('(1d4+1)d6'), '([1d4 + 1])d6');
+  assert.equal(p('(4d6)+2'), '[(4d6) + 2]');
+  assert.equal(p('(4d6)*2'), '[(4d6) * 2]');
+  assert.equal(p('(4d6)'), '(4d6)');
+});
+
+test('a lone F is one Fudge die, and a name that starts with F is still a name', () => {
+  assert.equal(p('F'), 'dF');
+  assert.equal(p('F+2'), '[dF + 2]');
+  assert.equal(p('2*F'), '[2 * dF]');
+  assert.equal(p('F!'), 'dF !1');
+  assert.equal(p('(F)'), '(dF)');
+  for (const name of ['Foo', 'F1', 'F_x', 'fogo', 'Fd6', 'Fa']) assert.equal(p(name), `$${name}`);
+  assert.equal(p('dF'), 'dF');
+  assert.equal(p('dFoo'), '$dFoo');
+  assert.equal(p('4dF'), '4dF');
+  assert.equal(p('F+Foo'), '[dF + $Foo]');
+});
+
 test('names: aliases and note fields, not dice', () => {
   assert.equal(p('str'), '$str');
   assert.equal(p('1d20+dex'), '[1d20 + $dex]');
