@@ -295,7 +295,8 @@ class Parser {
           .slice(start, this.r.i - 1)
           .split('')
           .map(Number);
-        if (digits.includes(0)) throw new DiceError(message('zeroDigit'));
+        // A 0 digit is always 0, and the zeros in front are not dice: `d06%` is a `d6%`, and only zeros are a 0.
+        while (digits.length > 1 && digits[0] === 0) digits.shift();
         return { faces: { kind: 'digits', digits }, critical: false };
       }
       if (max < 1) throw new DiceError(message('noFaces'));

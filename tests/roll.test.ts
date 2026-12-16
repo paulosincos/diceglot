@@ -412,6 +412,29 @@ test('a saved formula with a rolled target keeps its way inside a Roll20 formula
   }
 });
 
+test('a 0 digit of a percent die is always 0, draws nothing and does not count toward the limit', () => {
+  const twenty = roll('1d20%', script(faces(2, 2)));
+  assert.equal(twenty.total, 20);
+  assert.equal(twenty.breakdown, '[2,0]');
+  assert.equal(roll('1d60%', script(faces(6, 4))).total, 40);
+  const hundred = roll('1d100%', script(faces(1, 1)));
+  assert.equal(hundred.total, 100);
+  assert.equal(hundred.breakdown, '[1,0,0]');
+  // The zeros in front are not dice.
+  const leading = roll('1d06%', script(faces(6, 3)));
+  assert.equal(leading.total, 3);
+  assert.equal(leading.breakdown, '[3]');
+  assert.equal(roll('1d00%', script([])).total, 0);
+  assert.equal(roll('2d20%+1', script(faces(2, 1, 2))).total, 31);
+  // An average takes the 0 as 0: 1.5 and 0 read together.
+  assert.equal(roll('1d20%', script([]), { average: true }).total, 15);
+  assert.equal(roll('1d100%', script([]), { average: true }).total, 100);
+  // The 0 digits of 10000 dice are not drawn: only the 10000 digits 1 are.
+  assert.equal(rollFormula('10000d100%', { random: () => 0 }).total, 1_000_000);
+  // No highlight comes from a percent die.
+  assert.equal(roll('1d20%', script(faces(2, 1))).allMax, false);
+});
+
 test('a negative number of dice subtracts', () => {
   const r = roll('(0-2)d6', script(faces(6, 3, 4)));
   assert.equal(r.total, -7);

@@ -329,7 +329,6 @@ test('readable errors', () => {
   assert.match(err('1d[3,5'), /Missing "\]"/);
   assert.match(err('2.5d6'), /whole number/);
   assert.match(err('2dS'), /one at a time/);
-  assert.match(err('1d60%'), /0 digit/);
   assert.match(err('1d66%kh'), /regular dice/);
   assert.match(err('1dS!'), /regular dice/);
   assert.match(err('1d66%>3'), /regular dice/);
@@ -343,7 +342,6 @@ test('readable errors', () => {
 
 test('the fixed Dice Roller messages are typed, and say their English text; the program that calls translates them', () => {
   const cases: [string, string, string][] = [
-    ['1d60%', 'zeroDigit', 'A custom percent die cannot have a 0 digit.'],
     ['1d0', 'noFaces', 'A die needs at least one face.'],
     ['1d[1,99999999999]', 'faceTooLarge', 'A face is too large.'],
   ];

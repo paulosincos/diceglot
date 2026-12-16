@@ -64,7 +64,7 @@ function rangeOf(faces: Faces, scope: Scope): { min: number; max: number } {
     case 'list':
       return { min: Math.min(...faces.values), max: Math.max(...faces.values) };
     case 'digits':
-      return { min: Number(faces.digits.map(() => 1).join('')), max: Number(faces.digits.join('')) };
+      return { min: Number(faces.digits.map((d) => (d === 0 ? 0 : 1)).join('')), max: Number(faces.digits.join('')) };
     default:
       return { min: 1, max: 6 };
   }
@@ -122,19 +122,20 @@ function checkLimits(node: DiceNode, run: Run, quantity: number, max: number): v
 
 // The dice
 
-/** `d66%`: one draw for each digit, read together as a number. */
+/** `d66%`: one draw for each digit, read together as a number. A 0 digit is always 0 and draws nothing. */
 function drawDigits(ctx: DiceContext, digits: readonly number[], quantity: number): Drawn {
   const { run } = ctx.scope;
   const dice: Die[] = [];
   const parts: string[] = [];
   for (let k = 0; k < quantity; k++) {
     if (ctx.average) {
-      const v = digits.map((d) => (d + 1) / 2).reduce((a, b) => a * 10 + b, 0);
+      const v = digits.map((d) => (d === 0 ? 0 : (d + 1) / 2)).reduce((a, b) => a * 10 + b, 0);
       dice.push(ctx.newDie(null, v));
       parts.push(formatNumber(v));
       continue;
     }
     const drawn = digits.map((d) => {
+      if (d === 0) return 0;
       spend(run);
       return 1 + Math.floor(run.random() * d);
     });
