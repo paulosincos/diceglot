@@ -151,9 +151,9 @@ class Parser {
       if (this.r.peek() !== ')') throw new DiceError(message('missingClose'));
       this.r.i++;
       const paren: Node = { type: 'paren', expr, ...this.span(from) };
-      // `(4d6)kh3`: a parenthesis with a single dice term and nothing else takes the modifiers as the term does.
+      // `(4d6)kh3`, `(4d6!)kh3`: a parenthesis with a single dice term and nothing else takes the modifiers as the term does, after its own.
       const term = this.whole(expr, from);
-      if (term && this.startsModifier()) return this.modifiers(from, term.count, term.faces, term.critical.faces);
+      if (term && this.startsModifier()) return this.modifiers(from, term.count, term.faces, term.critical.faces, term.steps);
       // `(1d4)d6`: the parenthesis is the number of dice.
       if (this.isD(this.r.peek())) return this.dice(from, paren);
       return paren;
@@ -186,10 +186,10 @@ class Parser {
 
   /**
    * The dice term that is all of what a parenthesis holds, from `from` (its `(`) to the `)` just read: no
-   * modifier, no condition, no sign, no other parenthesis. Null for anything else.
+   * condition, no sign, no other parenthesis. It may have modifiers. Null for anything else.
    */
   private whole(expr: Node, from: number): DiceNode | null {
-    if (expr.type !== 'dice' || expr.steps.length > 0) return null;
+    if (expr.type !== 'dice' || expr.steps.some((step) => step.type === 'count')) return null;
     const open = this.map[from + 1];
     const close = this.map[this.r.i - 2];
     return expr.start === open && expr.end === close + 1 ? expr : null;
@@ -217,13 +217,14 @@ class Parser {
   }
 
   /** The modifiers and conditions after the faces of a die, and the die. */
-  private modifiers(from: number, count: Node | null, faces: Faces, critical: boolean): DiceNode {
+  private modifiers(from: number, count: Node | null, faces: Faces, critical: boolean, written: Step[] = []): DiceNode {
     const regular = faces.kind !== 'digits' && faces.kind !== 'stunt';
-    /** The steps in the order written; keep and drop go after them. */
-    const steps: Step[] = [];
-    const late: Step[] = [];
+    /** The steps in the order written; keep and drop go after them. `written` are those of a term in parentheses, already in that order. */
+    const steps: Step[] = written.filter((step) => step.type !== 'keep' && step.type !== 'drop');
+    const late: Step[] = written.filter((step) => step.type === 'keep' || step.type === 'drop');
     /** Where in `steps` each kind of modifier that exists once per die was written: a repeat takes its place. */
     const placed = new Map<string, number>();
+    steps.forEach((step, at) => placed.set(kindOf(step), at));
     const conditions: Condition[] = [];
     /** Conditions written right after `!`, `!!` or `r` belong to it; any others to the die. */
     let owner: (condition: Condition) => void = (condition) => conditions.push(condition);
@@ -271,7 +272,7 @@ class Parser {
         late.push(step);
         owner = (condition) => conditions.push(condition);
       } else {
-        const kind = step.type === 'explode' && step.merge ? '!!' : step.type;
+        const kind = kindOf(step);
         const at = placed.get(kind);
         if (at === undefined) {
           placed.set(kind, steps.length);
@@ -443,6 +444,11 @@ class Parser {
     const op = found[1];
     return { negative: op === 'neg', target: { op: op === 'neg' ? '=' : op, value, start: this.map[from], end: this.map[this.r.i - 1] + 1 } };
   }
+}
+
+/** The kind of a modifier that exists once per die: `!` and `!!` are two. */
+function kindOf(step: Step): string {
+  return step.type === 'explode' && step.merge ? '!!' : step.type;
 }
 
 function orderedRange(a: number, b: number): Die {

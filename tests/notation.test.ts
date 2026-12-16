@@ -4,6 +4,7 @@ import test from 'node:test';
 import { DiceError } from '../src/errors.ts';
 import { INFINITE, parseFormula as parseTree } from '../src/diceroller/parser.ts';
 import type { Node, Target } from '../src/ast.ts';
+import { roll } from '../src/index.ts';
 
 const parseFormula = (formula: string): Node => parseTree(formula).node;
 /** Like `parseFormula`, but gives the reason instead of throwing. */
@@ -286,7 +287,7 @@ test('a parenthesis with one dice term takes the modifiers after it', () => {
   const tree = parseTree('1+(4d6)kh3');
   assert.ok(tree.node.type === 'binary' && tree.node.right.start === 2 && tree.node.right.end === 10);
   // Anything else in the parenthesis, or a condition right after it, is not that.
-  for (const formula of ['(4d6+1)kh3', '(4d6kh3)!', '(4d6kh3)kh2', '((4d6))kh3', '(+4d6)kh3', '(2d6)>3', '(2d6)=3', '(2d6)x', '(dex)kh3', '(1+2)kh3']) {
+  for (const formula of ['(4d6+1)kh3', '((4d6))kh3', '(+4d6)kh3', '(2d6)>3', '(2d6)=3', '(2d6)x', '(dex)kh3', '(1+2)kh3']) {
     assert.match(err(formula), /Unexpected "[!k>=x]"/, formula);
   }
   assert.match(err('(4d6)kh3x'), /Unknown modifier "x"/);
@@ -414,4 +415,53 @@ test('an i is "infinitely" also before another modifier, and nothing else after 
   assert.equal(p('4d6!idl1'), `4d6 !${INFINITE} dl1`);
   for (const formula of ['4d6!!ir', '4d6ris', '4d6riu', '4d6rir', '4d6ridh1']) assert.ok('node' in tryParse(formula), formula);
   for (const formula of ['4d6rix', '4d6ri3', '4d6rid6']) assert.ok('error' in tryParse(formula), formula);
+});
+
+test('a parenthesis around a dice term with modifiers takes the modifiers after it, as one list', () => {
+  assert.equal(p('(4d6!)kh3'), '4d6 !1 kh3');
+  assert.equal(p('(4d6r)kh3'), '4d6 r1 kh3');
+  assert.equal(p('(4d6!>5)kh3'), '4d6 !1>5 kh3');
+  assert.equal(p('(4d6kh3)!'), '4d6 !1 kh3');
+  assert.equal(p('(4d6kh3)kh2'), '4d6 kh3 kh2');
+  assert.equal(p('(4d6dl1)dl1'), '4d6 dl1 dl1');
+  // The modifiers outside follow the rule of a repeat: the last replaces the earlier one in its place.
+  assert.equal(p('(4d6!)!'), '4d6 !1');
+  assert.equal(p('(4d6!3)!'), '4d6 !1');
+  assert.equal(p('(4d6!)!!'), '4d6 !1 !!1');
+  assert.equal(p('(4d6!)r<2kh3>4'), '4d6 !1 r1<2 kh3 ?>4');
+  // A condition of the term inside is still not allowed, nor one right after the parenthesis.
+  for (const formula of ['(4d6>3)kh2', '(4d6!)>3', '(4d6kh3>2)kh2']) {
+    assert.match(err(formula), /Unexpected "[>k]"/, formula);
+  }
+  assert.match(err('(4d6!)x'), /Unexpected "x"/);
+  assert.match(err('(1d66%!)kh3'), /regular dice/);
+  // The term runs from the parenthesis to the last modifier.
+  const tree = parseTree('1+(4d6!)kh3');
+  assert.ok(tree.node.type === 'binary' && tree.node.right.start === 2 && tree.node.right.end === 11);
+  const last = parseTree('(4d6!)!').node;
+  assert.deepEqual([last.start, last.end], [0, 7]);
+});
+
+test('a parenthesis around a dice term with modifiers rolls as the term written without it', () => {
+  const seeded = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const pairs = [
+    ['(4d6!)kh3', '4d6!kh3'],
+    ['(4d6r)kh3', '4d6rkh3'],
+    ['(4d6!>5)dl1', '4d6!>5dl1'],
+    ['(4d6kh3)!', '4d6kh3!'],
+    ['(6d6!<2)!', '6d6!<2!'],
+    ['(4d6r<2)kh3+1', '4d6r<2kh3+1'],
+  ];
+  for (const [wrapped, plain] of pairs) {
+    for (let seed = 1; seed <= 300; seed++) {
+      const a = roll(wrapped, { notation: 'diceroller', random: seeded(seed) });
+      const b = roll(plain, { notation: 'diceroller', random: seeded(seed) });
+      assert.deepEqual([a.value, a.breakdown, a.highlight], [b.value, b.breakdown, b.highlight], `${wrapped} against ${plain}, seed ${seed}`);
+    }
+  }
 });
