@@ -172,6 +172,17 @@ test('the target of a success is rolled after the dice, once for the written die
   assert.deepEqual(value, { kind: 'number', value: 3 });
 });
 
+test('the Roll20 notation rolls a target once for all the dice, and the Dice Roller one for each die', () => {
+  const count = (formula: string, notation: 'roll20' | 'diceroller') => {
+    let draws = 0;
+    rollFormula(formula, { random: () => (draws++, 0.5) }, notation);
+    return draws;
+  };
+  assert.equal(count('4d6>(1d6)', 'roll20'), 5);
+  assert.equal(count('4d6>1d6', 'diceroller'), 8);
+  assert.equal(count('4d6>3', 'diceroller'), 4);
+});
+
 // Groups and names: details the cases do not reach
 
 test('a group keeps and discards with the average, and the discarded die shows its mark', () => {

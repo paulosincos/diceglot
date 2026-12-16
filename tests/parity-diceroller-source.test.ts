@@ -37,7 +37,7 @@ const source = JSON.parse(readFileSync(new URL('./fixtures/parity-diceroller-sou
 };
 
 /** Rows with a `task` that already pass, and stay as a guard against regressions. */
-const PASSING = new Set(['3d6>1d4kh1', '1d6!>1d4', '2d6sasd', '2d20kl1', '2d20dh1']);
+const PASSING = new Set(['2d6sasd', '2d20kl1', '2d20dh1']);
 
 /** The number that makes a die of `faces` show `value`. */
 function drawn(faces: Faces, value: number): number {

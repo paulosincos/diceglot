@@ -274,8 +274,14 @@ export function rollDice(node: DiceNode, scope: Scope): Evaluated {
   const units: Unit[] = state.dice.map((die) => ({ value: die.value, kept: die.kept, dice: [die], die }));
   const total = (): number => {
     const { match, score } = state;
-    const values = units.filter((unit) => unit.kept).map((unit) => unit.value);
-    const raw = match?.distinct ? repeated(values, match.count, match.cond).size : values.reduce((sum, value) => sum + (score ? score(value) : value), 0);
+    const kept = units.filter((unit) => unit.kept);
+    const raw = match?.distinct
+      ? repeated(
+          kept.map((unit) => unit.value),
+          match.count,
+          match.cond,
+        ).size
+      : kept.reduce((sum, unit) => sum + (score ? score(unit.dice[0]) : unit.value), 0);
     return negative ? -raw : raw;
   };
   // Sorting only for show changes the order of the breakdown, and includes the discarded dice.

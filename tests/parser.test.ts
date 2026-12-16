@@ -397,7 +397,7 @@ test('a failure needs a target, and a target may start with a point', () => {
   const { node, end } = p('3d6>.5');
   assert.equal(end, 6);
   assert.ok(node.type === 'dice');
-  assert.deepEqual(node.steps, [{ type: 'count', hits: [{ op: '>=', value: num(0.5, 4, 6), start: 3, end: 6 }], misses: [], exclusive: false }]);
+  assert.deepEqual(node.steps, [{ type: 'count', hits: [{ op: '>=', value: num(0.5, 4, 6), start: 3, end: 6 }], misses: [], exclusive: false, fresh: false }]);
 });
 
 test('two operators in a row, and a function name with a point, are errors with a position', () => {

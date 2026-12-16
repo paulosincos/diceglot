@@ -52,8 +52,11 @@ export type Step =
   | { type: 'keep' | 'drop'; which: 'high' | 'low'; count: number; ties: 'first' | 'last' }
   /** An external modifier, with what was written after its name. The evaluator rolls the target when its turn comes. */
   | { type: 'custom'; name: string; modifier: DiceModifier; number: number | null; target: Target | null }
-  /** `exclusive`: a failure wins over a success on the same value. */
-  | { type: 'count'; hits: Target[]; misses: Target[]; exclusive: boolean }
+  /**
+   * `exclusive`: a failure wins over a success on the same value. `fresh`: a rolled
+   * target is rolled again for each die that is checked, and not once for all of them.
+   */
+  | { type: 'count'; hits: Target[]; misses: Target[]; exclusive: boolean; fresh: boolean }
   /** `m` marks the repeated values and `mt` (`distinct`) counts the values that repeat. */
   | { type: 'match'; distinct: boolean; count: number; target: Target | null }
   /** `shownOnly`: only the order of the breakdown changes. */

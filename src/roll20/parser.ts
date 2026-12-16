@@ -467,7 +467,7 @@ class Parser {
   /** The steps in the order of this notation: keep, drop, the external ones, count, match and sort. */
   private steps(parts: Parts): Step[] {
     const steps: Step[] = [...parts.keep, ...parts.drop, ...parts.custom];
-    if (parts.hits.length > 0) steps.push({ type: 'count', hits: parts.hits, misses: parts.misses, exclusive: false });
+    if (parts.hits.length > 0) steps.push({ type: 'count', hits: parts.hits, misses: parts.misses, exclusive: false, fresh: false });
     if (parts.match) steps.push(parts.match);
     if (parts.sort) steps.push(parts.sort);
     return steps;

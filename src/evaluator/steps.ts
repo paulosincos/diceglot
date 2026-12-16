@@ -43,10 +43,15 @@ export function repeated(values: readonly number[], count: number, cond: Cond | 
   return found;
 }
 
-/** The conditions of a step, with the targets rolled now; without targets, the standard one: the value `standard`. */
+/**
+ * The conditions of a step, with the targets rolled now, in the order they were written;
+ * without targets, the standard one: the value `standard`. A step that checks many dice
+ * calls this for each check, so a rolled target is rolled again for each one.
+ */
 function conditionsOf(ctx: DiceContext, targets: readonly Target[], standard: number): Cond[] {
   if (targets.length === 0) return [{ op: '=', value: standard }];
-  return targets.map((target) => ({ op: target.op, value: numberOf(target.value, ctx.scope) }));
+  const rolled = rollTargets(targets, ctx.scope);
+  return targets.map((target) => rolledTarget(rolled, target));
 }
 
 /** A target of a count or of `m`/`mt`. They are all rolled together, in the order they were written, the first time one is needed. */
@@ -54,7 +59,7 @@ function lateTarget(ctx: DiceContext, state: DiceState, target: Target): Cond {
   if (!state.late) {
     const targets: Target[] = [];
     for (const step of ctx.node.steps) {
-      if (step.type === 'count') targets.push(...step.hits, ...step.misses);
+      if (step.type === 'count' && !step.fresh) targets.push(...step.hits, ...step.misses);
       else if (step.type === 'match' && step.target) targets.push(step.target);
     }
     state.late = rollTargets(targets, ctx.scope);
@@ -89,7 +94,7 @@ function customStep(ctx: DiceContext, state: DiceState, step: StepOf<'custom'>):
         markRerolled(die);
       },
       score: (points) => {
-        state.score = points;
+        state.score = (die) => points(die.value);
       },
     },
   );
@@ -113,13 +118,12 @@ function matchStep(ctx: DiceContext, state: DiceState, step: StepOf<'match'>, al
 }
 
 function explodeStep(ctx: DiceContext, state: DiceState, step: StepOf<'explode'>): void {
-  const conds = conditionsOf(ctx, step.targets, ctx.max);
   const out: Die[] = [];
   for (const die of state.dice) {
     out.push(die);
     let last = die.value;
     let current = die;
-    for (let k = 0; k < step.times && some(conds, last); k++) {
+    for (let k = 0; k < step.times && some(conditionsOf(ctx, step.targets, ctx.max), last); k++) {
       last = ctx.draw();
       if (!current.marks.includes('!')) current.marks += '!';
       if (step.merge) die.value += last;
@@ -130,9 +134,8 @@ function explodeStep(ctx: DiceContext, state: DiceState, step: StepOf<'explode'>
 }
 
 function rerollStep(ctx: DiceContext, state: DiceState, step: StepOf<'reroll'>): void {
-  const conds = conditionsOf(ctx, step.targets, ctx.min);
   for (const die of state.dice) {
-    for (let k = 0; k < step.times && some(conds, die.value); k++) {
+    for (let k = 0; k < step.times && some(conditionsOf(ctx, step.targets, ctx.min), die.value); k++) {
       die.value = die.natural = ctx.draw();
       markRerolled(die);
     }
@@ -158,15 +161,33 @@ function uniqueStep(ctx: DiceContext, state: DiceState): void {
   }
 }
 
+/** Marks the die as a success or a failure of the count. */
+function markCount(die: Die, hit: boolean, bad: boolean, exclusive: boolean): void {
+  if (hit && !(exclusive && bad)) die.marks += '*';
+  if (bad) die.marks += '-';
+}
+
+/** A count whose targets are rolled for each die kept, left to right, all of them in the order written. The same draw decides the mark and the point of the die. */
+function freshCount(ctx: DiceContext, state: DiceState, step: StepOf<'count'>, alive: readonly Die[]): void {
+  const points = new Map<Die, number>();
+  for (const die of alive) {
+    const rolled = rollTargets([...step.hits, ...step.misses], ctx.scope);
+    const hits = step.hits.map((target) => rolledTarget(rolled, target));
+    const misses = step.misses.map((target) => rolledTarget(rolled, target));
+    points.set(die, scoreOf(hits, misses, step.exclusive)(die.value));
+    markCount(die, some(hits, die.value), some(misses, die.value), step.exclusive);
+  }
+  // A die that is not kept is not added, and has no point.
+  state.score = (die) => points.get(die) ?? 0;
+}
+
 function countStep(ctx: DiceContext, state: DiceState, step: StepOf<'count'>, alive: readonly Die[]): void {
+  if (step.fresh) return freshCount(ctx, state, step, alive);
   const hits = step.hits.map((target) => lateTarget(ctx, state, target));
   const misses = step.misses.map((target) => lateTarget(ctx, state, target));
-  state.score = scoreOf(hits, misses, step.exclusive);
-  for (const die of alive) {
-    const bad = some(misses, die.value);
-    if (some(hits, die.value) && !(step.exclusive && bad)) die.marks += '*';
-    if (bad) die.marks += '-';
-  }
+  const point = scoreOf(hits, misses, step.exclusive);
+  state.score = (die) => point(die.value);
+  for (const die of alive) markCount(die, some(hits, die.value), some(misses, die.value), step.exclusive);
 }
 
 /** Runs the steps of the die in order. An average draws nothing, so only `keep`, `drop`, the shown order of `s` and the external modifiers that ask for it still apply. */

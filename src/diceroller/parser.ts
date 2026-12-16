@@ -248,6 +248,7 @@ class Parser {
         hits: conditions.filter((c) => !c.negative).map((c) => c.target),
         misses: conditions.filter((c) => c.negative).map((c) => c.target),
         exclusive: true,
+        fresh: true,
       });
     }
     return {

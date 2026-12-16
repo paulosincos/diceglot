@@ -140,7 +140,7 @@ export interface DiceState {
   /** The dice in the order `s` shows them, when it only changes the breakdown. */
   shown: Die[] | null;
   /** The score of a die in a count. */
-  score: ((value: number) => number) | null;
+  score: ((die: Die) => number) | null;
   match: { distinct: boolean; count: number; cond: Cond | null } | null;
   /** The targets of the counts and of `m`/`mt`, rolled together the first time one is needed. */
   late: Map<Target, Cond> | null;

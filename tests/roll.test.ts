@@ -4,7 +4,7 @@ import test from 'node:test';
 import { MAX_DICE } from '../src/evaluator/index.ts';
 import { formatNumber, roll as rollOutcome } from '../src/index.ts';
 import type { Outcome as RolledOutcome, Resolved } from '../src/index.ts';
-import { faces, ranged, script } from './helpers.ts';
+import { english, faces, ranged, script } from './helpers.ts';
 
 interface RollOptions {
   random?: () => number;
@@ -70,6 +70,16 @@ const rollFormula = (formula: string, options: RollOptions = {}): Rolled => {
 };
 
 const roll = (formula: string, random: () => number, options: RollOptions = {}) => rollFormula(formula, { random, ...options });
+/** A small, fixed source of chance, so two rolls with the same seed draw the same. */
+function seeded(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let x = Math.imul(a ^ (a >>> 15), 1 | a);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
 const none = () => {
   throw new Error('no dice expected');
 };
@@ -346,10 +356,36 @@ test('dropped dice do not count as successes', () => {
 });
 
 test('a rolled comparison value', () => {
-  // Compare against 1d6 = 4.
-  const r = roll('3d6>1d6', script(faces(6, 2, 5, 6), faces(6, 4)));
+  // Each die is compared against a 1d6 of its own: 4, 3 and 5.
+  const r = roll('3d6>1d6', script(faces(6, 2, 5, 6), faces(6, 4, 3, 5)));
   assert.equal(r.total, 2);
+  assert.equal(r.breakdown, '[2, 5*, 6*]');
   assert.equal(r.dice.length, 1);
+});
+
+test('every die kept draws its own targets, in the order written, even after one matched', () => {
+  // The dice are 2, 6 and 3, and the 2 is discarded. Each of the two dice draws `>1d6` and then `<1d4`.
+  const r = roll('3d6kh2>1d6<1d4', script(faces(6, 2, 6, 3), faces(6, 1), faces(4, 3), faces(6, 5), faces(4, 1)));
+  // 6: >1 is a hit, and <3 is not a failure. 3 is out. 2: >5 is no hit, and <1 is no failure.
+  assert.equal(r.total, 1);
+  assert.equal(r.breakdown, '[2d, 6*, 3]');
+});
+
+test('a die with a rolled target is not drawn without dice, and the draws count toward the limit', () => {
+  assert.equal(roll('0d6>1d6', none).total, 0);
+  assert.deepEqual(tryRoll('10000d6>1d6', { random: () => 0 }), { error: english('error.tooManyDice', { max: 10_000 }) });
+  assert.equal(rollFormula('5000d1>1d1', { random: () => 0 }).total, 0);
+  assert.deepEqual(tryRoll('5001d1>1d1', { random: () => 0 }), { error: english('error.tooManyDice', { max: 10_000 }) });
+});
+
+test('a saved formula with a rolled target keeps its way inside a Roll20 formula', () => {
+  const resolve = (name: string): Resolved | undefined => (name === 'ataque' ? { formula: '5d6>1d6', notation: 'diceroller' } : undefined);
+  for (let seed = 1; seed <= 50; seed++) {
+    const direct = roll('5d6>1d6', seeded(seed));
+    const inside = rollOutcome('ataque + 1', { notation: 'roll20', random: seeded(seed), resolve });
+    assert.ok('outcome' in inside);
+    assert.equal(inside.outcome.value.kind === 'number' ? inside.outcome.value.value : NaN, direct.total + 1, `seed ${seed}`);
+  }
 });
 
 test('a negative number of dice subtracts', () => {
