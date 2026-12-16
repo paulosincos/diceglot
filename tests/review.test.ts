@@ -38,7 +38,7 @@ test('a formula the Dice Roller notation refuses is not reviewed: it never worke
 test('the formulas that look the same and mean something else are changed', () => {
   const table = [
     '1d6!', '1d6!3', '2d6!!', '2d6!!3', '2d8r', '2d8r2', '3d6>3', '1d6!>5', '1d20r<2',
-    '(5/2)d6', '(1-3)d6', '3d6>1d6', '4d6dl1kh2', '2d6 r', '3d6 u',
+    '(5/2)d6', '(1-3)d6', '3d6>1d6', '1d6dl1', '1d20dh1', '1d6kl0', '(1d4)d6dl1', '4d6dl1kh2', '2d6 r', '3d6 u',
   ];
   for (const formula of table) assert.deepEqual(reviewFormula(formula), { reason: 'changed' }, formula);
 });
@@ -50,7 +50,7 @@ test('braces, a signed count, a % die and a rolled target are changed', () => {
 });
 
 test('formulas that read the same are left alone', () => {
-  for (const formula of ['2d6+3', '4d6kh3', '3d6>=3', '3d6<=3', '3d6=3', '4d6dl1', '4d6kh2', '(2*3)d6', '(1d4)d6', 'ataque+dex', '1d20+5', 'd%', '2dF']) {
+  for (const formula of ['2d6+3', '4d6kh3', '3d6>=3', '3d6<=3', '3d6=3', '4d6dl1', '4d6kh2', '1d20kh1', '2d6dl1', '1d6dl0', '(2*3)d6', '(1d4)d6', 'ataque+dex', '1d20+5', 'd%', '2dF']) {
     assert.equal(reviewFormula(formula), null, formula);
   }
 });

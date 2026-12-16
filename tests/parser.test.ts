@@ -143,7 +143,7 @@ test('spaces stay out of the ends of the nodes', () => {
 test('modifiers fill in the parts of the die, with the positions of their targets', () => {
   const { node } = p('4d6kh3r1!>5');
   assert.ok(node.type === 'dice');
-  assert.deepEqual(node.steps, [{ type: 'keep', which: 'high', count: 3, ties: 'first' }]);
+  assert.deepEqual(node.steps, [{ type: 'keep', which: 'high', count: 3, ties: 'first', skipLone: false }]);
   // Roll20 includes the target in `>` and `<`, so the tree says `>=`.
   assert.deepEqual(node.draw, {
     explode: { mode: 'add', target: { op: '>=', value: num(5, 10, 11), start: 9, end: 11 } },
@@ -419,8 +419,8 @@ test('k and d without a number have no count, and keep the highest and drop the 
     return node.steps;
   };
   // The tree says the one die the rules give.
-  assert.deepEqual(kinds('4d6k'), [{ type: 'keep', which: 'high', count: 1, ties: 'first' }]);
-  assert.deepEqual(kinds('4d6d'), [{ type: 'drop', which: 'low', count: 1, ties: 'first' }]);
+  assert.deepEqual(kinds('4d6k'), [{ type: 'keep', which: 'high', count: 1, ties: 'first', skipLone: false }]);
+  assert.deepEqual(kinds('4d6d'), [{ type: 'drop', which: 'low', count: 1, ties: 'first', skipLone: false }]);
 });
 
 test('the tree says the meaning of a die, so the evaluator does not have to know it', () => {

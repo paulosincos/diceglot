@@ -77,7 +77,7 @@ const keep = (which: 'high' | 'low'): BuiltInModifier => ({
   bare: false,
   groups: true,
   build: (parts, arg) => {
-    parts.keep.push({ type: 'keep', which, count: arg.number ?? 1, ties: 'first' });
+    parts.keep.push({ type: 'keep', which, count: arg.number ?? 1, ties: 'first', skipLone: false });
   },
 });
 
@@ -87,7 +87,7 @@ const drop = (which: 'high' | 'low'): BuiltInModifier => ({
   bare: false,
   groups: true,
   build: (parts, arg) => {
-    parts.drop.push({ type: 'drop', which, count: arg.number ?? 1, ties: 'first' });
+    parts.drop.push({ type: 'drop', which, count: arg.number ?? 1, ties: 'first', skipLone: false });
   },
 });
 

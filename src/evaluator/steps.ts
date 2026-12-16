@@ -101,7 +101,8 @@ function customStep(ctx: DiceContext, state: DiceState, step: StepOf<'custom'>):
 }
 
 /** `alive` are the dice that were kept when the step began. */
-function keepOrDrop(step: StepOf<'keep' | 'drop'>, alive: readonly Die[]): void {
+function keepOrDrop(state: DiceState, step: StepOf<'keep' | 'drop'>, alive: readonly Die[]): void {
+  if (step.skipLone && state.dice.length === 1) return;
   const order = ranked(step.which === 'high' && step.ties === 'last' ? [...alive].reverse() : alive, step.which === 'high' ? 'desc' : 'asc');
   discard(step.type === 'keep' ? order.slice(step.count) : order.slice(0, step.count));
 }
@@ -195,7 +196,7 @@ export function applySteps(ctx: DiceContext, state: DiceState): void {
   for (const step of ctx.node.steps) {
     const alive = state.dice.filter((die) => die.kept);
     if (step.type === 'keep' || step.type === 'drop') {
-      keepOrDrop(step, alive);
+      keepOrDrop(state, step, alive);
     } else if (step.type === 'sort' && step.shownOnly) {
       state.shown = ranked(state.dice, step.order);
     } else if (step.type === 'match') {

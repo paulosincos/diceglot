@@ -48,8 +48,11 @@ export type Step =
   /** Without targets, the smallest face. */
   | { type: 'reroll'; times: number; targets: Target[] }
   | { type: 'unique' }
-  /** `ties` says which of the equal dice stays: the first written or the last. */
-  | { type: 'keep' | 'drop'; which: 'high' | 'low'; count: number; ties: 'first' | 'last' }
+  /**
+   * `ties` says which of the equal dice stays: the first written or the last. `skipLone`: with a
+   * single die in the term at that moment (explosions and dice already dropped counted), the step does nothing.
+   */
+  | { type: 'keep' | 'drop'; which: 'high' | 'low'; count: number; ties: 'first' | 'last'; skipLone: boolean }
   /** An external modifier, with what was written after its name. The evaluator rolls the target when its turn comes. */
   | { type: 'custom'; name: string; modifier: DiceModifier; number: number | null; target: Target | null }
   /**

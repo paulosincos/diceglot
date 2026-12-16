@@ -49,10 +49,14 @@ function changes(node: Node): boolean {
       if (node.faces.kind === 'digits' || node.faces.kind === 'stunt') return true;
       if (node.count && (countChanges(node.count) || changes(node.count))) return true;
       if (node.steps.some(stepChanges)) return true;
+      // A lone die is left as it is by `dl1` in the Dice Roller notation, and the Roll20 one drops it.
+      const lone = !node.count || node.count.type !== 'number' || node.count.value === 1;
       let keeps = false;
       let drops = false;
       for (const step of node.steps) {
         if (step.type === 'explode' || step.type === 'reroll') return true;
+        if (lone && step.type === 'keep' && step.count < 1) return true;
+        if (lone && step.type === 'drop' && step.count >= 1) return true;
         if (step.type === 'keep') keeps = true;
         if (step.type === 'drop') drops = true;
       }

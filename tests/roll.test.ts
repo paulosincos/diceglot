@@ -227,6 +227,21 @@ test('keeping more dice than rolled keeps them all; ties drop one die only', () 
   assert.equal(roll('3d6kh0', script(faces(6, 2, 2, 5))).total, 0);
 });
 
+test('a term with a single die at that moment is left as it is by keep and drop', () => {
+  assert.equal(roll('1d20dl1', script(faces(20, 9))).total, 9);
+  assert.equal(roll('1d20dh1+2', script(faces(20, 9))).total, 11);
+  assert.equal(roll('1d20kl0', script(faces(20, 9))).total, 9);
+  assert.equal(roll('1d20dl1', script(faces(20, 9)), { average: true }).total, 10.5);
+  // The explosion makes two dice, and the lowest one goes.
+  const exploded = roll('1d6!dl1', script(faces(6, 6, 2)));
+  assert.equal(exploded.total, 6);
+  assert.equal(exploded.breakdown, '[6!, 2d]');
+  // The dice already dropped count: the second drop sees two dice, and takes the last one.
+  assert.equal(roll('2d6dl1dl1', script(faces(6, 2, 5))).total, 0);
+  // The Roll20 notation drops it.
+  assert.deepEqual(rollOutcome('1d20dl1', { notation: 'roll20', random: script(faces(20, 9)) }).outcome?.value, { kind: 'number', value: 0 });
+});
+
 test('advantage and disadvantage', () => {
   assert.equal(roll('2d20kh1+5', script(faces(20, 3, 16))).total, 21);
   assert.equal(roll('2d20kl1+5', script(faces(20, 3, 16))).total, 8);

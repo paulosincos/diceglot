@@ -196,10 +196,10 @@ class Parser {
         this.r.i++;
         const which = this.r.peek() === 'l' ? 'low' : 'high';
         if (this.r.peek() === 'l' || this.r.peek() === 'h') this.r.i++;
-        step = { type: 'keep', which, count: this.r.readInteger() ?? 1, ties: 'last' };
+        step = { type: 'keep', which, count: this.r.readInteger() ?? 1, ties: 'last', skipLone: true };
       } else if (c === 'd' && (c2 === 'l' || c2 === 'h')) {
         this.r.i += 2;
-        step = { type: 'drop', which: c2 === 'l' ? 'low' : 'high', count: this.r.readInteger() ?? 1, ties: 'last' };
+        step = { type: 'drop', which: c2 === 'l' ? 'low' : 'high', count: this.r.readInteger() ?? 1, ties: 'last', skipLone: true };
       } else if (c === '!') {
         const merge = c2 === '!';
         this.r.i += merge ? 2 : 1;
