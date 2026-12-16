@@ -1,6 +1,6 @@
 # dice-parsers
 
-Dice notation parsers and one evaluator. A formula is read by the parser of its notation, the Roll20 one or the Dice Roller one, into the same tree, and the evaluator rolls the tree. A third, small parser reads narrative dice (`2g1y1p`). Nothing here needs a browser, Node or any other package, and a failure is a typed message with its English text, never a translation.
+Dice notation parsers and one evaluator. Nothing here needs a browser, Node or any other package.
 
 ```ts
 import { check, roll } from 'dice-parsers';
@@ -12,7 +12,7 @@ if ('outcome' in result) console.log(result.outcome.value, result.outcome.breakd
 else console.log(result.error.text);
 ```
 
-The notation is described in [docs/syntax.md](docs/syntax.md).
+The notation is described in [docs/syntax.md](docs/syntax.md), in Portuguese.
 
 ## Check and roll
 
@@ -32,19 +32,19 @@ The request says how to roll. Only `engine` is required:
 
 | Field | What it does |
 | --- | --- |
-| `engine` | `'roll20'`, `'diceroller'` or `'narrative'`. The caller decides which one reads the formula. |
+| `engine` | `'roll20'`, `'diceroller'` or `'narrative'`, below. |
 | `average` | Every die counts as the average of its faces. |
 | `random` | A function that returns a number from 0 up to, but not including, 1. `Math.random` when absent; give your own for tests. |
-| `resolve` | What a name in the formula stands for. |
+| `resolve` | What a name in the formula stands for, below. |
 | `functions`, `modifiers` | The registries of functions and modifiers, below. |
 | `table` | The tables a formula can use, below. |
-| `symbolName` | The name of a narrative symbol in the breakdown, such as `(symbol) => translate(symbol)`. English when absent. |
+| `symbolName` | The name of a narrative symbol in the breakdown. English when absent. |
 
 ## Engines
 
 | Engine | Reads |
 | --- | --- |
-| `roll20` | The Roll20 notation, with the extensions listed in [docs/syntax.md](docs/syntax.md). |
+| `roll20` | The Roll20 notation, with our extensions. |
 | `diceroller` | The notation of the Dice Roller plugin, as it was. It does not change. |
 | `narrative` | Genesys and Star Wars dice, such as `2g1y1p` or `3pro boo`. |
 
@@ -53,16 +53,13 @@ Nothing chooses the engine for you. A program that wants narrative dice to work 
 ```ts
 import { isNarrative, roll } from 'dice-parsers';
 
-isNarrative('2g1y1p'); // true
-isNarrative('1w'); // true
-isNarrative('w'); // false: one die needs a number
-isNarrative('1d6'); // false
-
-const engine = isNarrative('2g1y1p') ? 'narrative' : 'roll20';
-const result = roll('2g1y1p', { engine, symbolName: (symbol) => symbol.toUpperCase() });
+const formula = '2g1y1p';
+const result = roll(formula, { engine: isNarrative(formula) ? 'narrative' : 'roll20' });
 ```
 
-A narrative result is a tally: `{ kind: 'tally', items: [{ symbol: 'success', count: 1 }, { symbol: 'advantage', count: 2 }] }`. The symbols are `success`, `failure`, `advantage`, `threat`, `triumph`, `despair`, `light` and `dark`. The average of narrative dice is an error (`averageSymbols`).
+A narrative result is a tally: `{ kind: 'tally', items: [{ symbol: 'success', count: 1 }, { symbol: 'advantage', count: 2 }] }`. The symbols are `success`, `failure`, `advantage`, `threat`, `triumph`, `despair`, `light` and `dark`.
+
+## Names
 
 A name in a formula is looked up with `resolve`. It gives a number, a saved formula with the engine that reads it, or an error text:
 
@@ -79,7 +76,7 @@ roll('attack+dex', { engine: 'roll20', resolve });
 
 ## Errors
 
-Every failure is a `DiceMessage`: a `code`, the `vars` that go with it, and the complete English `text`. Nothing is translated, so a program can show `text` as it is, or write its own text for each `code`.
+Every failure is a `DiceMessage`: a `code`, the `vars` that go with it, and the complete English `text`. A program can show `text` as it is, or write its own text for each `code`. The `notes` of an outcome are messages too.
 
 ```ts
 import { roll } from 'dice-parsers';
@@ -92,11 +89,10 @@ roll('1dS', { engine: 'roll20' });
 ```
 
 - `MessageVars` lists every code and its values. A `Record<MessageCode, ...>` of your texts makes TypeScript tell you when a code has none.
-- `otherEngine` is set when the engine of the request could not read the formula and the other one can, and the formula has dice, a table or a function. The package does not know what a marker is: it says which engine, and the program writes the advice.
-- Notes are messages too (`outcome.notes`).
+- `otherEngine` is set when the engine of the request could not read the formula and the other one can, and the formula has dice, a table or a function.
 - A message can hold another one: `savedFormula` (a saved formula that failed) and `tableCell` (a formula inside a table cell that failed) carry the message of the failure inside.
 - `message(code, vars)` builds a message, and `isMessage(value)` tells whether a value is one.
-- A mistake of whoever writes a registry (a repeated name, a name that reads as a die) is not a message. `createRegistry` and `createModifiers` throw an `Error`.
+- A mistake in a registry, such as a repeated name, is not a message: `createRegistry` and `createModifiers` throw an `Error`.
 
 ## Functions
 
@@ -128,8 +124,8 @@ roll('even(3)', { engine: 'roll20', functions }); // { error: { code: 'text', ..
 
 - A function without a rolled result is a `ValueFunction` (`map`). One that needs its arguments as they are written is a `RollingFunction` (`evaluate`), and it gets each argument with `text`, `label`, `roll()` and `integer(min, max)`.
 - `evaluate` can return a number or `{ items, notes }`. A function can fail with a text or with a message (`ctx.fail(message)`).
-- A name must look like `attack` or `my.attack`, and must not read as a die (`d6`, `dF`). A repeated name is an error.
-- The registry of a request **replaces** the one that comes with the package. A request with the registry above knows `double` and `even`, and not `floor`, `max` or `wild`. The built-in functions are not exported.
+- A name must look like `attack` or `my.attack`, and must not read as a die (`d6`, `dF`).
+- The registry of a request **replaces** the one that comes with the package. A request with the registry above knows `double` and `even`, and not `floor`, `max` or `wild`.
 - Only the Roll20 engine calls functions.
 
 ## Modifiers
@@ -170,13 +166,13 @@ roll('5d6skip6', { engine: 'roll20', modifiers, random: () => draws[at++] });
 
 ## Tables
 
-The package does not know what a note is, and the evaluator does not wait. A formula can name a table (`1d6+[[Arms#Damage]]`, `repeat(3, [[Treasure]])`), and the program gives the tables it has already read, in `request.table`:
+A formula of the Roll20 engine can name a table (`1d6+[[Arms#Damage]]`). The evaluator does not wait, so the program gives the tables it has already read, in `request.table`:
 
 - `table(target)` gets what is written before the `|` in the link, such as `Arms#Damage`. It gives a table source, `{ error }` to fail with a text, or `undefined` when the table is not read yet.
 - A table source has `pick(random, column)`. It draws one row with a single use of `random`, and gives the cell: `{ text }`, or `{ text, formula }` when the whole cell is an inline code that rolls.
 - With no `table` in the request, a formula with a table fails with `noTables`. With `undefined`, it fails with `tableNotLoaded` and the `target`.
 
-`tableNotLoaded` is the way to ask for a table. The program reads it and rolls again **with the same random numbers**, so waiting does not change the result:
+`tableNotLoaded` is the way to ask for a table, and it is never wrapped in another message. The program reads the table and rolls again **with the same random numbers**, so waiting does not change the result:
 
 ```ts
 import { roll } from 'dice-parsers';
@@ -202,16 +198,7 @@ const readTable = () => ({ pick: (random) => ({ text: cells[Math.floor(random() 
 rollWithTables('1d6+[[Arms#Damage]]', readTable);
 ```
 
-What a cell is worth:
-
-| The cell | It is |
-| --- | --- |
-| `5`, `-2`, `1.5` | The number. |
-| `` `dice: 2d6` `` as the whole cell, with `formula` set | The formula of the code, read with its engine. |
-| `2d6+3`: a Roll20 formula with a die, a table or a function, read to the end, with only known names | A formula, rolled. |
-| Anything else (`Sword`, `2d6 goblins`, `2g1y`) | Text. |
-
-A text is a result of its own: `{ kind: 'text', text }`. It cannot be used in a calculation, a group, `max` or `min` (`notNumber`). The average of a formula with a table is an error (`averageTable`), and only the Roll20 engine reads tables.
+[docs/syntax.md](docs/syntax.md#o-que-vale-a-célula) says when a cell is a number, a formula or text. A text is a result of its own, `{ kind: 'text', text }`, and cannot be used in a calculation (`notNumber`).
 
 ## Build
 

@@ -1,7 +1,5 @@
 # Dados de teste dos motores
 
-Os casos que os testes leem, e o formato de cada arquivo.
-
 - **Não altere um resultado esperado para fazer um teste passar.** Os dois arquivos de paridade registram o que o Roll20 e o Dice Roller fazem de verdade.
 - `engine-cases.json` é a versão executável de [docs/syntax.md](../../docs/syntax.md). Se um caso e o texto divergirem, pergunte antes de escolher um lado.
 
@@ -38,34 +36,22 @@ O teste monta o `random` a partir de `dice` e falha se faltar ou **sobrar** sort
 | `extensions` | escritas só nossas. `roll20` diz o que ele faz: `invalid` (recusa) ou `cut` (rola só o começo). | que rolam sem erro, com `ataque` = `1d20+5`, `dex` = 3 e uma `table` em que toda célula é `5` |
 | `refused` | escritas que o Roll20 aceita sem documentar, e aqui são erro | a chave em `error` |
 
-Detalhes do teste:
+Um caso sem `highlight` não confere o destaque, porque o Roll20 não mostra quais elementos de um grupo saíram.
 
-- Rode `documented` e `recorded` com o registro padrão de funções e com um `resolve` que devolve `99` para `d`, `kh1`, `floor` e `Roll`. Assim, uma extensão que capture algo do Roll20 aparece como falha.
-- Sem `highlight`, não confira o destaque: o Roll20 não mostra quais elementos de um grupo saíram.
-- Compare o total com tolerância de `1e-9`.
-- As fórmulas de `recorded` foram, em boa parte, geradas ao acaso. Se uma falhar, reduza-a até o menor trecho que ainda falha antes de mexer no código.
+As fórmulas de `recorded` foram, em boa parte, geradas ao acaso. Se uma falhar, reduza-a até o menor trecho que ainda falha antes de mexer no código.
 
 ## Paridade com o motor Dice Roller
 
-[engine-parity-diceroller.json](engine-parity-diceroller.json) foi gerado pelo motor do Dice Rolls 0.3.0, no commit `9f1cc26`, antes de ele mudar de pasta.
+[engine-parity-diceroller.json](engine-parity-diceroller.json) foi gerado pelo motor do Dice Rolls 0.3.0, no commit `9f1cc26`.
 
 | Campo | Significado |
 | --- | --- |
 | `names` | o que `resolve` devolve |
-| `cases[].runs` | uma rolagem por semente: `value`, `breakdown`, `highlight` (`allMax` é `max`, `allMin` é `min`) e `notes`, quando há |
+| `cases[].runs` | uma rolagem por semente: `value`, `breakdown`, `highlight` e `notes`, quando há |
 | `cases[].average` | o resultado com `average: true`, quando há, com a semente 1 |
 | `cases[].roll20` | no motor Roll20: `same` (mesmo total), `changed` (pode mudar) ou `invalid` (erro) |
-| `errors` | fórmulas que o motor Dice Roller recusa, com a mensagem em inglês. Use a semente 1. |
+| `errors` | fórmulas que o motor Dice Roller recusa, com a mensagem em inglês. A semente é 1. |
 
-O sorteio de cada semente:
+O sorteio de cada semente é a função `seeded` de [parity-diceroller.test.ts](../parity-diceroller.test.ts), que lê este arquivo e o próximo.
 
-```ts
-const seeded = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-```
-
-[engine-parity-diceroller-more.json](engine-parity-diceroller-more.json) tem o mesmo formato, sem o campo `roll20`, e foi gerado pelo motor Dice Roller no commit `9839e54`, com as sementes 1, 2 e 3 e, para a média, a semente 1. Cada caso fica numa linha. Cobre cada modificador, os pares de modificadores, cada condição, cada tipo de dado, quantidades calculadas, nomes, resultados infinitos e os limites. Um `value` que é `"Infinity"` ou `"NaN"` está escrito como texto, porque o JSON não tem esses números. O mesmo teste, `parity-diceroller.test.ts`, lê os dois arquivos.
+[engine-parity-diceroller-more.json](engine-parity-diceroller-more.json) tem o mesmo formato, sem o campo `roll20`, e foi gerado pelo motor Dice Roller no commit `9839e54`, com as sementes 1, 2 e 3 e, para a média, a semente 1. Cobre cada modificador, os pares de modificadores, cada condição, cada tipo de dado, quantidades calculadas, nomes, resultados infinitos e os limites. Um `value` que é `"Infinity"` ou `"NaN"` está escrito como texto, porque o JSON não tem esses números.

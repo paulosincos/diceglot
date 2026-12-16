@@ -1,10 +1,8 @@
 # Sintaxe do motor Roll20
 
-Especificação do motor Roll20, baseada na [Dice Reference do Roll20](https://help.roll20.net/hc/en-us/articles/360037773133-Dice-Reference). A regra é **100% de paridade**: toda fórmula documentada pelo Roll20 funciona aqui e dá o resultado dele. O que é nosso está marcado como **extensão** e só usa escritas que o Roll20 não entende. Ver [Paridade com o Roll20](#paridade-com-o-roll20).
+Especificação do motor Roll20, baseada na [Dice Reference do Roll20](https://help.roll20.net/hc/en-us/articles/360037773133-Dice-Reference), com **100% de [paridade](#paridade-com-o-roll20)**. O que é nosso está marcado como **extensão**. Onde a referência é omissa, o comportamento foi observado na caixa de testes da própria página, em 15/12/2026.
 
-Onde a referência do Roll20 é omissa, o comportamento foi observado na caixa de testes da própria página, em 15/12/2026.
-
-Os [dados narrativos](#dados-narrativos), como `2g1y`, são uma notação à parte, com parser próprio, e não fazem parte da paridade com o Roll20.
+Os [dados narrativos](#dados-narrativos), como `2g1y`, são uma notação à parte. A API do pacote está no [README](../README.md).
 
 A versão executável deste documento são os casos de [engine-cases.json](../tests/fixtures/engine-cases.json) e de [engine-parity-roll20.json](../tests/fixtures/engine-parity-roll20.json). Se um caso e o texto divergirem, pare e pergunte; não escolha um lado.
 
@@ -29,8 +27,8 @@ faces       := inteiro | '%' | 'F' | '(' expr ')'
 nome        := [A-Za-z_][A-Za-z0-9_]*
 função      := nome ('.' nome)*
 número      := dígitos ['.' dígitos] | '.' dígitos
-tabela      := '[[' alvo ['|' inteiro] ']]'              ver Tabelas
-alvo        := [nota] ['#' ['^'] seção]
+tabela      := '[[' link ['|' inteiro] ']]'
+link        := [nota] ['#' ['^'] seção]                  sem '[', ']' nem '|'; a nota ou a seção é obrigatória
 
 modDado     := '!' [cp] | '!!' [cp] | '!p' [cp]
              | 'r' [cp] | 'ro' [cp]
@@ -72,7 +70,7 @@ Depois da fórmula pode vir um texto, como no Roll20: `1d20+5 Iniciativa`. Ele n
   - um dado (`d4`, `2d6`, `d%`, `dF`);
   - um modificador com número (`kh3`, `r<2`), ou `kh`, `kl`, `dh`, `dl`, `ro` e `mt` sozinhos.
 - **Numa fórmula salva,** o texto é descartado quando ela é usada por nome.
-- **Limites que vêm do plugin,** antes do motor: num código inline, um texto com `|`, `](`, `#palavra` ou `dv(` corta a fórmula ou faz o código ser ignorado, como hoje. O mesmo vale para rótulos. O `|` e o `#` dentro de `[[...]]` são de uma [tabela](#tabelas) e não contam.
+- **Limites que vêm do plugin,** antes do motor: num código inline, um texto com `|`, `](`, `#palavra` ou `dv(` corta a fórmula ou faz o código ser ignorado. O mesmo vale para rótulos. O `|` e o `#` dentro de `[[...]]` são de uma [tabela](#tabelas) e não contam.
 
 Como expressão regular, com as flags `iu`:
 
@@ -225,12 +223,6 @@ wild(3d4!, 1d6!)+2        →  5, 4, 7       o +2 vale para cada um
 
 **Extensão.** `[[Nota#Seção]]` sorteia uma linha de uma tabela de uma nota, e vale a célula sorteada.
 
-```
-primário := ... | tabela
-tabela   := '[[' alvo ['|' inteiro] ']]'
-alvo     := [nota] ['#' ['^'] seção]           sem '[', ']' nem '|'; a nota ou a seção é obrigatória
-```
-
 | Fórmula | Resultado |
 | --- | --- |
 | `1d6+[[Armas#Dano]]` | soma o valor sorteado |
@@ -243,8 +235,8 @@ alvo     := [nota] ['#' ['^'] seção]           sem '[', ']' nem '|'; a nota ou
 - **Só é tabela com `]]` fechado:** a expressão `\[\[[^[\]]+\]\]`, no lugar de um valor. Antes de ler um rótulo, o parser confere se ali há uma tabela, antes e depois de um valor. Um rótulo pode vir antes ou depois dela: `[[A]][Nome]` e `[Nome][[A]]`.
 - **`[[fogo] 1d6` e `1d6 [[fogo]` continuam sendo rótulos,** como no Roll20, porque falta o segundo `]`.
 - **Depois de um valor** (`1d6 [[Armas]]`, `1d6[[Armas]]`), é `error.unexpected` na posição do `[`: falta o operador. O Roll20 ignora a tabela em silêncio.
-- **A coluna** vem depois do `|`, dentro do link, e é um inteiro de 1 em diante. Outra coisa (`0`, `x`, vazia, `1.5`, `2|3`) ou um alvo sem nota nem seção (`[[#]]`, `[[|2]]`) dá `error.tableShape`, com o texto de dentro dos colchetes. Os espaços ao redor do alvo e da coluna não contam.
-- **Só o motor Roll20 lê tabelas** (D6). No Dice Roller, o erro sugere `|roll20`, como com qualquer fórmula que só o Roll20 lê.
+- **A coluna** vem depois do `|`, dentro do link, e é um inteiro de 1 em diante. Outra coisa (`0`, `x`, vazia, `1.5`, `2|3`) ou um link sem nota nem seção (`[[#]]`, `[[|2]]`) dá `error.tableShape`, com o texto de dentro dos colchetes. Os espaços ao redor do link e da coluna não contam.
+- **Só o motor Roll20 lê tabelas.**
 
 ### O que vale a célula
 
@@ -256,34 +248,10 @@ alvo     := [nota] ['#' ['^'] seção]           sem '[', ']' nem '|'; a nota ou
 - **Uma fórmula na célula** se comporta como uma fórmula salva: os dados dela entram na fórmula, ela conta no limite de nomes dentro de nomes e aparece entre parênteses se for uma conta. O destaque é o dos dados dela.
 - **Um erro dentro dela** vem como `error.tableCell`, com o nome da tabela e o erro. Quando a célula leva a outra, vale a tabela em que o erro aconteceu.
 - **Uma célula que cita um nome desconhecido é texto,** e uma fórmula só de nome (`ataque`) também. Para usar uma fórmula salva na célula, escreva `` `dice: ataque` ``.
-- **Os nomes e os links da célula** partem da nota da rolagem, e não da nota da tabela: `[[#Seção]]` numa célula procura na nota da rolagem. Isso é do programa, que lê as notas.
+- **Os nomes e os links da célula** partem da nota da rolagem, e não da nota da tabela: `[[#Seção]]` numa célula procura na nota da rolagem.
 - **Detalhamento:** o `[[...]]` é trocado pelo número, pelo detalhamento da fórmula ou pelo texto.
 - **O sorteio da linha** usa um `random`, e conta como um dado do limite de 10.000.
-- **`|avg`** dá `error.averageTable`. Sem `table` no pedido, `error.noTables`.
-
-### O pedido da rolagem
-
-O pacote não sabe o que é uma nota, e o avaliador é síncrono. Quem rola entrega as tabelas já lidas, em `RollRequest.table`:
-
-```ts
-table?: (target: string) => TableSource | { error: string } | undefined;
-
-interface TableSource {
-  /** Sorteia uma linha com um único uso de `random`. `column` é null quando o link não tem número. */
-  pick(random: () => number, column: number | null): TableCell | { error: string };
-}
-/** `formula` quando a célula inteira é um código inline de rolagem. */
-interface TableCell { text: string; formula?: { formula: string; engine: Engine } }
-```
-
-- `target` é o que está antes do `|`, sem os espaços ao redor: `Armas#Dano`, `#Encontros`, `Armas`. Um `{ error }`, de `table` ou de `pick`, é mostrado como veio, como uma mensagem de código `text`.
-- **Ausente:** não há tabelas aqui, e uma fórmula que usa uma dá `error.noTables`.
-- **`undefined`: a tabela ainda não foi lida.** A rolagem falha com `error.tableNotLoaded` e o `target`. É o erro que interrompe a rolagem e nunca é embrulhado em `tableCell`, `savedFormula` ou `functionFailed`, nem vira texto. Uma função externa que capture o erro ao rolar um argumento não consegue seguir adiante: a rolagem falha do mesmo jeito. O programa lê a tabela e **rola de novo com os mesmos números**, na ordem em que a fórmula os pede, e por isso cada `pick` usa um único `random`.
-- **O avaliador não lê nenhuma notação.** A fachada lhe entrega a função que lê um código inline com o motor dele e a que lê o texto de uma célula como fórmula do Roll20, ou dá `null` quando é só texto.
-
-### Na árvore
-
-`{ type: 'table'; target: string; column: number | null }`, com a posição de todo o `[[...]]`. Só o parser do Roll20 o grava.
+- **`|avg`** dá `error.averageTable`.
 
 ## Funções
 
@@ -317,8 +285,6 @@ interface TableCell { text: string; formula?: { formula: string; engine: Engine 
 - **A nota aparece uma vez só,** mesmo com vários testes na fórmula (`repeat(3, wild(1d8!, 1d6!))`), e continua aparecendo se o resultado for descartado depois.
 - **Convicção e bônus vão fora da função:** `wild(1d8!, 1d6!)+1d6!+2`. Assim, o dado de Convicção não conta para a falha crítica.
 - **Sem falha crítica,** o teste não tem destaque.
-
-Só com o Roll20, `each({3d8!!+1d6!!}kh3)+2` dá os mesmos resultados, sem a regra da falha crítica. Nessa forma é preciso usar `!!`, porque com `!` cada dado extra disputaria uma vaga.
 
 ## Destaque
 
@@ -373,7 +339,7 @@ Um resultado que não é um número finito dá `error.notFinite`.
 
 ## Dados narrativos
 
-Os dados de Genesys e Star Wars, escritos como o plugin Dice Roller os escreve: `2g1y1p`, `3pro boo`. Não são do Roll20: são uma terceira notação, lida por um parser próprio (`narrative/parser.ts`) e rolada pelo mesmo avaliador. Valem com qualquer motor selecionado, e o motor não precisa de marcador.
+Os dados de Genesys e Star Wars, escritos como o plugin Dice Roller os escreve: `2g1y1p`, `3pro boo`. São uma terceira notação, lida pelo motor `narrative`.
 
 ```
 narrativo := dado (' '? dado)*
@@ -408,8 +374,7 @@ palavra = pro|diff|boo|blk|sb
 
 - **A fórmula não pode começar pela letra `d`**, como no Dice Roller. `1dS`, `4dF` e `3d` são dados comuns, e `d` é um nome.
 - **Nenhuma fórmula que o Roll20 ou o Dice Roller leem hoje vira narrativa.** Isso foi conferido com todos os textos de até 4 caracteres do alfabeto acima, mais `d`, `o`, `i`, `l`, dígitos e espaço (`tests/narrative-exhaustive.test.ts`, com `NARRATIVE_FULL=1`). A única diferença é que um nome (`cab`, `gd`) também tem a forma de dados narrativos: quem escolhe é o programa que usa o pacote. No plugin, **o nome vence**: se a fórmula inteira é uma só palavra e é uma fórmula salva ou um campo numérico da nota, ela é um nome.
-- **`isNarrative(fórmula)`** é a função do pacote que diz se um texto é narrativo. A fórmula já deve vir sem espaços nas pontas e sem marcadores.
-- **Um marcador vence:** `2g1y|roll20` é lida pelo Roll20 e dá erro. Quem lê narrativos é o motor `narrative`, que ninguém seleciona nem marca.
+- **No plugin, um marcador também vence:** `2g1y|roll20` é lida pelo Roll20 e dá erro.
 
 Uma diferença proposital do Dice Roller: lá, um defeito transforma `diff` em proficiência. Aqui, `diff` é dificuldade, como diz a documentação dele.
 
@@ -433,25 +398,10 @@ Da face 1 à última. S sucesso, F falha, V vantagem, A ameaça, T triunfo, D de
 - **O triunfo também vale um sucesso**, e o desespero, uma falha. O triunfo continua na lista: `2 Sucesso, 1 Triunfo`.
 - Aparecem só os símbolos que sobraram, nesta ordem: sucesso ou falha, vantagem ou ameaça, triunfo, desespero, luz, escuridão. Sem nenhum, ou com quantidade zero (`0g`), o resultado é **vazio** (`items: []`), e o programa mostra "Nada".
 - **Destaque:** triunfo é `max`, desespero é `min`, e os dois, `mixed`. Sucesso comum não destaca. Conta o que saiu nos dados, antes de os símbolos se anularem.
-- **Detalhamento:** cada dado escrito é trocado pelas faces que saíram, uma por dado: `[Sucesso, Sucesso + Vantagem][–][2 Ameaça]`. Um dado escrito com quantidade zero mostra `[]`. Os nomes vêm de `RollRequest.symbolName`; sem ele, saem em inglês.
+- **Detalhamento:** cada dado escrito é trocado pelas faces que saíram, uma por dado: `[Sucesso, Sucesso + Vantagem][–][2 Ameaça]`. Um dado escrito com quantidade zero mostra `[]`.
 - **Limite:** cada dado conta no limite de 10.000, conferido **antes** de sortear o primeiro: `10001g` e `5000g5000y1b` dão `error.tooManyDice` sem sortear nada. Cada dado é um sorteio, da esquerda para a direita.
 - **`|avg`** dá `error.averageSymbols`, mesmo em `0g`.
-- **Regras** da árvore: as do Roll20. O destaque vem do próprio nó, e não dos dados.
 - **Fórmula salva narrativa:** pode ser usada por nome. Sozinha, dá o resultado dela; em `repeat(3, pericia)`, dá três resultados; numa conta, num grupo, em `max` ou em `min`, dá `error.notNumber`.
-
-### Na árvore
-
-O avaliador não conhece Genesys. O parser entrega as faces de cada dado e as regras de combinação, e o nó `symbols` basta:
-
-| Campo | O que diz |
-| --- | --- |
-| `dice` | cada dado escrito: a posição, a quantidade e as faces (cada face é a lista de símbolos que ela mostra) |
-| `cancels` | os pares que se anulam: sucesso e falha, vantagem e ameaça |
-| `counts` | o símbolo que também vale outro: triunfo vale sucesso, desespero vale falha |
-| `highlight` | o símbolo que dá `max` (triunfo) e o que dá `min` (desespero) |
-| `order` | a ordem em que o que sobrou é listado |
-
-O resultado é um `tally`: `{ kind: 'tally', items: [{ symbol, count }] }`, com `symbol` sendo `success`, `failure`, `advantage`, `threat`, `triumph`, `despair`, `light` ou `dark`. Quem mostra o resultado traduz cada `symbol` (no plugin, as chaves `symbol.<id>`). Um símbolo que o programa não conhece, vindo de uma função externa, aparece como veio.
 
 ## Paridade com o Roll20
 
