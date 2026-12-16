@@ -126,6 +126,11 @@ export type Node =
          */
         | { type: 'table'; target: string; column: number | null }
         /**
+         * An inline roll of the Roll20 notation, `[[2d6]]`. `expr` is rolled on its own and is worth a finished
+         * number, as a value, a count, faces or a target. Its dice are not pieces of what is around it.
+         */
+        | { type: 'inline'; expr: Node }
+        /**
          * Narrative dice, such as `2g1y1p`. The parser says which symbols each die can
          * show and how they combine, so the evaluator knows nothing of any game.
          */
@@ -154,6 +159,26 @@ export interface Rules {
   countsNames: boolean;
   /** A saved formula with nothing rolled in it shows as its total, and not as its text. */
   constantNames: boolean;
+}
+
+/** Does the tree have a die, a table, an inline roll or a function call anywhere? */
+export function hasDiceOrCall(node: Node): boolean {
+  switch (node.type) {
+    case 'dice':
+    case 'call':
+    case 'table':
+    case 'inline':
+      return true;
+    case 'binary':
+      return hasDiceOrCall(node.left) || hasDiceOrCall(node.right);
+    case 'negate':
+    case 'paren':
+      return hasDiceOrCall(node.expr);
+    case 'group':
+      return node.args.some((arg) => hasDiceOrCall(arg.expr));
+    default:
+      return false;
+  }
 }
 
 export interface Formula {

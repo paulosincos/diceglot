@@ -1,12 +1,14 @@
 import { message } from '../messages.ts';
+import { hasDiceOrCall } from '../ast.ts';
 import type { Arg, BinaryOp, Faces, Formula, Node, Rules, Step, Target } from '../ast.ts';
 import { DiceError } from '../errors.ts';
+import { BUILT_IN } from '../functions/registry.ts';
 import type { RollFunction } from '../functions/types.ts';
 import { BUILT_IN_MODIFIERS, isExternal, lookupOf } from '../modifiers/registry.ts';
 import type { Lookup } from '../modifiers/registry.ts';
 import { COMPARISONS, OPS } from '../modifiers/roll20.ts';
 import type { Comparison, DiceParts, Modifier, ModifierClass, ModifierRegistry } from '../modifiers/types.ts';
-import { MAX_NUMBER, Reader, isDigit, isNameStart, isSpace, isWord } from '../reader.ts';
+import { MAX_NUMBER, Reader, bracketMatches, isDigit, isNameStart, isSpace, isWord, linkEnd } from '../reader.ts';
 
 export const MAX_LENGTH = 1000;
 /** Expressions inside expressions, counting signs. */
@@ -37,11 +39,78 @@ interface Found {
 /** The letters of a modifier name, as one run. */
 const LETTERS = /[A-Za-z]+/y;
 
+/** A `[[...]]` that is closed: where it ends, the text between the brackets, and whether it is an inline roll (otherwise it is a table). */
+export interface Link {
+  start: number;
+  end: number;
+  inside: string;
+  roll: boolean;
+}
+
+type Functions = ReadonlyMap<string, { args: RollFunction['args'] }>;
+
+/** The operators of a calculation that is only numbers with `+`, `*`, `%` or `**`; null when it is anything else. */
+function operators(node: Node): number | null {
+  switch (node.type) {
+    case 'number':
+      return 0;
+    case 'paren':
+      return operators(node.expr);
+    case 'binary': {
+      if (node.op === '-' || node.op === '/') return null;
+      const left = operators(node.left);
+      const right = operators(node.right);
+      return left === null || right === null ? null : left + right + 1;
+    }
+    default:
+      return null;
+  }
+}
+
 /**
- * A table: `[[`, one or more characters that are not brackets, and `]]`. It is read
- * at one place (the sticky flag), so a text with many `[` is never searched from each one.
+ * Does the text between `[[` and `]]` make an inline roll, and not a table? It does when it has another `[[`. It
+ * does not when it has a `|` or a `#`. Otherwise it does when all of it is a formula of this notation, with nothing left
+ * over, that has a die or a function call, or is a calculation of only numbers with at least one `+`, `*`, `%` or `**`.
+ * So `[[Armas]]`, `[[5]]`, `[[2026-12-16]]` and `[[10/12]]` are tables, and `[[1d6]]` and `[[5+3]]` are rolls.
  */
-const TABLE = /\[\[([^[\]]+)\]\]/y;
+export function isInlineRoll(inside: string, functions: Functions = BUILT_IN, modifiers: ModifierRegistry = BUILT_IN_MODIFIERS): boolean {
+  if (inside.includes('[[')) return true;
+  if (/[|#]/.test(inside)) return false;
+  try {
+    // With no `[[` inside, this reads nothing but the text itself.
+    const read = parse(inside, functions, modifiers);
+    if (read.end < inside.replace(/\s+$/, '').length) return false;
+    return hasDiceOrCall(read.node) || (operators(read.node) ?? 0) > 0;
+  } catch (e) {
+    if (e instanceof DiceError) return false;
+    throw e;
+  }
+}
+
+/**
+ * The `[[...]]` that starts at `i`, or null when it is not closed. A table has only text between the brackets,
+ * and anything else that is not a roll is not read as a link: its brackets are labels.
+ */
+function linkIn(s: string, i: number, match: Int32Array, functions: Functions, modifiers: ModifierRegistry): Link | null {
+  const end = linkEnd(s, i, match);
+  if (end === null) return null;
+  const inside = s.slice(i + 2, end - 2);
+  const roll = isInlineRoll(inside, functions, modifiers);
+  return roll || (inside !== '' && !/[[\]]/.test(inside)) ? { start: i, end, inside, roll } : null;
+}
+
+/** The outermost links of a text, in order: what a program needs to leave their `|` and `#` alone, and to tell a table from a roll. */
+export function findLinks(text: string, functions: Functions = BUILT_IN, modifiers: ModifierRegistry = BUILT_IN_MODIFIERS): Link[] {
+  const match = bracketMatches(text);
+  const found: Link[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const link = text[i] === '[' ? linkIn(text, i, match, functions, modifiers) : null;
+    if (!link) continue;
+    found.push(link);
+    i = link.end - 1;
+  }
+  return found;
+}
 
 /**
  * Reads a formula into a tree, with a reader over the original text and one
@@ -54,12 +123,17 @@ class Parser {
   /** The last label that was not empty, and where it ended. */
   private lastLabel: { text: string; end: number } | null = null;
 
-  private readonly functions: ReadonlyMap<string, { args: RollFunction['args'] }>;
+  private readonly functions: Functions;
+  private readonly registry: ModifierRegistry;
   private readonly modifierLookup: Lookup;
+  /** The links already looked at, by where they start; the brackets are matched once, when the first is asked for. */
+  private readonly links = new Map<number, Link | null>();
+  private match: Int32Array | null = null;
 
-  constructor(s: string, functions: ReadonlyMap<string, { args: RollFunction['args'] }>, modifiers: ModifierRegistry) {
+  constructor(s: string, functions: Functions, modifiers: ModifierRegistry) {
     this.r = new Reader(s);
     this.functions = functions;
+    this.registry = modifiers;
     this.modifierLookup = lookupOf(modifiers);
   }
 
@@ -154,12 +228,12 @@ class Parser {
 
   /**
    * `label* primary label*`. The labels stay out of the node. A `[[...]]` that is
-   * closed is a table, and it is looked for before each label: `[[fogo] 1d6` and
-   * `1d6 [[fogo]` are still labels, because the table is not closed.
+   * closed is a table or an inline roll, and it is looked for before each label: `[[fogo] 1d6` and
+   * `1d6 [[fogo]` are still labels, because the link is not closed.
    */
   private labeled(): Node {
     this.r.skipSpaces();
-    while (this.r.peek() === '[' && !this.tableAt(this.r.i)) {
+    while (this.r.peek() === '[' && !this.linkAt(this.r.i)) {
       this.label();
       this.r.skipSpaces();
     }
@@ -171,8 +245,8 @@ class Parser {
         this.r.i = save;
         break;
       }
-      // A table after a value has no operator between them.
-      if (this.tableAt(this.r.i)) this.unexpected(this.r.i);
+      // A table or an inline roll after a value has no operator between them.
+      if (this.linkAt(this.r.i)) this.unexpected(this.r.i);
       this.label();
     }
     return node;
@@ -193,7 +267,7 @@ class Parser {
     if (c === undefined) throw new DiceError(message('endsEarly'));
     if (c === '(') return this.paren();
     if (c === '{') return this.group();
-    if (c === '[') return this.table();
+    if (c === '[') return this.link();
     if (isDigit(c) || (c === '.' && isDigit(s[this.r.i + 1]))) return this.numberOrDice();
     if (isNameStart(c)) {
       if (this.isDieStart(this.r.i, false)) return this.dice(null, this.r.i);
@@ -202,10 +276,40 @@ class Parser {
     return this.unexpected(this.r.i);
   }
 
-  /** The table that is closed at `i`, or null. */
-  private tableAt(i: number): RegExpExecArray | null {
-    TABLE.lastIndex = i;
-    return TABLE.exec(this.r.s);
+  /** The link that is closed at `i`, or null. */
+  private linkAt(i: number): Link | null {
+    const known = this.links.get(i);
+    if (known !== undefined) return known;
+    this.match ??= bracketMatches(this.r.s);
+    const link = linkIn(this.r.s, i, this.match, this.functions, this.registry);
+    this.links.set(i, link);
+    return link;
+  }
+
+  /** A `[[...]]` that is closed at the cursor: an inline roll, which can be the quantity of dice (`[[2d6]]d5`), or a table. */
+  private link(): Node {
+    const link = this.linkAt(this.r.i);
+    if (!link) return this.unexpected(this.r.i);
+    if (!link.roll) return this.table(link);
+    const start = this.r.i;
+    const inline = this.inline();
+    return this.isDieStart(this.r.i, true) ? this.dice(inline, start) : inline;
+  }
+
+  /**
+   * `[[formula]]`, at the `[[`: the formula is read in place, so its errors are the ones of the formula, and
+   * the next `]]` closes it.
+   */
+  private inline(): Node {
+    const start = this.r.i;
+    this.r.i += 2;
+    this.enter();
+    const expr = this.expr();
+    this.r.skipSpaces();
+    if (!this.r.startsWith(']]')) this.unexpected(this.r.i);
+    this.r.i += 2;
+    this.depth--;
+    return { type: 'inline', expr, start, end: this.r.i };
   }
 
   /**
@@ -213,12 +317,10 @@ class Parser {
    * (`Note`, `#Heading`, `Note#Heading`, `#^block`), and the column is a whole number
    * from 1. Anything else between the brackets is `tableShape`.
    */
-  private table(): Node {
+  private table(link: Link): Node {
     const start = this.r.i;
-    const found = this.tableAt(start);
-    if (!found) return this.unexpected(start);
-    this.r.i = start + found[0].length;
-    const inside = found[1];
+    this.r.i = link.end;
+    const { inside } = link;
     const shape = new DiceError(message('tableShape', { target: inside }));
     const bar = inside.indexOf('|');
     const target = (bar < 0 ? inside : inside.slice(0, bar)).trim();
@@ -350,6 +452,8 @@ class Parser {
       this.r.skipSpaces();
       this.expect(')');
       faces = { kind: 'expr', expr };
+    } else if (c === '[' && this.linkAt(this.r.i)?.roll) {
+      faces = { kind: 'expr', expr: this.inline() };
     } else {
       throw new DiceError(message('missingFaces', { pos: start + 1 }));
     }
@@ -496,7 +600,7 @@ class Parser {
     return { op: OPS[written ?? '='], value, start, end: this.r.i };
   }
 
-  /** A target: a number (decimals included) or an expression in parentheses. */
+  /** A target: a number (decimals included), an expression in parentheses or an inline roll. */
   private targetValue(): Node | null {
     const s = this.r.s;
     const c = s[this.r.i];
@@ -512,6 +616,7 @@ class Parser {
       this.expect(')');
       return expr;
     }
+    if (c === '[' && this.linkAt(this.r.i)?.roll) return this.inline();
     return null;
   }
 

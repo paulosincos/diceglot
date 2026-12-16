@@ -59,7 +59,7 @@ function check(roll: Roll): void {
 }
 
 test('the lists of the file are what the plan counts', () => {
-  assert.equal(parity.documented.length, 85);
+  assert.equal(parity.documented.length, 91);
   assert.equal(parity.recorded.length, 1619);
   assert.equal(parity.extensions.length, 59);
   assert.equal(parity.refused.length, 37);

@@ -44,6 +44,7 @@ function changes(node: Node, formula: string): boolean {
       return changes(node.left, formula) || changes(node.right, formula);
     case 'negate':
     case 'paren':
+    case 'inline':
       return changes(node.expr, formula);
     case 'dice': {
       // The Roll20 notation reads `1d66%` as a remainder, and `dS` as a name.

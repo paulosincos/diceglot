@@ -57,6 +57,7 @@ function namesIn(node: Node, found: string[] = []): string[] {
       break;
     case 'paren':
     case 'negate':
+    case 'inline':
       namesIn(node.expr, found);
       break;
     case 'binary':

@@ -11,7 +11,8 @@
  * Nothing here is translated: a failure is a `DiceMessage`, with a code, its
  * values and the English text.
  */
-import type { Formula, Node } from './ast.ts';
+import { hasDiceOrCall } from './ast.ts';
+import type { Formula } from './ast.ts';
 import { DiceError } from './errors.ts';
 import { evaluateFormula, functionsOf } from './evaluator/index.ts';
 import type { ReadCell, ReadFormula } from './evaluator/index.ts';
@@ -21,7 +22,8 @@ import { modifiersOf } from './modifiers/registry.ts';
 import type { ModifierRegistry } from './modifiers/types.ts';
 import { parseFormula } from './diceroller/parser.ts';
 import { parseNarrative } from './narrative/parser.ts';
-import { parse } from './roll20/parser.ts';
+import { findLinks as linksOf, isInlineRoll as readsAsRoll, parse } from './roll20/parser.ts';
+import type { Link } from './roll20/parser.ts';
 import type { Defaults, Notation, Outcome, RollRequest, SelectableNotation } from './types.ts';
 
 export { DiceError } from './errors.ts';
@@ -32,6 +34,7 @@ export { isMessage, message, textMessage } from './messages.ts';
 export type { DiceMessage, MessageCode, MessageVars } from './messages.ts';
 export { isName } from './names.ts';
 export { reviewFormula } from './review.ts';
+export type { Link } from './roll20/parser.ts';
 export type { Review } from './review.ts';
 export { createModifiers } from './modifiers/registry.ts';
 export type { DiceModifier, ModifierArg, ModifierDice, ModifierRegistry, Piece } from './modifiers/types.ts';
@@ -75,25 +78,6 @@ export function readFormula(
   return notation === 'diceroller' ? parseFormula(formula, defaults) : parse(formula, functions, modifiers);
 }
 
-/** Does the tree have a die, a table or a function call anywhere? */
-function hasDiceOrCall(node: Node): boolean {
-  switch (node.type) {
-    case 'dice':
-    case 'call':
-    case 'table':
-      return true;
-    case 'binary':
-      return hasDiceOrCall(node.left) || hasDiceOrCall(node.right);
-    case 'negate':
-    case 'paren':
-      return hasDiceOrCall(node.expr);
-    case 'group':
-      return node.args.some((arg) => hasDiceOrCall(arg.expr));
-    default:
-      return false;
-  }
-}
-
 /** The failure of `formula` with the notation of the request, and the other notation if it reads the formula and the formula has dice or a function. */
 function failure(error: DiceError, formula: string, request: RollRequest): Failure {
   if (request.notation === 'narrative') return { error: error.detail };
@@ -126,6 +110,19 @@ function readersOf(request: RollRequest): { read: ReadFormula; readCell: ReadCel
     }
   };
   return { read, readCell };
+}
+
+/**
+ * Is the text between `[[` and `]]` an inline roll of the Roll20 notation (`[[2d6]]`, `[[5+3]]`), and not a table of a
+ * note (`[[Armas]]`, `[[Note#Heading|2]]`, `[[5]]`)? The one rule for the parser and for a program that has to tell them apart.
+ */
+export function isInlineRoll(inside: string, request: Pick<RollRequest, 'functions' | 'modifiers'> = {}): boolean {
+  return readsAsRoll(inside, functionsOf(request), modifiersOf(request));
+}
+
+/** The outermost `[[...]]` of a text that are closed, in order, each one a table or an inline roll; brackets are counted until they balance. */
+export function findLinks(text: string, request: Pick<RollRequest, 'functions' | 'modifiers'> = {}): Link[] {
+  return linksOf(text, functionsOf(request), modifiersOf(request));
 }
 
 /**
