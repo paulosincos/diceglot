@@ -1,11 +1,11 @@
-# Dados de teste dos motores
+# Dados de teste das notações
 
 - **Não altere um resultado esperado para fazer um teste passar.** Os dois arquivos de paridade registram o que o Roll20 e o Dice Roller fazem de verdade.
-- `engine-cases.json` é a versão executável de [docs/syntax.md](../../docs/syntax.md). Se um caso e o texto divergirem, pergunte antes de escolher um lado.
+- `notation-cases.json` é a versão executável de [docs/syntax.md](../../docs/syntax.md). Se um caso e o texto divergirem, pergunte antes de escolher um lado.
 
 ## Casos da especificação
 
-`engine-cases.json` tem `names` (fórmulas salvas e campos usados no grupo `nomes`) e `cases`:
+`notation-cases.json` tem `names` (fórmulas salvas e campos usados no grupo `nomes`) e `cases`:
 
 | Campo | Significado |
 | --- | --- |
@@ -27,7 +27,7 @@ O teste monta o `random` a partir de `dice` e falha se faltar ou **sobrar** sort
 
 ## Paridade com o Roll20
 
-[engine-parity-roll20.json](engine-parity-roll20.json) tem quatro listas. `dice`, `value` e `highlight` são como em `engine-cases.json`.
+[parity-roll20.json](parity-roll20.json) tem quatro listas. `dice`, `value` e `highlight` são como em `notation-cases.json`.
 
 | Lista | Conteúdo | O teste confere |
 | --- | --- | --- |
@@ -40,18 +40,18 @@ Um caso sem `highlight` não confere o destaque, porque o Roll20 não mostra qua
 
 As fórmulas de `recorded` foram, em boa parte, geradas ao acaso. Se uma falhar, reduza-a até o menor trecho que ainda falha antes de mexer no código.
 
-## Paridade com o motor Dice Roller
+## Paridade com a notação Dice Roller
 
-[engine-parity-diceroller.json](engine-parity-diceroller.json) foi gerado pelo motor do Dice Rolls 0.3.0, no commit `9f1cc26`.
+[parity-diceroller.json](parity-diceroller.json) foi gerado pelo motor do Dice Rolls 0.3.0, no commit `9f1cc26`.
 
 | Campo | Significado |
 | --- | --- |
 | `names` | o que `resolve` devolve |
 | `cases[].runs` | uma rolagem por semente: `value`, `breakdown`, `highlight` e `notes`, quando há |
 | `cases[].average` | o resultado com `average: true`, quando há, com a semente 1 |
-| `cases[].roll20` | no motor Roll20: `same` (mesmo total), `changed` (pode mudar) ou `invalid` (erro) |
-| `errors` | fórmulas que o motor Dice Roller recusa, com a mensagem em inglês. A semente é 1. |
+| `cases[].roll20` | na notação Roll20: `same` (mesmo total), `changed` (pode mudar) ou `invalid` (erro) |
+| `errors` | fórmulas que a notação Dice Roller recusa, com a mensagem em inglês. A semente é 1. |
 
 O sorteio de cada semente é a função `seeded` de [parity-diceroller.test.ts](../parity-diceroller.test.ts), que lê este arquivo e o próximo.
 
-[engine-parity-diceroller-more.json](engine-parity-diceroller-more.json) tem o mesmo formato, sem o campo `roll20`, e foi gerado pelo motor Dice Roller no commit `9839e54`, com as sementes 1, 2 e 3 e, para a média, a semente 1. Cobre cada modificador, os pares de modificadores, cada condição, cada tipo de dado, quantidades calculadas, nomes, resultados infinitos e os limites. Um `value` que é `"Infinity"` ou `"NaN"` está escrito como texto, porque o JSON não tem esses números.
+[parity-diceroller-more.json](parity-diceroller-more.json) tem o mesmo formato, sem o campo `roll20`, e foi gerado com a notação Dice Roller no commit `9839e54`, com as sementes 1, 2 e 3 e, para a média, a semente 1. Cobre cada modificador, os pares de modificadores, cada condição, cada tipo de dado, quantidades calculadas, nomes, resultados infinitos e os limites. Um `value` que é `"Infinity"` ou `"NaN"` está escrito como texto, porque o JSON não tem esses números.

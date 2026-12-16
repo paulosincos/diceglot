@@ -25,8 +25,8 @@ interface Parity {
   extensions: { formula: string }[];
 }
 
-const cases = (readJson('engine-cases.json') as { cases: Case[] }).cases;
-const parity = readJson('engine-parity-roll20.json') as Parity;
+const cases = (readJson('notation-cases.json') as { cases: Case[] }).cases;
+const parity = readJson('parity-roll20.json') as Parity;
 
 const message = (key: string, vars?: Record<string, string | number>): string => english(key, vars);
 const shown = (formula: string): string => (formula.length > 60 ? `${formula.slice(0, 57)}... (${formula.length} chars)` : formula);

@@ -8,7 +8,7 @@ import type { DiceError } from '../errors.ts';
 import type { RolledDie, RolledItem } from '../functions/types.ts';
 import type { DiceMessage } from '../messages.ts';
 import type { Term } from './highlight.ts';
-import type { Engine, RollRequest } from '../types.ts';
+import type { Notation, RollRequest } from '../types.ts';
 
 /** Dice drawn in one roll, with explosions, rerolls and saved formulas. */
 export const MAX_DICE = 10_000;
@@ -18,10 +18,10 @@ export const MAX_RESULTS = 100;
 export const MAX_NAME_DEPTH = 10;
 
 /** What the evaluator reads of the request. */
-export type EvalRequest = Omit<RollRequest, 'engine'>;
+export type EvalRequest = Omit<RollRequest, 'notation'>;
 
 /** Reads a saved formula into a tree; the caller knows how. Throws `DiceError`. */
-export type ReadFormula = (formula: string, engine: Engine) => Formula;
+export type ReadFormula = (formula: string, notation: Notation) => Formula;
 
 /**
  * Reads the text of a table cell as a formula, or gives null when it is only text:

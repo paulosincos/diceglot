@@ -113,7 +113,7 @@ function textOf(text: string, node: Span, scope: Scope): Evaluated {
 function valueOf(cell: TableCell, node: TableNode, scope: Scope, alone: boolean): Evaluated {
   const { run } = scope;
   const inline = cell.formula;
-  if (inline) return rollCell(() => run.read(inline.formula, inline.engine), inline.formula, node, scope, alone);
+  if (inline) return rollCell(() => run.read(inline.formula, inline.notation), inline.formula, node, scope, alone);
   const text = cell.text.trim();
   if (NUMBER.test(text)) {
     const value = Number(text);

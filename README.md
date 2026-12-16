@@ -5,9 +5,9 @@ Dice notation parsers and one evaluator. Nothing here needs a browser, Node or a
 ```ts
 import { check, roll } from 'dice-parsers';
 
-check('2d6+3', { engine: 'roll20' }); // { ok: true, end: 5 }
+check('2d6+3', { notation: 'roll20' }); // { ok: true, end: 5 }
 
-const result = roll('4d6kh3', { engine: 'roll20' });
+const result = roll('4d6kh3', { notation: 'roll20' });
 if ('outcome' in result) console.log(result.outcome.value, result.outcome.breakdown);
 else console.log(result.error.text);
 ```
@@ -28,11 +28,11 @@ The notation is described in [docs/syntax.md](docs/syntax.md), in Portuguese.
 | `notes` | Extra lines, such as `6 Stunt Points`, as messages. |
 | `average` | True when the request asked for the average. |
 
-The request says how to roll. Only `engine` is required:
+The request says how to roll. Only `notation` is required:
 
 | Field | What it does |
 | --- | --- |
-| `engine` | `'roll20'`, `'diceroller'` or `'narrative'`, below. |
+| `notation` | `'roll20'`, `'diceroller'` or `'narrative'`, below. |
 | `average` | Every die counts as the average of its faces. |
 | `random` | A function that returns a number from 0 up to, but not including, 1. `Math.random` when absent; give your own for tests. |
 | `resolve` | What a name in the formula stands for, below. |
@@ -40,38 +40,38 @@ The request says how to roll. Only `engine` is required:
 | `table` | The tables a formula can use, below. |
 | `symbolName` | The name of a narrative symbol in the breakdown. English when absent. |
 
-## Engines
+## Notations
 
-| Engine | Reads |
+| Notation | Reads |
 | --- | --- |
 | `roll20` | The Roll20 notation, with our extensions. |
 | `diceroller` | The notation of the Dice Roller plugin, as it was. It does not change. |
 | `narrative` | Genesys and Star Wars dice, such as `2g1y1p` or `3pro boo`. |
 
-Nothing chooses the engine for you. A program that wants narrative dice to work with any other engine asks `isNarrative(formula)` first:
+Nothing chooses the notation for you. A program that wants narrative dice to work with any other notation asks `isNarrative(formula)` first:
 
 ```ts
 import { isNarrative, roll } from 'dice-parsers';
 
 const formula = '2g1y1p';
-const result = roll(formula, { engine: isNarrative(formula) ? 'narrative' : 'roll20' });
+const result = roll(formula, { notation: isNarrative(formula) ? 'narrative' : 'roll20' });
 ```
 
 A narrative result is a tally: `{ kind: 'tally', items: [{ symbol: 'success', count: 1 }, { symbol: 'advantage', count: 2 }] }`. The symbols are `success`, `failure`, `advantage`, `threat`, `triumph`, `despair`, `light` and `dark`.
 
 ## Names
 
-A name in a formula is looked up with `resolve`. It gives a number, a saved formula with the engine that reads it, or an error text:
+A name in a formula is looked up with `resolve`. It gives a number, a saved formula with the notation that reads it, or an error text:
 
 ```ts
 import { roll } from 'dice-parsers';
 
 const resolve = (name) => {
   if (name === 'dex') return 2;
-  if (name === 'attack') return { formula: '1d20+5', engine: 'roll20' };
+  if (name === 'attack') return { formula: '1d20+5', notation: 'roll20' };
   return undefined;
 };
-roll('attack+dex', { engine: 'roll20', resolve });
+roll('attack+dex', { notation: 'roll20', resolve });
 ```
 
 ## Errors
@@ -81,15 +81,15 @@ Every failure is a `DiceMessage`: a `code`, the `vars` that go with it, and the 
 ```ts
 import { roll } from 'dice-parsers';
 
-roll('1d6+', { engine: 'roll20' });
+roll('1d6+', { notation: 'roll20' });
 // { error: { code: 'endsEarly', vars: {}, text: 'The formula ends too early.' } }
 
-roll('1dS', { engine: 'roll20' });
-// { error: { code: 'unexpected', vars: { char: 'd', pos: 2 }, text: 'Unexpected "d" at position 2.' }, otherEngine: 'diceroller' }
+roll('1dS', { notation: 'roll20' });
+// { error: { code: 'unexpected', vars: { char: 'd', pos: 2 }, text: 'Unexpected "d" at position 2.' }, otherNotation: 'diceroller' }
 ```
 
 - `MessageVars` lists every code and its values. A `Record<MessageCode, ...>` of your texts makes TypeScript tell you when a code has none.
-- `otherEngine` is set when the engine of the request could not read the formula and the other one can, and the formula has dice, a table or a function.
+- `otherNotation` is set when the notation of the request could not read the formula and the other one can, and the formula has dice, a table or a function.
 - A message can hold another one: `savedFormula` (a saved formula that failed) and `tableCell` (a formula inside a table cell that failed) carry the message of the failure inside.
 - `message(code, vars)` builds a message, and `isMessage(value)` tells whether a value is one.
 - A mistake in a registry, such as a repeated name, is not a message: `createRegistry` and `createModifiers` throw an `Error`.
@@ -118,15 +118,15 @@ const functions = createRegistry([
   ],
 ]);
 
-roll('double(2d6)', { engine: 'roll20', functions }); // twice the total of the 2d6
-roll('even(3)', { engine: 'roll20', functions }); // { error: { code: 'text', ..., text: 'Give an even number.' } }
+roll('double(2d6)', { notation: 'roll20', functions }); // twice the total of the 2d6
+roll('even(3)', { notation: 'roll20', functions }); // { error: { code: 'text', ..., text: 'Give an even number.' } }
 ```
 
 - A function without a rolled result is a `ValueFunction` (`map`). One that needs its arguments as they are written is a `RollingFunction` (`evaluate`), and it gets each argument with `text`, `label`, `roll()` and `integer(min, max)`.
 - `evaluate` can return a number or `{ items, notes }`. A function can fail with a text or with a message (`ctx.fail(message)`).
 - A name must look like `attack` or `my.attack`, and must not read as a die (`d6`, `dF`).
 - The registry of a request **replaces** the one that comes with the package. A request with the registry above knows `double` and `even`, and not `floor`, `max` or `wild`.
-- Only the Roll20 engine calls functions.
+- Only the Roll20 notation calls functions.
 
 ## Modifiers
 
@@ -153,7 +153,7 @@ const modifiers = createModifiers([
 
 const draws = [0.99, 0, 0.99, 0.2, 0.6]; // the dice 6, 1, 6, 2 and 4
 let at = 0;
-roll('5d6skip6', { engine: 'roll20', modifiers, random: () => draws[at++] });
+roll('5d6skip6', { notation: 'roll20', modifiers, random: () => draws[at++] });
 // total 7, breakdown "[6d, 1, 6d, 2, 4]"
 ```
 
@@ -162,11 +162,11 @@ roll('5d6skip6', { engine: 'roll20', modifiers, random: () => draws[at++] });
 - Through `dice` it can look at the dice (`kept`), `discard` one, `reroll` one, change the points of each die with `score`, or `fail` with a message. `reroll` and `score` do not work on a group.
 - `average: true` makes it act with `average` on too. Otherwise it is skipped.
 - A name has only lower case letters, is not repeated, and is not a sequence of modifiers of the notation: `khd` would change the meaning of `4d6khd1`. `top` and `skip` are fine.
-- Only the Roll20 engine reads modifiers from the registry.
+- Only the Roll20 notation reads modifiers from the registry.
 
 ## Tables
 
-A formula of the Roll20 engine can name a table (`1d6+[[Arms#Damage]]`). The evaluator does not wait, so the program gives the tables it has already read, in `request.table`:
+A formula of the Roll20 notation can name a table (`1d6+[[Arms#Damage]]`). The evaluator does not wait, so the program gives the tables it has already read, in `request.table`:
 
 - `table(target)` gets what is written before the `|` in the link, such as `Arms#Damage`. It gives a table source, `{ error }` to fail with a text, or `undefined` when the table is not read yet.
 - A table source has `pick(random, column)`. It draws one row with a single use of `random`, and gives the cell: `{ text }`, or `{ text, formula }` when the whole cell is an inline code that rolls.
@@ -187,7 +187,7 @@ function rollWithTables(formula, readTable) {
       if (at === drawn.length) drawn.push(Math.random());
       return drawn[at++];
     };
-    const result = roll(formula, { engine: 'roll20', random, table: (target) => loaded.get(target) });
+    const result = roll(formula, { notation: 'roll20', random, table: (target) => loaded.get(target) });
     if ('error' in result && result.error.code === 'tableNotLoaded') loaded.set(result.error.vars.target, readTable(result.error.vars.target));
     else return result;
   }

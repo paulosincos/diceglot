@@ -1,10 +1,10 @@
-# Sintaxe do motor Roll20
+# Sintaxe da notação Roll20
 
-Especificação do motor Roll20, baseada na [Dice Reference do Roll20](https://help.roll20.net/hc/en-us/articles/360037773133-Dice-Reference), com **100% de [paridade](#paridade-com-o-roll20)**. O que é nosso está marcado como **extensão**. Onde a referência é omissa, o comportamento foi observado na caixa de testes da própria página, em 15/12/2026.
+Especificação da notação Roll20, baseada na [Dice Reference do Roll20](https://help.roll20.net/hc/en-us/articles/360037773133-Dice-Reference), com **100% de [paridade](#paridade-com-o-roll20)**. O que é nosso está marcado como **extensão**. Onde a referência é omissa, o comportamento foi observado na caixa de testes da própria página, em 15/12/2026.
 
 Os [dados narrativos](#dados-narrativos), como `2g1y`, são uma notação à parte. A API do pacote está no [README](../README.md).
 
-A versão executável deste documento são os casos de [engine-cases.json](../tests/fixtures/engine-cases.json) e de [engine-parity-roll20.json](../tests/fixtures/engine-parity-roll20.json). Se um caso e o texto divergirem, pare e pergunte; não escolha um lado.
+A versão executável deste documento são os casos de [notation-cases.json](../tests/fixtures/notation-cases.json) e de [parity-roll20.json](../tests/fixtures/parity-roll20.json). Se um caso e o texto divergirem, pare e pergunte; não escolha um lado.
 
 ## Gramática
 
@@ -236,12 +236,12 @@ wild(3d4!, 1d6!)+2        →  5, 4, 7       o +2 vale para cada um
 - **`[[fogo] 1d6` e `1d6 [[fogo]` continuam sendo rótulos,** como no Roll20, porque falta o segundo `]`.
 - **Depois de um valor** (`1d6 [[Armas]]`, `1d6[[Armas]]`), é `error.unexpected` na posição do `[`: falta o operador. O Roll20 ignora a tabela em silêncio.
 - **A coluna** vem depois do `|`, dentro do link, e é um inteiro de 1 em diante. Outra coisa (`0`, `x`, vazia, `1.5`, `2|3`) ou um link sem nota nem seção (`[[#]]`, `[[|2]]`) dá `error.tableShape`, com o texto de dentro dos colchetes. Os espaços ao redor do link e da coluna não contam.
-- **Só o motor Roll20 lê tabelas.**
+- **Só a notação Roll20 tem tabelas.**
 
 ### O que vale a célula
 
 1. **Um número** (`5`, `-2`, `1.5`): o número. Um número com mais de 9 dígitos inteiros, ou com unidade (`5 gp`), é texto.
-2. **Um código inline inteiro** (`` `dice: 2d6` ``, com ou sem marcador): a fórmula dele, lida com o motor do marcador. É o único caso em que a célula é narrativa: solta, `2g1y` é texto.
+2. **Um código inline inteiro** (`` `dice: 2d6` ``, com ou sem marcador): a fórmula dele, lida na notação do marcador. É o único caso em que a célula é narrativa: solta, `2g1y` é texto.
 3. **Uma fórmula do Roll20:** a célula inteira é lida sem sobrar texto, tem pelo menos um dado, uma tabela ou uma função, e todos os nomes dela são conhecidos. `2d6+3` é fórmula. `Espada`, `ataque`, `2d6 goblins` e `2d6+forca` (com `forca` desconhecido) não são.
 4. **Qualquer outra coisa é texto.** Vale sozinha, em `repeat` e numa fórmula salva usada sozinha. Numa conta, num grupo, em `max` ou em `min`, dá `error.notNumber`.
 
@@ -339,7 +339,7 @@ Um resultado que não é um número finito dá `error.notFinite`.
 
 ## Dados narrativos
 
-Os dados de Genesys e Star Wars, escritos como o plugin Dice Roller os escreve: `2g1y1p`, `3pro boo`. São uma terceira notação, lida pelo motor `narrative`.
+Os dados de Genesys e Star Wars, escritos como o plugin Dice Roller os escreve: `2g1y1p`, `3pro boo`. São uma terceira notação, de nome `narrative`.
 
 ```
 narrativo := dado (' '? dado)*
@@ -411,7 +411,7 @@ Da face 1 à última. S sucesso, F falha, V vantagem, A ameaça, T triunfo, D de
 2. **Nunca um valor diferente, fora das extensões.** Se o Roll20 dá um valor e nós não damos o mesmo, o resultado aqui é um erro claro, e a escrita está na tabela de [recusas](#o-que-o-roll20-aceita-e-aqui-é-erro).
 3. **Extensão só onde o Roll20 não entende a escrita:** ele recusa a fórmula ou a corta no meio e ignora o resto. Nenhuma extensão muda o sentido de algo que funciona lá.
 
-Antes de acrescentar sintaxe, teste a escrita na [página de referência](https://help.roll20.net/hc/en-us/articles/360037773133-Dice-Reference) e registre a resposta em `extensions`, em [engine-parity-roll20.json](../tests/fixtures/engine-parity-roll20.json).
+Antes de acrescentar sintaxe, teste a escrita na [página de referência](https://help.roll20.net/hc/en-us/articles/360037773133-Dice-Reference) e registre a resposta em `extensions`, em [parity-roll20.json](../tests/fixtures/parity-roll20.json).
 
 ### Extensões e por que não conflitam
 

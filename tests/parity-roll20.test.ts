@@ -16,7 +16,7 @@ interface Roll {
   highlight?: Highlight;
 }
 
-const parity = JSON.parse(fs.readFileSync(new URL('./fixtures/engine-parity-roll20.json', import.meta.url), 'utf8')) as {
+const parity = JSON.parse(fs.readFileSync(new URL('./fixtures/parity-roll20.json', import.meta.url), 'utf8')) as {
   documented: Roll[];
   recorded: Roll[];
   extensions: { formula: string; roll20: 'invalid' | 'cut' }[];

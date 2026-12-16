@@ -16,7 +16,7 @@ import { Reader } from '../reader.ts';
  * or one die with a number (`1w`, `3pro`). See `isNarrative`.
  */
 
-/** The rules of the Roll20 engine hold for these dice too. */
+/** The rules of the Roll20 notation hold for these dice too. */
 export const NARRATIVE_RULES: Rules = { highlight: 'any', averageCounts: false, finite: true, countsNames: true, constantNames: false };
 
 type Kind = 'boost' | 'setback' | 'ability' | 'difficulty' | 'proficiency' | 'challenge' | 'force';

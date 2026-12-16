@@ -1,28 +1,28 @@
 /**
- * The facade that runs the engine it is given, and the link between the two
- * engines when a saved formula of one is used by name in the other.
+ * The facade that runs the notation it is given, and the link between the two
+ * notations when a saved formula of one is used by name in the other.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { check, roll } from '../src/index.ts';
-import type { Engine, Outcome, Resolved, RollRequest } from '../src/index.ts';
+import type { Notation, Outcome, Resolved, RollRequest } from '../src/index.ts';
 import { createRegistry } from '../src/functions/registry.ts';
 import { english, faces, script } from './helpers.ts';
 
-// The facade runs the engine it is given
+// The facade runs the notation it is given
 
-/** A saved formula is written `formula|engine`; without an engine, the Roll20 one reads it. */
+/** A saved formula is written `formula|notation`; without a notation, the Roll20 one reads it. */
 const names = (saved: Record<string, string | number>) => {
   return (name: string): Resolved | undefined => {
     const found = Object.prototype.hasOwnProperty.call(saved, name) ? saved[name] : undefined;
     if (typeof found !== 'string') return found;
     const at = found.lastIndexOf('|');
-    return at < 0 ? { formula: found, engine: 'roll20' } : { formula: found.slice(0, at), engine: found.slice(at + 1) as Engine };
+    return at < 0 ? { formula: found, notation: 'roll20' } : { formula: found.slice(0, at), notation: found.slice(at + 1) as Notation };
   };
 };
 
-const request = (engine: Engine, extra: Partial<RollRequest> = {}): RollRequest => ({ engine, ...extra });
+const request = (notation: Notation, extra: Partial<RollRequest> = {}): RollRequest => ({ notation, ...extra });
 
 function rolled(formula: string, req: RollRequest): Outcome {
   const result = roll(formula, req);
@@ -38,8 +38,8 @@ function failed(formula: string, req: RollRequest): string {
 
 const total = (outcome: Outcome): unknown => (outcome.value.kind === 'number' ? outcome.value.value : outcome.value);
 
-test('a formula only the other engine reads gives the error of the chosen one, never a fallback', () => {
-  // `3d` is a die of 100 faces in the Dice Roller engine only; `repeat(...)` and `**` belong to the Roll20 one.
+test('a formula only the other notation reads gives the error of the chosen one, never a fallback', () => {
+  // `3d` is a die of 100 faces in the Dice Roller notation only; `repeat(...)` and `**` belong to the Roll20 one.
   assert.ok('outcome' in roll('3d', request('diceroller', { random: () => 0 })));
   assert.ok('error' in roll('3d', request('roll20')));
   assert.ok('error' in roll('repeat(2, 1d6)', request('diceroller')));
@@ -49,64 +49,64 @@ test('a formula only the other engine reads gives the error of the chosen one, n
   assert.ok('error' in check('2**3d6x', request('diceroller')));
 });
 
-test('the Roll20 engine suggests the Dice Roller one when it reads a formula with dice', () => {
+test('the Roll20 notation suggests the Dice Roller one when it reads a formula with dice', () => {
   const plain = check('3d', request('roll20'));
-  assert.ok('error' in plain && plain.otherEngine === 'diceroller' && plain.error.text.length > 0);
+  assert.ok('error' in plain && plain.otherNotation === 'diceroller' && plain.error.text.length > 0);
   // The message is only the failure: the suggestion is a field, never part of the text.
   assert.ok(!plain.error.text.includes('diceroller'));
   const rolling = roll('3d', request('roll20'));
-  assert.ok('error' in rolling && rolling.otherEngine === 'diceroller');
+  assert.ok('error' in rolling && rolling.otherNotation === 'diceroller');
   assert.deepEqual(check('3d', request('roll20')), roll('3d', request('roll20')));
 });
 
-test('there is no suggestion when the other engine cannot read it, or the formula has no dice or function', () => {
+test('there is no suggestion when the other notation cannot read it, or the formula has no dice or function', () => {
   const both = roll('2d', request('roll20'));
-  assert.ok('error' in both && both.otherEngine === 'diceroller', 'the Dice Roller engine reads 2d');
+  assert.ok('error' in both && both.otherNotation === 'diceroller', 'the Dice Roller notation reads 2d');
   // Neither reads it.
   const neither = check('2d6+', request('roll20'));
-  assert.ok('error' in neither && !('otherEngine' in neither));
-  // The Dice Roller engine reads 2^3, but it has no dice.
+  assert.ok('error' in neither && !('otherNotation' in neither));
+  // The Dice Roller notation reads 2^3, but it has no dice.
   const power = check('2^3', request('roll20'));
-  assert.ok('error' in power && !('otherEngine' in power));
+  assert.ok('error' in power && !('otherNotation' in power));
   // A dice term deep in the tree counts.
   const deep = check('(2+3d)*2', request('roll20'));
-  assert.ok('error' in deep && deep.otherEngine === 'diceroller');
+  assert.ok('error' in deep && deep.otherNotation === 'diceroller');
 });
 
-test('the Dice Roller engine suggests the Roll20 one when it reads a formula with a die or a function', () => {
-  // A function, and a die inside a group: only the Roll20 engine reads them.
+test('the Dice Roller notation suggests the Roll20 one when it reads a formula with a die or a function', () => {
+  // A function, and a die inside a group: only the Roll20 notation reads them.
   const call = check('repeat(2, 1d6)', request('diceroller'));
-  assert.ok('error' in call && call.otherEngine === 'roll20');
+  assert.ok('error' in call && call.otherNotation === 'roll20');
   const group = roll('{1d6, 1d8}kh1', request('diceroller'));
-  assert.ok('error' in group && group.otherEngine === 'roll20');
-  // A formula neither engine reads has no suggestion.
+  assert.ok('error' in group && group.otherNotation === 'roll20');
+  // A formula neither notation reads has no suggestion.
   const neither = check('2d6+', request('diceroller'));
-  assert.ok('error' in neither && !('otherEngine' in neither));
+  assert.ok('error' in neither && !('otherNotation' in neither));
 });
 
 test('a saved formula used by name never gets the suggestion, and a runtime error neither', () => {
   const saved = names({ ruim: '3d|roll20' });
   const result = roll('ruim', request('roll20', { resolve: saved }));
-  assert.ok('error' in result && !('otherEngine' in result));
+  assert.ok('error' in result && !('otherNotation' in result));
   assert.equal(result.error.text, english('error.savedFormula', { name: 'ruim', message: (check('3d', request('roll20')) as { error: { text: string } }).error.text }));
   const runtime = roll('1/0', request('roll20'));
-  assert.ok('error' in runtime && !('otherEngine' in runtime));
+  assert.ok('error' in runtime && !('otherNotation' in runtime));
 });
 
-test('check gives where the formula ends in the Roll20 engine, and its length in the Dice Roller one', () => {
+test('check gives where the formula ends in the Roll20 notation, and its length in the Dice Roller one', () => {
   assert.deepEqual(check('1d20 Iniciativa', request('roll20')), { ok: true, end: 4 });
   assert.deepEqual(check('2d6+3', request('roll20')), { ok: true, end: 5 });
   assert.deepEqual(check('2d6+3', request('diceroller')), { ok: true, end: 5 });
 });
 
-test('the request carries the functions of the Roll20 engine', () => {
+test('the request carries the functions of the Roll20 notation', () => {
   const none = createRegistry([]);
   assert.ok('error' in check('max(1, 2)', request('roll20', { functions: none })));
   assert.ok('ok' in check('max(1, 2)', request('roll20')));
   assert.ok('error' in roll('max(1, 2)', request('roll20', { functions: none })));
 });
 
-test('the Dice Roller engine still gives the same outcome through the facade', () => {
+test('the Dice Roller notation still gives the same outcome through the facade', () => {
   const outcome = rolled('2d6+3', request('diceroller', { random: script(faces(6, 3, 4)) }));
   assert.deepEqual(outcome.value, { kind: 'number', value: 10 });
   assert.equal(outcome.breakdown, '[3, 4]+3');
@@ -115,14 +115,14 @@ test('the Dice Roller engine still gives the same outcome through the facade', (
   assert.equal(rolled('1d20', request('diceroller', { random: script(faces(20, 1)) })).highlight, 'min');
 });
 
-test('an { error } from resolve is a saved formula error in both engines', () => {
+test('an { error } from resolve is a saved formula error in both notations', () => {
   const resolve = (name: string): Resolved | undefined => (name === 'ruim' ? { error: 'Nope.' } : undefined);
   const expected = english('error.savedFormula', { name: 'ruim', message: 'Nope.' });
   assert.equal(failed('ruim+1', request('roll20', { resolve })), expected);
   assert.equal(failed('ruim+1', request('diceroller', { resolve })), expected);
 });
 
-// Names between engines: the table of the design
+// Names between notations: the table of the design
 
 const saved = {
   velho: '1d6!|diceroller',
@@ -170,14 +170,14 @@ test('Roll20 → Dice Roller: the highlight of the Dice Roller roll enters like 
   assert.equal(total(stunt), 11);
 });
 
-test('Roll20 → Dice Roller: the average and the errors of the Dice Roller engine pass through', () => {
+test('Roll20 → Dice Roller: the average and the errors of the Dice Roller notation pass through', () => {
   const resolve = names({ ...saved, zero: '1/0|diceroller', rotto: '1d|diceroller', nada: '3x|diceroller' });
   assert.equal(total(rolled('soma', request('roll20', { resolve, average: true }))), 4.5);
   assert.equal(failed('zero', request('roll20', { resolve })), english('error.divZero'));
   assert.ok(failed('nada', request('roll20', { resolve })).startsWith(english('error.savedFormula', { name: 'nada', message: '' })));
 });
 
-test('Dice Roller → Roll20: a saved formula of the Roll20 engine comes back as a number', () => {
+test('Dice Roller → Roll20: a saved formula of the Roll20 notation comes back as a number', () => {
   const outcome = rolled('novo+1', request('diceroller', { resolve: names(saved), random: script(faces(6, 2, 5)) }));
   assert.equal(total(outcome), 6);
   assert.equal(outcome.breakdown, '({[2d, 5]})+1');
@@ -185,7 +185,7 @@ test('Dice Roller → Roll20: a saved formula of the Roll20 engine comes back as
 
 test('Dice Roller → Roll20: a list or a text is not a number, and the errors are readable', () => {
   const resolve = names({ ...saved, quebra: '2d|roll20', zero: '1/0|roll20' });
-  // A list now pairs with the number, as it does in the Roll20 engine.
+  // A list now pairs with the number, as it does in the Roll20 notation.
   const list = rolled('lista+1', request('diceroller', { resolve, random: script(faces(6, 2, 5)) }));
   assert.deepEqual(list.value.kind === 'list' ? list.value.items.map((i) => i.value) : [], [
     { kind: 'number', value: 3 },
@@ -207,54 +207,54 @@ test('Roll20 → Roll20: a saved formula can give a list, and a number pairs wit
   ]);
 });
 
-test('the cycle a → b → a, across the engines, stops with a self reference', () => {
+test('the cycle a → b → a, across the notations, stops with a self reference', () => {
   const resolve = names(saved);
   const selfRef = (error: string) => error === english('error.selfRef', { name: 'a' }) || error === english('error.selfRef', { name: 'b' });
-  for (const engine of ['roll20', 'diceroller'] as const) {
-    for (const name of ['a', 'b']) assert.ok(selfRef(failed(name, request(engine, { resolve }))), `${name} from ${engine}`);
+  for (const notation of ['roll20', 'diceroller'] as const) {
+    for (const name of ['a', 'b']) assert.ok(selfRef(failed(name, request(notation, { resolve }))), `${name} from ${notation}`);
   }
 });
 
 // The depth is shared: every name and every passage counts
 
-/** n1 … n11, alternating the engines; the last one is the number 5. */
-function chain(first: Engine): Record<string, string> {
+/** n1 … n11, alternating the notations; the last one is the number 5. */
+function chain(first: Notation): Record<string, string> {
   const out: Record<string, string> = {};
   for (let i = 1; i <= 11; i++) {
-    const engine: Engine = (i % 2 === 1) === (first === 'diceroller') ? 'diceroller' : 'roll20';
-    out[`n${i}`] = `${i === 11 ? '5' : `n${i + 1}`}|${engine}`;
+    const notation: Notation = (i % 2 === 1) === (first === 'diceroller') ? 'diceroller' : 'roll20';
+    out[`n${i}`] = `${i === 11 ? '5' : `n${i + 1}`}|${notation}`;
   }
   return out;
 }
 
-test('ten names across the two engines are fine, and the eleventh is a self reference', () => {
+test('ten names across the two notations are fine, and the eleventh is a self reference', () => {
   const resolve = names(chain('diceroller'));
   assert.equal(total(rolled('n2', request('roll20', { resolve }))), 5);
   assert.equal(failed('n1', request('roll20', { resolve })), english('error.selfRef', { name: 'n11' }));
   assert.equal(total(rolled('n3', request('roll20', { resolve }))), 5);
 });
 
-test('the same chain from the Dice Roller engine counts each passage', () => {
+test('the same chain from the Dice Roller notation counts each passage', () => {
   const resolve = names(chain('diceroller'));
-  // n11 is the eleventh passage: it is a self reference, as it is from the Roll20 engine.
+  // n11 is the eleventh passage: it is a self reference, as it is from the Roll20 notation.
   assert.equal(failed('n1', request('diceroller', { resolve })), english('error.selfRef', { name: 'n11' }));
   assert.equal(total(rolled('n2', request('diceroller', { resolve }))), 5);
-  // n11 calls n1 again: a loop through both engines.
+  // n11 calls n1 again: a loop through both notations.
   const loop = failed('n1', request('diceroller', { resolve: names({ ...chain('diceroller'), n11: 'n1|diceroller' }) }));
   assert.equal(loop, english('error.selfRef', { name: loop.match(/n\d+/)?.[0] ?? '' }));
 });
 
-// The dice of both engines count toward the same limit
+// The dice of both notations count toward the same limit
 
 const always = (value: number) => () => value;
 
-test('the limit of dice adds up the dice of the two engines', () => {
+test('the limit of dice adds up the dice of the two notations', () => {
   const resolve = names({ dr: '5000d6|diceroller', novo: '5000d6|roll20' });
-  // 4999 dice, the name (1) and 5000 dice of the other engine: exactly 10,000.
+  // 4999 dice, the name (1) and 5000 dice of the other notation: exactly 10,000.
   assert.equal(total(rolled('4999d1+dr', request('roll20', { resolve, random: always(0) }))), 4999 + 5000);
   assert.equal(failed('5000d6+dr', request('roll20', { resolve, random: always(0) })), english('error.tooManyDice', { max: 10_000 }));
   assert.equal(total(rolled('4999d1+novo', request('diceroller', { resolve, random: always(0) }))), 4999 + 5000);
-  // The Dice Roller engine does not count the name as a die, so 5000 dice plus `novo` is exactly 10,000 and rolls; one more die is too many.
+  // The Dice Roller notation does not count the name as a die, so 5000 dice plus `novo` is exactly 10,000 and rolls; one more die is too many.
   assert.equal(total(rolled('5000d6+novo', request('diceroller', { resolve, random: always(0) }))), 5000 + 5000);
   assert.equal(failed('5001d6+novo', request('diceroller', { resolve, random: always(0) })), english('error.tooManyDice', { max: 10_000 }));
   // Each alone is within the limit.
@@ -262,7 +262,7 @@ test('the limit of dice adds up the dice of the two engines', () => {
   assert.equal(total(rolled('novo', request('diceroller', { resolve, random: always(0) }))), 5000);
 });
 
-test('the dice of the Dice Roller engine are counted as it draws them, explosions included', () => {
+test('the dice of the Dice Roller notation are counted as it draws them, explosions included', () => {
   const resolve = names({ explode: '1d6!|diceroller' });
   // The name (1), one die and its explosion: 3 draws.
   const sixes = always(0.99);
@@ -270,13 +270,13 @@ test('the dice of the Dice Roller engine are counted as it draws them, explosion
   assert.equal(failed('9998d1+explode', request('roll20', { resolve, random: sixes })), english('error.tooManyDice', { max: 10_000 }));
 });
 
-test('two saved formulas that call each other across engines also stop at the limit of dice', () => {
+test('two saved formulas that call each other across notations also stop at the limit of dice', () => {
   // Each name counts as a die, so a long chain of names cannot loop forever even when the depth is not what stops it.
   const resolve = names({ muitos: '4000d6+muitos2|roll20', muitos2: '4000d6+muitos3|diceroller', muitos3: '4000d6|roll20' });
   assert.equal(failed('muitos', request('roll20', { resolve, random: always(0) })), english('error.tooManyDice', { max: 10_000 }));
 });
 
-// The Roll20 engine through the facade: what the first measurement of the tests found loose
+// The Roll20 notation through the facade: what the first measurement of the tests found loose
 
 const roll20 = (formula: string, random: () => number, extra: Partial<RollRequest> = {}): Outcome => rolled(formula, request('roll20', { random, ...extra }));
 const oneNumber = (outcome: Outcome): { total: unknown; breakdown: string } => ({ total: total(outcome), breakdown: outcome.breakdown });
@@ -315,7 +315,7 @@ test('a sum of two functions is mixed when one is at its highest and the other a
   assert.equal(roll20('max(1d20)+max(1d20)', script(faces(20, 7, 8))).highlight, null);
 });
 
-test('a saved formula of the Roll20 engine keeps its parentheses in the breakdown unless it stands alone', () => {
+test('a saved formula of the Roll20 notation keeps its parentheses in the breakdown unless it stands alone', () => {
   const resolve = names({ x: '2d6+1|roll20', fixo: '2+3|roll20', um: '1d6|roll20', neg: '-1d6|roll20' });
   const dice = () => script(faces(6, 3, 4));
   assert.deepEqual(oneNumber(roll20('x', dice(), { resolve })), { total: 8, breakdown: '[3, 4]+1' });
@@ -397,7 +397,7 @@ test('the limit of dice is reached exactly at 10,000, and every saved formula us
   assert.equal(failed('10001d1', request('roll20', { random: () => 0 })), english('error.tooManyDice', { max: 10_000 }));
 });
 
-test('the Dice Roller engine through the facade reads the fields of the note, and refuses an unknown name', () => {
+test('the Dice Roller notation through the facade reads the fields of the note, and refuses an unknown name', () => {
   const resolve = names({ dex: 3, ataque: '1d20+5|diceroller' });
   assert.equal(total(rolled('dex+1', request('diceroller', { resolve }))), 4);
   assert.equal(total(rolled('ataque+dex', request('diceroller', { resolve, random: script(faces(20, 7)) }))), 15);
@@ -443,7 +443,7 @@ test('a saved calculation with a function in it still goes in parentheses', () =
   assert.deepEqual(oneNumber(roll20('a', script(faces(6, 3)), { resolve })), { total: 4, breakdown: 'max([3], 2)+1' });
 });
 
-test('a die of the Dice Roller engine that explodes in two steps stays one item inside each', () => {
+test('a die of the Dice Roller notation that explodes in two steps stays one item inside each', () => {
   const resolve = names({ duas: '2d6!1!1|diceroller' });
   // 6 and 2; the first `!` gives a 6; the second `!` gives a 6 to the first 6 and a 2 to the other.
   const outcome = roll20('each(duas)', script(faces(6, 6, 2, 6, 6, 2)), { resolve });

@@ -1,5 +1,5 @@
 /**
- * No formula that the Roll20 or the Dice Roller engine reads may become
+ * No formula that the Roll20 or the Dice Roller notation reads may become
  * narrative dice. A narrative formula is made of the letters of the dice, so
  * every text of a few characters from that alphabet is tried against `isNarrative`
  * and against the two parsers.
@@ -16,9 +16,9 @@ import { functionsOf } from '../src/evaluator/index.ts';
 import { isNarrative, readFormula } from '../src/index.ts';
 import { modifiersOf } from '../src/modifiers/registry.ts';
 import { parseNarrative } from '../src/narrative/parser.ts';
-import type { Engine } from '../src/index.ts';
+import type { Notation } from '../src/index.ts';
 
-/** The letters and words of the dice, in both cases, and the other characters the engines treat as dice: `d`, `S`, `F`, digits and a space. */
+/** The letters and words of the dice, in both cases, and the other characters the notations treat as dice: `d`, `S`, `F`, digits and a space. */
 const ALPHABET = [...'GgAaYyPpRrCcBbSsKkWwFfoOiIlLdD0123456789 '];
 /** A smaller alphabet, for the 4-character texts of the quick run: the dice that matter most, a digit and the space. */
 const SMALL = [...'gaypdbskwfSF1 0oil'];
@@ -32,9 +32,9 @@ const functions = functionsOf({});
 const modifiers = modifiersOf({});
 
 /** Does a parser read the text as something else than a name? A name is for the program to tell apart. */
-function readsAsFormula(text: string, engine: Engine): boolean {
+function readsAsFormula(text: string, notation: Notation): boolean {
   try {
-    return readFormula(text, engine, functions, modifiers).node.type !== 'name';
+    return readFormula(text, notation, functions, modifiers).node.type !== 'name';
   } catch {
     return false;
   }
@@ -43,8 +43,8 @@ function readsAsFormula(text: string, engine: Engine): boolean {
 interface Found {
   texts: number;
   narrative: number;
-  /** Narrative for the engine, and read as a formula by one of the two parsers. */
-  readByEngines: string[];
+  /** Narrative dice by `isNarrative`, and read as a formula by one of the two parsers. */
+  readByNotations: string[];
   /** The text where `isNarrative` and the narrative parser disagree. */
   readerDiffers: string[];
   /** The text where `isNarrative` and the expression of `docs/syntax.md` disagree. */
@@ -65,8 +65,8 @@ function search(alphabet: readonly string[], length: number, found: Found): void
     if (narrative !== reads) found.readerDiffers.push(text);
     if (!narrative) return;
     found.narrative++;
-    for (const engine of ['roll20', 'diceroller'] as const) {
-      if (readsAsFormula(text, engine)) found.readByEngines.push(`${engine}: ${text}`);
+    for (const notation of ['roll20', 'diceroller'] as const) {
+      if (readsAsFormula(text, notation)) found.readByNotations.push(`${notation}: ${text}`);
     }
   };
   const walk = (prefix: string, left: number): void => {
@@ -77,16 +77,16 @@ function search(alphabet: readonly string[], length: number, found: Found): void
   walk('', length);
 }
 
-const empty = (): Found => ({ texts: 0, narrative: 0, readByEngines: [], readerDiffers: [], planDiffers: [] });
+const empty = (): Found => ({ texts: 0, narrative: 0, readByNotations: [], readerDiffers: [], planDiffers: [] });
 
 /** Every text of the whole alphabet that the run covers, searched once for all the tests. */
 const all = empty();
 search(ALPHABET, FULL ? 4 : 3, all);
 
-test('no narrative text of the whole alphabet is a formula for the Roll20 or the Dice Roller engine', () => {
+test('no narrative text of the whole alphabet is a formula for the Roll20 or the Dice Roller notation', () => {
   assert.ok(all.texts > 70_000, `only ${all.texts} texts were tried`);
   assert.ok(all.narrative > 10_000, `only ${all.narrative} were narrative`);
-  assert.deepEqual(all.readByEngines, []);
+  assert.deepEqual(all.readByNotations, []);
 });
 
 test('the same holds for the 4-character texts of the small alphabet', { skip: FULL }, () => {
@@ -94,7 +94,7 @@ test('the same holds for the 4-character texts of the small alphabet', { skip: F
   search(SMALL, 4, found);
   assert.ok(found.texts >= SMALL.length ** 4, `${found.texts} texts`);
   assert.ok(found.narrative > 1_000);
-  assert.deepEqual(found.readByEngines, []);
+  assert.deepEqual(found.readByNotations, []);
 });
 
 test('isNarrative and the narrative reader agree on every one of those texts', () => {

@@ -1,7 +1,7 @@
 /**
- * The messages of the engines. The engines never translate anything: every
+ * The messages of the dice engine. The engine never translates anything: every
  * message is a code, the values it needs and the English text, already
- * written in full. A program that uses the engines can show `text` as it is,
+ * written in full. A program that uses the engine can show `text` as it is,
  * or choose its own words for each `code`. `MessageVars` is the list of codes,
  * so a program that has a text for each code in a `Record<MessageCode, ...>`
  * is told by the compiler when a code is missing.
@@ -25,7 +25,7 @@ export interface MessageVars {
   unknownCondition: { pos: number };
   conditionNumber: { condition: string };
   divZero: Record<string, never>;
-  /** Only the engines know the name; where it can be found is for the program to say. */
+  /** Only the engine knows the name; where it can be found is for the program to say. */
   unknownName: { name: string };
   selfRef: { name: string };
   /** A message inside another one: the saved formula that failed, and why. */

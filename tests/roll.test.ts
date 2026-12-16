@@ -9,7 +9,7 @@ import { faces, ranged, script } from './helpers.ts';
 interface RollOptions {
   random?: () => number;
   average?: boolean;
-  /** A number is a note field, and a text is a saved formula of the Dice Roller engine. */
+  /** A number is a note field, and a text is a saved formula of the Dice Roller notation. */
   resolve?: (name: string) => number | string | undefined;
 }
 
@@ -19,7 +19,7 @@ interface Shown {
   marks: string;
 }
 
-/** What these tests read of a roll of the Dice Roller engine, through the facade. */
+/** What these tests read of a roll of the Dice Roller notation, through the facade. */
 interface Rolled {
   total: number;
   breakdown: string;
@@ -35,7 +35,7 @@ const resolved = (resolve: RollOptions['resolve']): ((name: string) => Resolved 
   resolve &&
   ((name) => {
     const found = resolve(name);
-    return typeof found === 'string' ? { formula: found, engine: 'diceroller' } : found;
+    return typeof found === 'string' ? { formula: found, notation: 'diceroller' } : found;
   });
 
 /** The terms of a breakdown, such as `[6, 1d, 4, 5]`, as dice with their marks. */
@@ -59,7 +59,7 @@ function outcomeOf(outcome: RolledOutcome): Rolled {
 }
 
 const tryRoll = (formula: string, options: RollOptions = {}): { outcome: Rolled } | { error: string } => {
-  const result = rollOutcome(formula, { engine: 'diceroller', ...options, resolve: resolved(options.resolve) });
+  const result = rollOutcome(formula, { notation: 'diceroller', ...options, resolve: resolved(options.resolve) });
   return 'error' in result ? { error: result.error.text } : { outcome: outcomeOf(result.outcome) };
 };
 

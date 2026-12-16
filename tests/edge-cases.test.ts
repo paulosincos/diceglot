@@ -11,13 +11,13 @@ import type { DiceModifier, FunctionContext, FunctionResult, Outcome, RollReques
 import { faces, script } from './helpers.ts';
 
 function rolled(formula: string, request: Partial<RollRequest> = {}): Outcome {
-  const result = roll(formula, { engine: 'roll20', ...request });
+  const result = roll(formula, { notation: 'roll20', ...request });
   if ('error' in result) throw new Error(`${formula}: ${result.error.text}`);
   return result.outcome;
 }
 
 function failed(formula: string, request: Partial<RollRequest> = {}): string {
-  const result = roll(formula, { engine: 'roll20', ...request });
+  const result = roll(formula, { notation: 'roll20', ...request });
   return 'error' in result ? result.error.code : 'no error';
 }
 
@@ -46,14 +46,14 @@ test('a sign keeps a count of successes a single value, and dice with a sign are
   assert.equal(failed('each(-2d6)'), 'notParts');
 });
 
-test('the Dice Roller engine never gives -0', () => {
-  const { value } = rolled('(0-1)*0', { engine: 'diceroller' });
+test('the Dice Roller notation never gives -0', () => {
+  const { value } = rolled('(0-1)*0', { notation: 'diceroller' });
   assert.ok(value.kind === 'number' && Object.is(value.value, 0));
 });
 
-test('the Dice Roller engine shows a saved formula without the spaces around it', () => {
-  const resolve: RollRequest['resolve'] = () => ({ formula: '  1d6+1  ', engine: 'diceroller' });
-  assert.equal(rolled('a*2', { engine: 'diceroller', resolve, random: script(faces(6, 3)) }).breakdown, '([3]+1)*2');
+test('the Dice Roller notation shows a saved formula without the spaces around it', () => {
+  const resolve: RollRequest['resolve'] = () => ({ formula: '  1d6+1  ', notation: 'diceroller' });
+  assert.equal(rolled('a*2', { notation: 'diceroller', resolve, random: script(faces(6, 3)) }).breakdown, '([3]+1)*2');
 });
 
 test('of two external modifiers, the longest name is read, whatever the order they came in', () => {

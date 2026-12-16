@@ -7,7 +7,7 @@ import test from 'node:test';
 
 import { DiceError } from '../src/errors.ts';
 import { check, createRegistry, roll } from '../src/index.ts';
-import type { DiceMessage, Engine, Outcome, ResultItem, RollRequest, TableCell, TableSource } from '../src/index.ts';
+import type { DiceMessage, Notation, Outcome, ResultItem, RollRequest, TableCell, TableSource } from '../src/index.ts';
 import { parse } from '../src/roll20/parser.ts';
 import { BUILT_IN } from '../src/functions/registry.ts';
 import { faces, resolver, rollFormula, script } from './helpers.ts';
@@ -42,12 +42,12 @@ function tables(rows: Record<string, Rows>, calls: Calls = { picks: [], lookups:
 
 const fields = resolver({ dex: 3, ataque: '1d20+5' });
 
-const request = (rows: Record<string, Rows>, extra: Partial<RollRequest> = {}): Omit<RollRequest, 'engine'> => ({ table: tables(rows), resolve: fields, ...extra });
+const request = (rows: Record<string, Rows>, extra: Partial<RollRequest> = {}): Omit<RollRequest, 'notation'> => ({ table: tables(rows), resolve: fields, ...extra });
 
 /** What a formula gives, or the message it fails with. */
-function failure(formula: string, req: Omit<RollRequest, 'engine'>, engine: Engine = 'roll20'): DiceMessage {
+function failure(formula: string, req: Omit<RollRequest, 'notation'>, notation: Notation = 'roll20'): DiceMessage {
   try {
-    rollFormula(formula, req, engine);
+    rollFormula(formula, req, notation);
   } catch (e) {
     if (e instanceof DiceError) return e.detail;
     throw e;
@@ -103,30 +103,30 @@ test('a table is a value anywhere a value goes', () => {
     end: 9,
   });
   for (const formula of ['2d6*[[A]]', '-[[A]]', '([[A]])', '{[[A]], 1d6}kh1', 'repeat(3, [[A]])', '([[A]])d6', '3d6>([[A]])', 'max([[A|2]], 3)', '[[#B]]+1']) {
-    assert.ok('ok' in check(formula, { engine: 'roll20' }), formula);
+    assert.ok('ok' in check(formula, { notation: 'roll20' }), formula);
   }
 });
 
 test('a column that is not a whole number from 1, or a target that is empty, is not a table', () => {
   const wrong = ['[[A|0]]', '[[A|x]]', '[[A|]]', '[[A|1.5]]', '[[A|2|3]]', '[[A|-1]]', '[[A|1e3]]', '[[A|99999999999]]', '[[#]]', '[[#^]]', '[[A#]]', '[[A#^]]', '[[ ]]', '[[|2]]', '[[ | 2 ]]'];
   for (const formula of wrong) {
-    const result = check(`1+${formula}`, { engine: 'roll20' });
+    const result = check(`1+${formula}`, { notation: 'roll20' });
     assert.ok('error' in result, formula);
     assert.equal(result.error.code, 'tableShape', formula);
     assert.equal(result.error.text, `"[[${formula.slice(2, -2)}]]" is not a table: write [[Note#Heading]] or [[Note#Heading|2]], with the number of the column.`, formula);
   }
 });
 
-test('the Dice Roller engine does not read tables, and suggests the Roll20 one', () => {
+test('the Dice Roller notation does not read tables, and suggests the Roll20 one', () => {
   for (const formula of ['1d6+[[A]]', '[[A]]', '[[A|2]]+1', 'repeat(3, [[A]])']) {
-    const result = roll(formula, { engine: 'diceroller', ...request({ A: ['5'] }) });
+    const result = roll(formula, { notation: 'diceroller', ...request({ A: ['5'] }) });
     assert.ok('error' in result, formula);
-    assert.equal(result.otherEngine, 'roll20', formula);
-    const checked = check(formula, { engine: 'diceroller' });
-    assert.ok('error' in checked && checked.otherEngine === 'roll20', formula);
+    assert.equal(result.otherNotation, 'roll20', formula);
+    const checked = check(formula, { notation: 'diceroller' });
+    assert.ok('error' in checked && checked.otherNotation === 'roll20', formula);
   }
-  // The Roll20 engine reads it, and a formula with no dice, table or function has nothing to suggest.
-  assert.ok('ok' in check('1d6+[[A]]', { engine: 'roll20' }));
+  // The Roll20 notation reads it, and a formula with no dice, table or function has nothing to suggest.
+  assert.ok('ok' in check('1d6+[[A]]', { notation: 'roll20' }));
 });
 
 test('a label before or after a table is a label, and so is one that is not closed as a table', () => {
@@ -164,7 +164,7 @@ test('a table after a value, with no operator, is an unexpected character at its
     ['{1d6 [[A]]}', 6],
   ];
   for (const [formula, pos] of where) {
-    const result = check(formula, { engine: 'roll20' });
+    const result = check(formula, { notation: 'roll20' });
     assert.ok('error' in result, formula);
     assert.deepEqual(result.error.vars, { char: '[', pos }, formula);
     assert.equal(result.error.code, 'unexpected', formula);
@@ -192,8 +192,8 @@ test('a text with many brackets is read quickly', () => {
   ];
   for (const formula of texts) {
     const started = performance.now();
-    const result = check(formula, { engine: 'roll20' });
-    const rolled = roll(formula, { engine: 'roll20', ...request({ a: ['5'] }) });
+    const result = check(formula, { notation: 'roll20' });
+    const rolled = roll(formula, { notation: 'roll20', ...request({ a: ['5'] }) });
     const spent = performance.now() - started;
     // Far more than it takes, for a busy computer; a search from each `[` would take minutes.
     assert.ok(spent < 10_000, `${formula.slice(0, 20)}... (${formula.length} characters) took ${Math.round(spent)} ms`);
@@ -258,7 +258,7 @@ test('the highlight of a cell that is a formula follows its dice', () => {
 });
 
 test('a cell that is a code of a roll is that formula, with each marker', () => {
-  const inline = (formula: string, engine: Engine): TableCell => ({ text: `\`dice: ${formula}\``, formula: { formula, engine } });
+  const inline = (formula: string, notation: Notation): TableCell => ({ text: `\`dice: ${formula}\``, formula: { formula, notation } });
   const rows = {
     plain: [inline('2d6', 'roll20')],
     exploding: [inline('1d6!', 'roll20')],
@@ -268,7 +268,7 @@ test('a cell that is a code of a roll is that formula, with each marker', () => 
     named: [inline('ataque', 'roll20')],
   };
   assert.equal(number(rollFormula('[[plain]]', { random: script(row, faces(6, 3, 4)), ...request(rows) })), 7);
-  // The Roll20 engine explodes without limit, and the Dice Roller engine once.
+  // The Roll20 notation explodes without limit, and the Dice Roller notation once.
   assert.equal(number(rollFormula('[[exploding]]', { random: script(row, faces(6, 6, 6, 2)), ...request(rows) })), 14);
   assert.equal(number(rollFormula('[[old]]', { random: script(row, faces(6, 6, 6, 2)), ...request(rows) })), 12);
   const symbols = rollFormula('[[narrative]]', { random: script(row, faces(8, 2, 2), faces(12, 2)), ...request(rows) });
@@ -450,7 +450,7 @@ test('the pick draws from the random numbers of the roll, in the order of the fo
   const outcome = rollFormula('1d6+[[A]]+1d6+[[A]]', { random: script(faces(6, 2), faces(4, 3), faces(6, 5), faces(4, 1)), ...request(rows) });
   assert.equal(number(outcome), 2 + 30 + 5 + 10);
   // Each pick is one die of the 10000 a roll may have.
-  const big: Omit<RollRequest, 'engine'> = { random: () => 0.5, ...request(rows) };
+  const big: Omit<RollRequest, 'notation'> = { random: () => 0.5, ...request(rows) };
   assert.equal(number(rollFormula('9999d1+[[A]]', big)), 9999 + 30);
   assert.equal(failure('10000d1+[[A]]', big).code, 'tooManyDice');
   assert.equal(number(rollFormula('9996d1+[[A]]+[[A]]+[[A]]+[[A]]', big)), 9996 + 4 * 30);
@@ -462,8 +462,8 @@ test('the pick draws from the random numbers of the roll, in the order of the fo
 });
 
 test('a table that has an error shows it, and so does a pick that has one', () => {
-  const missing: Omit<RollRequest, 'engine'> = { table: () => ({ error: 'The note "X" was not found' }) };
-  const bad: Omit<RollRequest, 'engine'> = { table: () => ({ pick: () => ({ error: 'The table has no column 3' }) }) };
+  const missing: Omit<RollRequest, 'notation'> = { table: () => ({ error: 'The note "X" was not found' }) };
+  const bad: Omit<RollRequest, 'notation'> = { table: () => ({ pick: () => ({ error: 'The table has no column 3' }) }) };
   assert.deepEqual(failure('1d6+[[X]]', { ...missing, random: () => 0.5 }), { code: 'text', vars: { text: 'The note "X" was not found' }, text: 'The note "X" was not found' });
   assert.equal(failure('[[X|3]]', bad).text, 'The table has no column 3');
   // An error of a table is not the error of a cell.
@@ -484,14 +484,14 @@ test('with no tables in the request, a formula that uses one fails, and with the
 });
 
 test('a formula with a table checks without the tables', () => {
-  assert.ok('ok' in check('1d6+[[A]]', { engine: 'roll20' }));
-  assert.deepEqual(check('[[A]] Ataque', { engine: 'roll20' }), { ok: true, end: 5 });
+  assert.ok('ok' in check('1d6+[[A]]', { notation: 'roll20' }));
+  assert.deepEqual(check('[[A]] Ataque', { notation: 'roll20' }), { ok: true, end: 5 });
 });
 
 // A table that is not loaded
 
 /** The code and the target of the failure of a roll whose tables are not loaded. */
-const notLoaded = (formula: string, req: Omit<RollRequest, 'engine'>): DiceMessage => {
+const notLoaded = (formula: string, req: Omit<RollRequest, 'notation'>): DiceMessage => {
   const error = failure(formula, { table: () => undefined, ...req });
   assert.equal(error.code, 'tableNotLoaded', `${formula}: ${error.text}`);
   return error;
@@ -505,16 +505,16 @@ test('a table that is not loaded stops the roll with its target', () => {
   // The first table that is missing is the one that stops it, and nothing else is looked up or picked.
   assert.deepEqual(calls.lookups, ['A']);
   assert.deepEqual(calls.picks, []);
-  // It is a failure of the roll, and the facade says so as a message, with no other engine to suggest.
-  const result = roll('[[A]]', { engine: 'roll20', table: () => undefined });
-  assert.ok('error' in result && result.error.code === 'tableNotLoaded' && result.otherEngine === undefined);
+  // It is a failure of the roll, and the facade says so as a message, with no other notation to suggest.
+  const result = roll('[[A]]', { notation: 'roll20', table: () => undefined });
+  assert.ok('error' in result && result.error.code === 'tableNotLoaded' && result.otherNotation === undefined);
 });
 
 test('a table that is not loaded is never wrapped, and never becomes text', () => {
   const rows: Record<string, Rows> = {
     inCell: ['[[Z]]+1'],
     inCellOnly: ['[[Z]]'],
-    inCode: [{ text: '`dice: [[Z]]*2`', formula: { formula: '[[Z]]*2', engine: 'roll20' } }],
+    inCode: [{ text: '`dice: [[Z]]*2`', formula: { formula: '[[Z]]*2', notation: 'roll20' } }],
     deeper: ['[[inCell]]'],
     withName: ['ataque+[[Z]]'],
     afterOthers: ['1d6+[[Z]]+[[Z]]'],
@@ -625,7 +625,7 @@ test('the same roll can be done again with the same draws once the table is load
       if (at === drawn.length) drawn.push(feed[drawn.length % feed.length]);
       return drawn[at++];
     };
-    return roll(formula, { engine: 'roll20', random, table: (target) => tables(loaded)(target) });
+    return roll(formula, { notation: 'roll20', random, table: (target) => tables(loaded)(target) });
   };
   let result = attempt();
   const missing: string[] = [];
@@ -641,7 +641,7 @@ test('the same roll can be done again with the same draws once the table is load
   assert.ok('outcome' in result, 'error' in result ? result.error.text : '');
   // The same draws, with every table loaded from the start, give the same result.
   let at = 0;
-  const again = roll(formula, { engine: 'roll20', random: () => drawn[at++], table: tables(library) });
+  const again = roll(formula, { notation: 'roll20', random: () => drawn[at++], table: tables(library) });
   assert.ok('outcome' in again);
   assert.deepEqual(again.outcome, result.outcome);
   assert.equal(at, drawn.length);

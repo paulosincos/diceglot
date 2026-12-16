@@ -1,9 +1,9 @@
 import { rollFormula as rollThrough } from '../src/index.ts';
-import type { Engine, Outcome, Resolved, RollRequest } from '../src/index.ts';
+import type { Notation, Outcome, Resolved, RollRequest } from '../src/index.ts';
 import { message } from '../src/messages.ts';
 import type { DiceMessage } from '../src/messages.ts';
 
-/** The English text the engines give for a message: `english('error.divZero')`, `english('error.tooManyDice', { max: 10000 })`. */
+/** The English text the engine gives for a message: `english('error.divZero')`, `english('error.tooManyDice', { max: 10000 })`. */
 export function english(key: string, vars?: Record<string, unknown>): string {
   return (message as (code: string, vars?: Record<string, unknown>) => DiceMessage)(key.replace(/^(error|result)\./, ''), vars).text;
 }
@@ -32,17 +32,17 @@ export function script(...parts: number[][]): () => number {
 }
 
 /**
- * Rolls `formula` with an engine (Roll20 unless told otherwise) and throws the `DiceError`
+ * Rolls `formula` with a notation (Roll20 unless told otherwise) and throws the `DiceError`
  * the engine gives, without the hint of the facade: the plain failure of the engine.
  */
-export function rollFormula(formula: string, request: Omit<RollRequest, 'engine'> = {}, engine: Engine = 'roll20'): Outcome {
-  return rollThrough(formula, { engine, ...request });
+export function rollFormula(formula: string, request: Omit<RollRequest, 'notation'> = {}, notation: Notation = 'roll20'): Outcome {
+  return rollThrough(formula, { notation, ...request });
 }
 
-/** A `resolve` for the Roll20 engine: numbers are note fields, and text is a saved formula of that engine. */
+/** A `resolve` for the Roll20 notation: numbers are note fields, and text is a saved formula of that notation. */
 export function resolver(names: Record<string, number | string>): (name: string) => Resolved | undefined {
   return (name) => {
     const found = Object.prototype.hasOwnProperty.call(names, name) ? names[name] : undefined;
-    return typeof found === 'string' ? { formula: found, engine: 'roll20' } : found;
+    return typeof found === 'string' ? { formula: found, notation: 'roll20' } : found;
   };
 }

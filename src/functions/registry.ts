@@ -9,7 +9,7 @@ import type { RollFunction } from './types.ts';
 
 /** `function` in the grammar: names joined by dots, such as `user.attack`. */
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/;
-/** Names that either engine reads as a die: `d`, `dF`, `d20`, `d6fire`. */
+/** Names that either notation reads as a die: `d`, `dF`, `d20`, `d6fire`. */
 const DIE_LIKE = /^d(f|\d\w*)?$/i;
 
 /**

@@ -1,13 +1,13 @@
 /**
- * What the dice engines hand to a program: the shape of a result and of a
- * roll request. A program reads these through `index.ts`, never an engine.
+ * What the dice engine hands to a program: the shape of a result and of a
+ * roll request. A program reads these through `index.ts`, never a parser.
  */
 
 import type { RollFunction } from './functions/types.ts';
 import type { DiceMessage } from './messages.ts';
 import type { ModifierRegistry } from './modifiers/types.ts';
 
-/** Visual emphasis: is-max, is-min or both at once (is-mixed, only from the Roll20 engine on). */
+/** Visual emphasis: is-max, is-min or both at once (is-mixed, only with the Roll20 notation). */
 export type Highlight = 'max' | 'min' | 'mixed' | null;
 
 /** The value of a single result. */
@@ -41,24 +41,24 @@ export interface Outcome {
   average: boolean;
 }
 
-/** The engines a user can choose between and mark a formula with. */
-export type SelectableEngine = 'roll20' | 'diceroller';
+/** The notations a user can choose between and mark a formula with. */
+export type SelectableNotation = 'roll20' | 'diceroller';
 
 /**
- * Which engine reads a formula: the Roll20 notation, the frozen Dice Roller one,
+ * How a formula is read: the Roll20 notation, the frozen Dice Roller one,
  * or the narrative dice (`2g1y`), which a program picks by the look of the formula
  * (see `isNarrative`) and nobody selects.
  */
-export type Engine = SelectableEngine | 'narrative';
+export type Notation = SelectableNotation | 'narrative';
 
 /**
  * What a row of a table gives for one cell. The text is the cell as the table has it;
  * `formula` is set when the whole cell is an inline code that rolls (`` `dice: 2d6` ``),
- * with the formula inside it and the engine that reads it.
+ * with the formula inside it and the notation that reads it.
  */
 export interface TableCell {
   text: string;
-  formula?: { formula: string; engine: Engine };
+  formula?: { formula: string; notation: Notation };
 }
 
 /** A table the program has already read. */
@@ -74,23 +74,23 @@ export interface TableSource {
 export type Resolved =
   /** A note field. */
   | number
-  /** A saved formula, with the engine that rolls it already decided. */
-  | { formula: string; engine: Engine }
+  /** A saved formula, with its notation already decided. */
+  | { formula: string; notation: Notation }
   /** A saved formula that cannot be used (invalid flags); the text is the reason. */
   | { error: string };
 
 export interface RollRequest {
-  /** Which engine reads the formula; the program that calls decides it. */
-  engine: Engine;
+  /** Which notation reads the formula; the program that calls decides it. */
+  notation: Notation;
   /** Every die shows its average instead of being rolled (`|avg`). */
   average?: boolean;
   /** A name in the formula, or undefined when unknown. */
   resolve?: (name: string) => Resolved | undefined;
   /** Returns a number in [0, 1), like `Math.random`; for tests. */
   random?: () => number;
-  /** The functions the Roll20 engine knows; the built-in ones when absent. */
+  /** The functions the Roll20 notation knows; the built-in ones when absent. */
   functions?: ReadonlyMap<string, RollFunction>;
-  /** The modifiers the Roll20 engine knows; the ones of the notation when absent. Build it with `createModifiers`. */
+  /** The modifiers the Roll20 notation knows; the built-in ones when absent. Build it with `createModifiers`. */
   modifiers?: ModifierRegistry;
   /**
    * The table of a `[[...]]` in the formula, by what is written before the `|`. `undefined`: the

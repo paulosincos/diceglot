@@ -8,7 +8,7 @@ import type { DiceMessage } from '../src/messages.ts';
 import type { Highlight } from '../src/types.ts';
 import { english, resolver, rollFormula } from './helpers.ts';
 
-/** The cases of the spec (fixtures/engine-cases.json): every group, with nothing left out. */
+/** The cases of the spec (fixtures/notation-cases.json): every group, with nothing left out. */
 
 interface Case {
   group: string;
@@ -30,7 +30,7 @@ interface Case {
   vars?: Record<string, string | number>;
 }
 
-const file = JSON.parse(fs.readFileSync(new URL('./fixtures/engine-cases.json', import.meta.url), 'utf8')) as {
+const file = JSON.parse(fs.readFileSync(new URL('./fixtures/notation-cases.json', import.meta.url), 'utf8')) as {
   names: Record<string, string | number>;
   cases: Case[];
 };

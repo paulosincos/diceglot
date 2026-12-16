@@ -121,7 +121,7 @@ function rollName(node: Extract<Node, { type: 'name' }>, scope: Scope, alone: bo
 
   let parsed: Formula;
   try {
-    parsed = run.read(found.formula, found.engine);
+    parsed = run.read(found.formula, found.notation);
   } catch (e) {
     if (e instanceof DiceError) throw new DiceError(message('savedFormula', { name: node.name, message: e.detail }));
     throw e;

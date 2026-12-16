@@ -92,7 +92,7 @@ function offences(file: string, source: string): string[] {
 
 test('every file of the package imports only what its group may import', () => {
   const files = filesIn(src);
-  assert.ok(files.length > 20, 'the engine files were not found');
+  assert.ok(files.length > 20, 'the source files were not found');
   const found: string[] = [];
   for (const file of files) {
     const path = relative(src, file).split(sep).join('/');
@@ -170,7 +170,7 @@ test('nothing in the package, tests included, imports a file outside its folder 
   for (const file of files) {
     const inTests = file.startsWith(join(root, 'tests') + sep);
     for (const spec of specifiers(readFileSync(file, 'utf8'))) {
-      // The tests may read Node's own modules; the engines may not.
+      // The tests may read Node's own modules; the sources may not.
       if (inTests && spec.startsWith('node:')) continue;
       const inside = spec.startsWith('.') && (resolve(dirname(file), spec) + sep).startsWith(root + sep);
       if (!inside) found.push(`${relative(root, file)} imports ${spec}`);

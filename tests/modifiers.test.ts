@@ -66,8 +66,8 @@ const MODIFIERS: [string, DiceModifier][] = [
 ];
 const modifiers = createModifiers(MODIFIERS);
 
-const roll = (formula: string, extra: Parameters<typeof rollFormula>[1] = {}, engine?: Parameters<typeof rollFormula>[2]) =>
-  rollFormula(formula, { modifiers, ...extra }, engine);
+const roll = (formula: string, extra: Parameters<typeof rollFormula>[1] = {}, notation?: Parameters<typeof rollFormula>[2]) =>
+  rollFormula(formula, { modifiers, ...extra }, notation);
 
 /** Rolls with a registry made for one test. */
 const rollWith = (entries: [string, DiceModifier][], formula: string, extra: Parameters<typeof rollFormula>[1] = {}) =>
@@ -339,26 +339,26 @@ test('an external modifier works after a group, unless it says it does not', () 
   assert.throws(() => roll('{2d6, 1d8}diceonly'), refused);
   assert.throws(() => roll('{2d6}diceonly'), refused);
   // It is a failure of the reading, so a check finds it too.
-  assert.deepEqual(check('{2d6}diceonly', { engine: 'roll20', modifiers }), { error: message('modifierGroup', { name: 'diceonly' }) });
-  assert.deepEqual(check('2d6diceonly', { engine: 'roll20', modifiers }), { ok: true, end: 11 });
+  assert.deepEqual(check('{2d6}diceonly', { notation: 'roll20', modifiers }), { error: message('modifierGroup', { name: 'diceonly' }) });
+  assert.deepEqual(check('2d6diceonly', { notation: 'roll20', modifiers }), { ok: true, end: 11 });
   // A modifier that only a die has is still unknown after a group, with or without external ones.
   assert.throws(() => roll('{2d6}r'), { message: english('error.unknownModifier', { name: 'r', pos: 6 }) });
 });
 
 test('a request without a registry reads only the modifiers of the notation, and the check uses the one of the request', () => {
   assert.throws(() => rollFormula('4d6top'), { message: english('error.unknownModifier', { name: 'top', pos: 4 }) });
-  assert.deepEqual(check('4d6top', { engine: 'roll20', modifiers }), { ok: true, end: 6 });
-  const failed = check('4d6top', { engine: 'roll20' });
+  assert.deepEqual(check('4d6top', { notation: 'roll20', modifiers }), { ok: true, end: 6 });
+  const failed = check('4d6top', { notation: 'roll20' });
   assert.ok('error' in failed);
 });
 
-test('the Dice Roller engine does not use the registry: top stays unknown', () => {
+test('the Dice Roller notation does not use the registry: top stays unknown', () => {
   assert.throws(() => roll('4d6top', {}, 'diceroller'), { message: english('error.unknownModifier', { name: 'top', pos: 4 }) });
   assert.deepEqual(roll('4d6kh3', { random: seeded(4) }, 'diceroller'), roll('4d6k3', { random: seeded(4) }, 'diceroller'));
 });
 
 test('a saved formula is read with the registry of the request', () => {
-  const resolve = (name: string) => (name === 'ataque' ? { formula: '4d6top3', engine: 'roll20' as const } : undefined);
+  const resolve = (name: string) => (name === 'ataque' ? { formula: '4d6top3', notation: 'roll20' as const } : undefined);
   assert.deepEqual(roll('ataque+1', { resolve, random: seeded(5) }).value, roll('4d6kh3+1', { random: seeded(5) }).value);
   assert.throws(() => rollFormula('ataque+1', { resolve }), { message: english('error.savedFormula', { name: 'ataque', message: english('error.unknownModifier', { name: 'top3', pos: 4 }) }) });
 });

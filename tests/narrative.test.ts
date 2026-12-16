@@ -20,7 +20,7 @@ const symbols = (formula: string): SymbolsNode => {
 };
 
 /** Rolls narrative dice and throws what the engine throws. */
-const rolled = (formula: string, request: Omit<RollRequest, 'engine'> = {}): Outcome => rollFormula(formula, request, 'narrative');
+const rolled = (formula: string, request: Omit<RollRequest, 'notation'> = {}): Outcome => rollFormula(formula, request, 'narrative');
 
 /** The tally of an outcome as `symbol count` pairs, in the order given. */
 function tally(outcome: Outcome): string[] {
@@ -211,30 +211,30 @@ test('the narrative reader refuses what is not narrative, with the place', () =>
   assert.equal(error('2'), 'The formula ends too early.');
   assert.equal(error('2g  1y'), 'Unexpected " " at position 4.');
   assert.equal(error('2000000000g'), '2000000000 is too large.');
-  assert.deepEqual(check('2g1y', { engine: 'narrative' }), { ok: true, end: 4 });
-  assert.deepEqual(check('2g 1d', { engine: 'narrative' }), { ok: true, end: 5 });
-  const failed = check('2g1y+1', { engine: 'narrative' });
+  assert.deepEqual(check('2g1y', { notation: 'narrative' }), { ok: true, end: 4 });
+  assert.deepEqual(check('2g 1d', { notation: 'narrative' }), { ok: true, end: 5 });
+  const failed = check('2g1y+1', { notation: 'narrative' });
   assert.ok('error' in failed);
-  // Narrative dice have no other engine to suggest.
-  assert.equal('otherEngine' in failed, false);
-  const rolledWrong = roll('3d', { engine: 'narrative' });
-  assert.ok('error' in rolledWrong && !('otherEngine' in rolledWrong));
+  // Narrative dice have no other notation to suggest.
+  assert.equal('otherNotation' in failed, false);
+  const rolledWrong = roll('3d', { notation: 'narrative' });
+  assert.ok('error' in rolledWrong && !('otherNotation' in rolledWrong));
 });
 
-test('the two other engines still refuse narrative dice, and suggest nothing', () => {
+test('the two other notations still refuse narrative dice, and suggest nothing', () => {
   for (const formula of ['2g1y', '2g', '1w', '3pro boo', '2g1y1p']) {
-    for (const engine of ['roll20', 'diceroller'] as const) {
-      const result = roll(formula, { engine });
-      assert.ok('error' in result, `${engine} ${formula}`);
-      assert.equal('otherEngine' in result, false, `${engine} ${formula}`);
+    for (const notation of ['roll20', 'diceroller'] as const) {
+      const result = roll(formula, { notation });
+      assert.ok('error' in result, `${notation} ${formula}`);
+      assert.equal('otherNotation' in result, false, `${notation} ${formula}`);
     }
   }
 });
 
-test('the tree has the rules of the Roll20 engine', () => {
+test('the tree has the rules of the Roll20 notation', () => {
   const formula = parseNarrative('2g1y');
   assert.deepEqual(formula.rules, { highlight: 'any', averageCounts: false, finite: true, countsNames: true, constantNames: false });
-  // The same rules as the Roll20 engine, written again because a parser cannot import another one.
+  // The same rules as the Roll20 notation, written again because a parser cannot import another one.
   assert.deepEqual(NARRATIVE_RULES, ROLL20_RULES);
   assert.equal(formula.end, 4);
   const node = formula.node as SymbolsNode;
@@ -350,7 +350,7 @@ test('the limit of 10,000 dice is checked before any die is drawn', () => {
 });
 
 test('the dice count toward the limit of the formula that uses them by name', () => {
-  const resolve = (name: string): Resolved | undefined => (name === 'pericia' ? { formula: '9000g', engine: 'narrative' } : undefined);
+  const resolve = (name: string): Resolved | undefined => (name === 'pericia' ? { formula: '9000g', notation: 'narrative' } : undefined);
   assert.throws(() => rollFormula('repeat(2, pericia)', { resolve, random: () => 0 }), { message: 'That is more than 10000 dice.' });
 });
 
@@ -358,12 +358,12 @@ test('the average is not available for narrative dice', () => {
   for (const formula of ['2g1y', '0g', '1w']) {
     assert.throws(() => rolled(formula, { average: true }), { message: 'The average is not available for narrative dice.' }, formula);
   }
-  const result = roll('2g1y', { engine: 'narrative', average: true });
+  const result = roll('2g1y', { notation: 'narrative', average: true });
   assert.ok('error' in result && result.error.code === 'averageSymbols');
 });
 
 test('a narrative saved formula is a result on its own, a list in repeat, and an error in a sum', () => {
-  const resolve = (name: string): Resolved | undefined => (name === 'pericia' ? { formula: '2g1y', engine: 'narrative' } : undefined);
+  const resolve = (name: string): Resolved | undefined => (name === 'pericia' ? { formula: '2g1y', notation: 'narrative' } : undefined);
   const single = rollFormula('pericia', { resolve, random: script(faces(8, 4), faces(8, 4), faces(12, 12)) });
   assert.deepEqual(tally(single), ['success 5', 'triumph 1']);
   assert.equal(single.breakdown, '[2 Success, 2 Success][Triumph]');
@@ -385,7 +385,7 @@ test('a narrative saved formula is a result on its own, a list in repeat, and an
 });
 
 test('a narrative saved formula with an error shows the saved formula', () => {
-  const resolve = (name: string): Resolved | undefined => (name === 'ruim' ? { formula: '2g1y+1', engine: 'narrative' } : undefined);
+  const resolve = (name: string): Resolved | undefined => (name === 'ruim' ? { formula: '2g1y+1', notation: 'narrative' } : undefined);
   assert.throws(() => rollFormula('repeat(2, ruim)', { resolve }), { message: 'Saved formula "ruim": Unexpected "+" at position 5.' });
 });
 

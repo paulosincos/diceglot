@@ -9,7 +9,7 @@ interface ParityFile {
   errors: { formula: string; error: string }[];
 }
 
-const parity = JSON.parse(readFileSync(new URL('./fixtures/engine-parity-diceroller.json', import.meta.url), 'utf8')) as ParityFile;
+const parity = JSON.parse(readFileSync(new URL('./fixtures/parity-diceroller.json', import.meta.url), 'utf8')) as ParityFile;
 
 test('every recorded Dice Roller formula is reviewed as its roll20 field says', () => {
   const counts = { same: 0, changed: 0, invalid: 0 };
@@ -26,8 +26,8 @@ test('every recorded Dice Roller formula is reviewed as its roll20 field says', 
   assert.equal(counts.same + counts.changed + counts.invalid, parity.cases.length);
 });
 
-test('a formula the Dice Roller engine refuses is not reviewed: it never worked', () => {
-  // `1d1!i!i` is read and only fails when rolled (too many dice), and the Roll20 engine has no `!i`.
+test('a formula the Dice Roller notation refuses is not reviewed: it never worked', () => {
+  // `1d1!i!i` is read and only fails when rolled (too many dice), and the Roll20 notation has no `!i`.
   const onlyWhenRolled = '1d1!i!i';
   for (const { formula } of parity.errors) {
     if (formula !== onlyWhenRolled) assert.equal(reviewFormula(formula), null, formula);
@@ -55,7 +55,7 @@ test('formulas that read the same are left alone', () => {
   }
 });
 
-test('a formula the Roll20 engine does not read is invalid, with its error', () => {
+test('a formula the Roll20 notation does not read is invalid, with its error', () => {
   const got = reviewFormula('2^3');
   assert.equal(got?.reason, 'invalid');
   assert.ok(got && 'error' in got && got.error.text.includes('**'));

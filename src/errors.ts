@@ -2,7 +2,7 @@ import { isMessage, textMessage } from './messages.ts';
 import type { DiceMessage } from './messages.ts';
 
 /**
- * Every failure of the engines. `message` is the complete English text, and
+ * Every failure of the dice engine. `message` is the complete English text, and
  * `detail` is the same message with its code and values, for a program that
  * wants to say it in its own words.
  */

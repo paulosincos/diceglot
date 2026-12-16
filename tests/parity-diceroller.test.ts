@@ -1,8 +1,8 @@
 /**
- * Pins the Dice Roller engine to what it did, recorded in
- * fixtures/engine-parity-diceroller.json (commit 9f1cc26) and
- * fixtures/engine-parity-diceroller-more.json (commit 9839e54). It stays green in every
- * task: the Dice Roller engine is frozen.
+ * Pins the Dice Roller notation to what it did, recorded in
+ * fixtures/parity-diceroller.json (commit 9f1cc26) and
+ * fixtures/parity-diceroller-more.json (commit 9839e54). It stays green in every
+ * task: the Dice Roller notation is frozen.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ interface ParityFile {
   errors: { formula: string; error: string }[];
 }
 
-const files: Record<string, number> = { 'engine-parity-diceroller.json': 90, 'engine-parity-diceroller-more.json': 450 };
+const files: Record<string, number> = { 'parity-diceroller.json': 90, 'parity-diceroller-more.json': 450 };
 const read = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8')) as ParityFile;
 
 /** The random source each recorded run was made with. */
@@ -36,13 +36,13 @@ const seeded = (seed: number) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-/** The Dice Roller engine, with a text name read as a saved formula of its own engine. */
+/** The Dice Roller notation, with a text name read as a saved formula of its own notation. */
 function tryRoll(formula: string, options: { random: () => number; resolve: (name: string) => number | string | undefined; average?: boolean }) {
   const resolve = (name: string) => {
     const found = options.resolve(name);
-    return typeof found === 'string' ? { formula: found, engine: 'diceroller' as const } : found;
+    return typeof found === 'string' ? { formula: found, notation: 'diceroller' as const } : found;
   };
-  return roll(formula, { engine: 'diceroller', random: options.random, resolve, average: options.average });
+  return roll(formula, { notation: 'diceroller', random: options.random, resolve, average: options.average });
 }
 
 function seen(outcome: Outcome): Result {
@@ -61,7 +61,7 @@ function seen(outcome: Outcome): Result {
 const decoded = (r: Result): Result => (typeof r.value === 'string' ? { ...r, value: Number(r.value) } : r);
 
 /**
- * The text a recorded error has now. The engines no longer say where a name can be
+ * The text a recorded error has now. The engine no longer says where a name can be
  * found, because that depends on the program that uses them: `unknownName` is the one text that differs.
  */
 const SAVED_OR_FIELD = /^(".*") is not a saved formula or a number field of this note\.$/;
@@ -77,7 +77,7 @@ for (const [file, minimum] of Object.entries(files)) {
   });
 
   for (const c of parity.cases) {
-    test(`Dice Roller engine: ${c.formula}`, () => {
+    test(`Dice Roller notation: ${c.formula}`, () => {
       for (const run of c.runs) {
         const rolled = tryRoll(c.formula, { random: seeded(run.seed), resolve });
         assert.ok('outcome' in rolled, `seed ${run.seed}: ${'error' in rolled ? rolled.error.text : ''}`);
@@ -93,7 +93,7 @@ for (const [file, minimum] of Object.entries(files)) {
   }
 
   for (const c of parity.errors) {
-    test(`Dice Roller engine refuses: ${JSON.stringify(c.formula)}`, () => {
+    test(`Dice Roller notation refuses: ${JSON.stringify(c.formula)}`, () => {
       const rolled = tryRoll(c.formula, { random: seeded(1), resolve });
       assert.deepEqual('error' in rolled ? { error: rolled.error.text } : rolled, { error: expectedError(c.error) });
     });
