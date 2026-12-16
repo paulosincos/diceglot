@@ -408,3 +408,10 @@ test('a condition keeps the text it was written with, spaces inside included', (
   assert.deepEqual(texts('3d6 >= 4  !  > 1d6'), [['>= 4'], [['> 1d6']]]);
   assert.deepEqual(texts('3d6 -= 2 r =! 3'), [['-= 2'], [['=! 3']]]);
 });
+
+test('an i is "infinitely" also before another modifier, and nothing else after it', () => {
+  assert.equal(p('4d6rikh3'), `4d6 r${INFINITE} kh3`);
+  assert.equal(p('4d6!idl1'), `4d6 !${INFINITE} dl1`);
+  for (const formula of ['4d6!!ir', '4d6ris', '4d6riu', '4d6rir', '4d6ridh1']) assert.ok('node' in tryParse(formula), formula);
+  for (const formula of ['4d6rix', '4d6ri3', '4d6rid6']) assert.ok('error' in tryParse(formula), formula);
+});

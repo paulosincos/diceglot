@@ -69,7 +69,7 @@ function check(row: Row): void {
 
 test('the file has the rows it should', () => {
   assert.equal(source.documented.length, 57);
-  assert.equal(source.observed.length, 45);
+  assert.equal(source.observed.length, 47);
   assert.equal(source.differences.length, 17);
 });
 

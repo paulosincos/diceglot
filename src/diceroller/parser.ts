@@ -184,10 +184,10 @@ class Parser {
     return expr.start === open && expr.end === close + 1 ? expr : null;
   }
 
-  /** Whether what comes next is a modifier (and not a condition), such as `kh3`, `dl1`, `!` or `r`. */
-  private startsModifier(): boolean {
-    const c = this.r.peek();
-    if (c === 'd' || c === 'D') return this.r.peek(1) === 'l' || this.r.peek(1) === 'h';
+  /** Whether what comes `offset` places ahead is a modifier (and not a condition), such as `kh3`, `dl1`, `!` or `r`. */
+  private startsModifier(offset = 0): boolean {
+    const c = this.r.peek(offset);
+    if (c === 'd' || c === 'D') return this.r.peek(offset + 1) === 'l' || this.r.peek(offset + 1) === 'h';
     return c === 'k' || c === '!' || c === 'r' || c === 's' || c === 'u';
   }
 
@@ -305,9 +305,9 @@ class Parser {
     };
   }
 
-  /** The number after `!`, `!!` or `r`: absent means once, `i` means "infinitely" (capped). */
+  /** The number after `!`, `!!` or `r`: absent means once, `i` means "infinitely" (capped), also before another modifier (`rikh3`). */
   private times(): number {
-    if (this.r.peek() === 'i' && !isWord(this.r.peek(1))) {
+    if (this.r.peek() === 'i' && (!isWord(this.r.peek(1)) || this.startsModifier(1))) {
       this.r.i++;
       return INFINITE;
     }
