@@ -114,13 +114,13 @@ export type Node =
         /** A sign before an expression; `+` leaves the value as it is. */
         | { type: 'negate'; sign: '+' | '-'; expr: Node }
         | { type: 'binary'; op: BinaryOp; left: Node; right: Node }
-        /** A saved formula or a note field. */
+        /** A saved formula or a number, by its name. */
         | { type: 'name'; name: string }
         /** `modifiersAt` is where the first modifier starts: the breakdown drops the text from there on. */
         | { type: 'group'; args: Arg[]; steps: Step[]; modifiersAt: number | null }
         | { type: 'call'; name: string; args: Arg[] }
         /**
-         * A table of a note, `[[Note#Heading]]` or `[[Note#Heading|2]]`. `target` is what is
+         * A table, `[[Note#Heading]]` or `[[Note#Heading|2]]`. `target` is what is
          * written before the `|`, without the spaces around it, and `column` is the number
          * after it (1 or more), or null. The evaluator asks the request for the table.
          */
@@ -153,7 +153,7 @@ export type Node =
 export interface Rules {
   /** `any`: one critical die is enough. `all`: every die kept shows the largest face, or the smallest. */
   highlight: 'any' | 'all';
-  /** `|avg` on a count of successes ignores the count, instead of failing. */
+  /** An average of a count of successes ignores the count, instead of failing. */
   averageCounts: boolean;
   /** A saved formula, and a die of an average, count toward the limit of dice. */
   countsNames: boolean;

@@ -53,8 +53,8 @@ export type Notation = SelectableNotation | 'narrative';
 
 /**
  * What a row of a table gives for one cell. The text is the cell as the table has it;
- * `formula` is set when the whole cell is an inline code that rolls (`` `dice: 2d6` ``),
- * with the formula inside it and the notation that reads it.
+ * `formula` is set when the program reads the whole cell as a roll of its own, with the
+ * notation that reads it.
  */
 export interface TableCell {
   text: string;
@@ -72,11 +72,11 @@ export interface TableSource {
 
 /** What `resolve` knows about a name. */
 export type Resolved =
-  /** A note field. */
+  /** A number. */
   | number
   /** A saved formula, with its notation already decided. */
   | { formula: string; notation: Notation }
-  /** A saved formula that cannot be used (invalid flags); the text is the reason. */
+  /** A saved formula that cannot be used; the text is the reason. */
   | { error: string };
 
 /**
@@ -91,7 +91,7 @@ export interface Defaults {
 export interface RollRequest {
   /** Which notation reads the formula; the program that calls decides it. */
   notation: Notation;
-  /** Every die shows its average instead of being rolled (`|avg`). */
+  /** Every die shows its average instead of being rolled. */
   average?: boolean;
   /** The count and the faces a die of the Dice Roller notation has when it omits them, also in a saved formula. The other notations never read it. */
   defaults?: Defaults;

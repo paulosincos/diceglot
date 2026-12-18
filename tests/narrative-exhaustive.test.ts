@@ -25,8 +25,8 @@ const SMALL = [...'gaypdbskwfSF1 0oil'];
 
 const FULL = process.env.NARRATIVE_FULL === '1';
 
-/** The plan's expression, as it is written there (`sb` also reads as an `s` and a `b`). */
-const PLAN = /^(?:\d*(?:pro|diff|boo|blk|sb|[GgAaYyPpRrCcBbSsKkWwFf])(?: ?\d*(?:pro|diff|boo|blk|sb|[GgAaYyPpRrCcBbSsKkWwFf]|[Dd]))+|\d+(?:pro|diff|boo|blk|sb|[GgAaYyPpRrCcBbSsKkWwFf]))$/;
+/** The expression of `docs/syntax.md` (`sb` also reads as an `s` and a `b`). */
+const SPEC = /^(?:\d*(?:pro|diff|boo|blk|sb|[GgAaYyPpRrCcBbSsKkWwFf])(?: ?\d*(?:pro|diff|boo|blk|sb|[GgAaYyPpRrCcBbSsKkWwFf]|[Dd]))+|\d+(?:pro|diff|boo|blk|sb|[GgAaYyPpRrCcBbSsKkWwFf]))$/;
 
 const functions = functionsOf({});
 const modifiers = modifiersOf({});
@@ -48,14 +48,14 @@ interface Found {
   /** The text where `isNarrative` and the narrative parser disagree. */
   readerDiffers: string[];
   /** The text where `isNarrative` and the expression of `docs/syntax.md` disagree. */
-  planDiffers: string[];
+  specDiffers: string[];
 }
 
 function search(alphabet: readonly string[], length: number, found: Found): void {
   const visit = (text: string): void => {
     found.texts++;
     const narrative = isNarrative(text);
-    if (narrative !== PLAN.test(text)) found.planDiffers.push(text);
+    if (narrative !== SPEC.test(text)) found.specDiffers.push(text);
     let reads = true;
     try {
       parseNarrative(text);
@@ -77,7 +77,7 @@ function search(alphabet: readonly string[], length: number, found: Found): void
   walk('', length);
 }
 
-const empty = (): Found => ({ texts: 0, narrative: 0, readByNotations: [], readerDiffers: [], planDiffers: [] });
+const empty = (): Found => ({ texts: 0, narrative: 0, readByNotations: [], readerDiffers: [], specDiffers: [] });
 
 /** Every text of the whole alphabet that the run covers, searched once for all the tests. */
 const all = empty();
@@ -102,7 +102,7 @@ test('isNarrative and the narrative reader agree on every one of those texts', (
 });
 
 test('isNarrative is the expression of `docs/syntax.md`, but for a lone sb, which is one die and so needs its number', () => {
-  assert.deepEqual(all.planDiffers, ['sb']);
+  assert.deepEqual(all.specDiffers, ['sb']);
 });
 
 test('a long text that cannot be narrative is refused quickly, whatever its shape', () => {
@@ -116,7 +116,7 @@ test('a long text that cannot be narrative is refused quickly, whatever its shap
   assert.ok(Date.now() - started < 3000, `took ${Date.now() - started} ms`);
 });
 
-test('random texts made of dice, words, spaces and digits: the expression, the plan and the reader agree', () => {
+test('random texts made of dice, words, spaces and digits: the expression and the two readers agree', () => {
   // A small generator with a fixed seed: the same texts every run.
   let seed = 12345;
   const next = (): number => {
@@ -137,6 +137,6 @@ test('random texts made of dice, words, spaces and digits: the expression, the p
     }
     assert.equal(narrative, reads, JSON.stringify(text));
     // The expression of `docs/syntax.md` only differs where `sb` stands alone.
-    if (text !== 'sb') assert.equal(narrative, PLAN.test(text), JSON.stringify(text));
+    if (text !== 'sb') assert.equal(narrative, SPEC.test(text), JSON.stringify(text));
   }
 });

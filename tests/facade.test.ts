@@ -88,7 +88,7 @@ test('a saved formula used by name never gets the suggestion, and a runtime erro
   const saved = names({ ruim: '3d|roll20' });
   const result = roll('ruim', request('roll20', { resolve: saved }));
   assert.ok('error' in result && !('otherNotation' in result));
-  assert.equal(result.error.text, english('error.savedFormula', { name: 'ruim', message: (check('3d', request('roll20')) as { error: { text: string } }).error.text }));
+  assert.equal(result.error.text, english('savedFormula', { name: 'ruim', message: (check('3d', request('roll20')) as { error: { text: string } }).error.text }));
   const runtime = roll('1/0', request('roll20'));
   assert.ok('error' in runtime && !('otherNotation' in runtime));
 });
@@ -117,7 +117,7 @@ test('the Dice Roller notation still gives the same outcome through the facade',
 
 test('an { error } from resolve is a saved formula error in both notations', () => {
   const resolve = (name: string): Resolved | undefined => (name === 'ruim' ? { error: 'Nope.' } : undefined);
-  const expected = english('error.savedFormula', { name: 'ruim', message: 'Nope.' });
+  const expected = english('savedFormula', { name: 'ruim', message: 'Nope.' });
   assert.equal(failed('ruim+1', request('roll20', { resolve })), expected);
   assert.equal(failed('ruim+1', request('diceroller', { resolve })), expected);
 });
@@ -166,15 +166,15 @@ test('Roll20 → Dice Roller: the highlight of the Dice Roller roll enters like 
   // Without a highlight of its own, the other dice of the formula keep theirs.
   assert.equal(rolled('soma+1d20', request('roll20', { resolve: names(saved), random: script(faces(6, 3), faces(20, 20)) })).highlight, 'max');
   const stunt = rolled('stunt+1', request('roll20', { resolve, random: script(faces(6, 4, 2, 4)) }));
-  assert.deepEqual(stunt.notes.map((note) => note.text), [english('result.stuntPoints', { points: 4 })]);
+  assert.deepEqual(stunt.notes.map((note) => note.text), [english('stuntPoints', { points: 4 })]);
   assert.equal(total(stunt), 11);
 });
 
 test('Roll20 → Dice Roller: the average and the errors of the Dice Roller notation pass through', () => {
   const resolve = names({ ...saved, zero: '1/0|diceroller', rotto: '1d|diceroller', nada: '3x|diceroller' });
   assert.equal(total(rolled('soma', request('roll20', { resolve, average: true }))), 4.5);
-  assert.equal(failed('zero', request('roll20', { resolve })), english('error.divZero'));
-  assert.ok(failed('nada', request('roll20', { resolve })).startsWith(english('error.savedFormula', { name: 'nada', message: '' })));
+  assert.equal(failed('zero', request('roll20', { resolve })), english('divZero'));
+  assert.ok(failed('nada', request('roll20', { resolve })).startsWith(english('savedFormula', { name: 'nada', message: '' })));
 });
 
 test('Dice Roller → Roll20: a saved formula of the Roll20 notation comes back as a number', () => {
@@ -191,8 +191,8 @@ test('Dice Roller → Roll20: a list or a text is not a number, and the errors a
     { kind: 'number', value: 3 },
     { kind: 'number', value: 6 },
   ]);
-  assert.ok(failed('quebra+1', request('diceroller', { resolve })).startsWith(english('error.savedFormula', { name: 'quebra', message: '' })));
-  assert.equal(failed('zero+1', request('diceroller', { resolve })), english('error.divZero'));
+  assert.ok(failed('quebra+1', request('diceroller', { resolve })).startsWith(english('savedFormula', { name: 'quebra', message: '' })));
+  assert.equal(failed('zero+1', request('diceroller', { resolve })), english('divZero'));
 });
 
 test('Roll20 → Roll20: a saved formula can give a list, and a number pairs with every result', () => {
@@ -209,7 +209,7 @@ test('Roll20 → Roll20: a saved formula can give a list, and a number pairs wit
 
 test('the cycle a → b → a, across the notations, stops with a self reference', () => {
   const resolve = names(saved);
-  const selfRef = (error: string) => error === english('error.selfRef', { name: 'a' }) || error === english('error.selfRef', { name: 'b' });
+  const selfRef = (error: string) => error === english('selfRef', { name: 'a' }) || error === english('selfRef', { name: 'b' });
   for (const notation of ['roll20', 'diceroller'] as const) {
     for (const name of ['a', 'b']) assert.ok(selfRef(failed(name, request(notation, { resolve }))), `${name} from ${notation}`);
   }
@@ -230,18 +230,18 @@ function chain(first: Notation): Record<string, string> {
 test('ten names across the two notations are fine, and the eleventh is a self reference', () => {
   const resolve = names(chain('diceroller'));
   assert.equal(total(rolled('n2', request('roll20', { resolve }))), 5);
-  assert.equal(failed('n1', request('roll20', { resolve })), english('error.selfRef', { name: 'n11' }));
+  assert.equal(failed('n1', request('roll20', { resolve })), english('selfRef', { name: 'n11' }));
   assert.equal(total(rolled('n3', request('roll20', { resolve }))), 5);
 });
 
 test('the same chain from the Dice Roller notation counts each passage', () => {
   const resolve = names(chain('diceroller'));
   // n11 is the eleventh passage: it is a self reference, as it is from the Roll20 notation.
-  assert.equal(failed('n1', request('diceroller', { resolve })), english('error.selfRef', { name: 'n11' }));
+  assert.equal(failed('n1', request('diceroller', { resolve })), english('selfRef', { name: 'n11' }));
   assert.equal(total(rolled('n2', request('diceroller', { resolve }))), 5);
   // n11 calls n1 again: a loop through both notations.
   const loop = failed('n1', request('diceroller', { resolve: names({ ...chain('diceroller'), n11: 'n1|diceroller' }) }));
-  assert.equal(loop, english('error.selfRef', { name: loop.match(/n\d+/)?.[0] ?? '' }));
+  assert.equal(loop, english('selfRef', { name: loop.match(/n\d+/)?.[0] ?? '' }));
 });
 
 // The dice of both notations count toward the same limit
@@ -252,11 +252,11 @@ test('the limit of dice adds up the dice of the two notations', () => {
   const resolve = names({ dr: '5000d6|diceroller', novo: '5000d6|roll20' });
   // 4999 dice, the name (1) and 5000 dice of the other notation: exactly 10,000.
   assert.equal(total(rolled('4999d1+dr', request('roll20', { resolve, random: always(0) }))), 4999 + 5000);
-  assert.equal(failed('5000d6+dr', request('roll20', { resolve, random: always(0) })), english('error.tooManyDice', { max: 10_000 }));
+  assert.equal(failed('5000d6+dr', request('roll20', { resolve, random: always(0) })), english('tooManyDice', { max: 10_000 }));
   assert.equal(total(rolled('4999d1+novo', request('diceroller', { resolve, random: always(0) }))), 4999 + 5000);
   // The Dice Roller notation does not count the name as a die, so 5000 dice plus `novo` is exactly 10,000 and rolls; one more die is too many.
   assert.equal(total(rolled('5000d6+novo', request('diceroller', { resolve, random: always(0) }))), 5000 + 5000);
-  assert.equal(failed('5001d6+novo', request('diceroller', { resolve, random: always(0) })), english('error.tooManyDice', { max: 10_000 }));
+  assert.equal(failed('5001d6+novo', request('diceroller', { resolve, random: always(0) })), english('tooManyDice', { max: 10_000 }));
   // Each alone is within the limit.
   assert.equal(total(rolled('dr', request('roll20', { resolve, random: always(0) }))), 5000);
   assert.equal(total(rolled('novo', request('diceroller', { resolve, random: always(0) }))), 5000);
@@ -267,13 +267,13 @@ test('the dice of the Dice Roller notation are counted as it draws them, explosi
   // The name (1), one die and its explosion: 3 draws.
   const sixes = always(0.99);
   assert.equal(total(rolled('9997d1+explode', request('roll20', { resolve, random: sixes }))), 9997 + 12);
-  assert.equal(failed('9998d1+explode', request('roll20', { resolve, random: sixes })), english('error.tooManyDice', { max: 10_000 }));
+  assert.equal(failed('9998d1+explode', request('roll20', { resolve, random: sixes })), english('tooManyDice', { max: 10_000 }));
 });
 
 test('two saved formulas that call each other across notations also stop at the limit of dice', () => {
   // Each name counts as a die, so a long chain of names cannot loop forever even when the depth is not what stops it.
   const resolve = names({ muitos: '4000d6+muitos2|roll20', muitos2: '4000d6+muitos3|diceroller', muitos3: '4000d6|roll20' });
-  assert.equal(failed('muitos', request('roll20', { resolve, random: always(0) })), english('error.tooManyDice', { max: 10_000 }));
+  assert.equal(failed('muitos', request('roll20', { resolve, random: always(0) })), english('tooManyDice', { max: 10_000 }));
 });
 
 // The Roll20 notation through the facade: what the first measurement of the tests found loose
@@ -392,16 +392,16 @@ test('among equal dice the first written is kept first, dropped first and sorted
 test('the limit of dice is reached exactly at 10,000, and every saved formula used counts as one', () => {
   const resolve = names({ x: '1+1|roll20' });
   assert.equal(total(roll20('9999d1+x', () => 0, { resolve })), 9999 + 2);
-  assert.equal(failed('10000d1+x', request('roll20', { resolve, random: () => 0 })), english('error.tooManyDice', { max: 10_000 }));
+  assert.equal(failed('10000d1+x', request('roll20', { resolve, random: () => 0 })), english('tooManyDice', { max: 10_000 }));
   assert.equal(total(roll20('10000d1', () => 0)), 10_000);
-  assert.equal(failed('10001d1', request('roll20', { random: () => 0 })), english('error.tooManyDice', { max: 10_000 }));
+  assert.equal(failed('10001d1', request('roll20', { random: () => 0 })), english('tooManyDice', { max: 10_000 }));
 });
 
 test('the Dice Roller notation through the facade reads the fields of the note, and refuses an unknown name', () => {
   const resolve = names({ dex: 3, ataque: '1d20+5|diceroller' });
   assert.equal(total(rolled('dex+1', request('diceroller', { resolve }))), 4);
   assert.equal(total(rolled('ataque+dex', request('diceroller', { resolve, random: script(faces(20, 7)) }))), 15);
-  assert.equal(failed('nada', request('diceroller', { resolve })), english('error.unknownName', { name: 'nada' }));
+  assert.equal(failed('nada', request('diceroller', { resolve })), english('unknownName', { name: 'nada' }));
 });
 
 test('a saved formula that is already in parentheses does not get a second pair', () => {

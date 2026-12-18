@@ -314,7 +314,7 @@ test('a lone F is one Fudge die, and a name that starts with F is still a name',
   assert.equal(p('F+Foo'), '[dF + $Foo]');
 });
 
-test('names: aliases and note fields, not dice', () => {
+test('names: saved formulas and numbers, not dice', () => {
   assert.equal(p('str'), '$str');
   assert.equal(p('1d20+dex'), '[1d20 + $dex]');
   assert.equal(p('dex'), '$dex');

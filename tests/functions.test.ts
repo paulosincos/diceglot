@@ -68,7 +68,7 @@ test('a formula uses the built-in functions when the request has no registry', (
 
 test('a function that is not in the registry of the request is unknown', () => {
   const only = createRegistry([['one', rolling(0, 0, () => 1)]]);
-  assert.throws(() => roll('max(1, 2)', only), { message: english('error.unknownFunction', { name: 'max', pos: 1 }) });
+  assert.throws(() => roll('max(1, 2)', only), { message: english('unknownFunction', { name: 'max', pos: 1 }) });
   assert.deepEqual(roll('one()+1', only).value, number(2));
 });
 
@@ -77,9 +77,9 @@ test('a function that is not in the registry of the request is unknown', () => {
 test('reading a formula does not run the function: an unknown name and a wrong count fail first', () => {
   let ran = 0;
   const probe = withFunctions({ probe: rolling(1, 2, () => ++ran) });
-  assert.throws(() => parse('probe()', probe), { message: english('error.functionArgs', { name: 'probe' }) });
-  assert.throws(() => parse('probe(1, 2, 3)', probe), { message: english('error.functionArgs', { name: 'probe' }) });
-  assert.throws(() => parse('probes(1)', probe), { message: english('error.unknownFunction', { name: 'probes', pos: 1 }) });
+  assert.throws(() => parse('probe()', probe), { message: english('functionArgs', { name: 'probe' }) });
+  assert.throws(() => parse('probe(1, 2, 3)', probe), { message: english('functionArgs', { name: 'probe' }) });
+  assert.throws(() => parse('probes(1)', probe), { message: english('unknownFunction', { name: 'probes', pos: 1 }) });
   assert.doesNotThrow(() => parse('1+probe(1)', probe));
   assert.equal(ran, 0);
   assert.deepEqual(roll('1+probe(1)', probe).value, number(2));
@@ -132,7 +132,7 @@ test('each argument rolled counts as one die toward the limit', () => {
       return 1;
     }),
   });
-  assert.throws(() => roll('many(1)', many), { message: english('error.tooManyDice', { max: 10_000 }) });
+  assert.throws(() => roll('many(1)', many), { message: english('tooManyDice', { max: 10_000 }) });
 });
 
 test('integer rolls the argument, checks the range, and keeps its dice out of the result', () => {
@@ -140,10 +140,10 @@ test('integer rolls the argument, checks the range, and keeps its dice out of th
   const { value, breakdown } = roll('take(1d4+1, 1)', take, { random: script(faces(4, 3)) });
   assert.deepEqual(value, number(4));
   assert.equal(breakdown, 'take([3]+1, 1)');
-  const wrong = { message: english('error.argInteger', { index: 1, name: 'take', min: 2, max: 5 }) };
+  const wrong = { message: english('argInteger', { index: 1, name: 'take', min: 2, max: 5 }) };
   for (const formula of ['take(1, 1)', 'take(6, 1)', 'take(2.5, 1)', 'take(0-3, 1)']) assert.throws(() => roll(formula, take), wrong, formula);
   assert.deepEqual(roll('take(5, 1)', take).value, number(5));
-  assert.throws(() => roll('take(repeat(2, 3), 1)', take), { message: english('error.listHere') });
+  assert.throws(() => roll('take(repeat(2, 3), 1)', take), { message: english('listHere') });
   // With an average, the average is rounded like round(): 2.5 is 3.
   assert.deepEqual(roll('take(1d4, 1)', take, { average: true }).value, number(3));
   assert.throws(() => roll('take(1d4, 1)', take, { random: script(faces(4, 1)) }), wrong);
@@ -160,9 +160,9 @@ test('rollDie draws from the injected source, counts toward the limit and shows 
       return 1;
     }),
   });
-  assert.throws(() => roll('greedy()', greedy, { random: () => 0 }), { message: english('error.tooManyDice', { max: 10_000 }) });
+  assert.throws(() => roll('greedy()', greedy, { random: () => 0 }), { message: english('tooManyDice', { max: 10_000 }) });
   const bad = withFunctions({ bad: rolling(0, 0, (_, ctx) => ctx.rollDie(0)) });
-  assert.throws(() => roll('bad()', bad), { message: english('error.noFaces') });
+  assert.throws(() => roll('bad()', bad), { message: english('noFaces') });
 });
 
 test('ctx.fail and the errors of the arguments come out as they are', () => {
@@ -171,13 +171,13 @@ test('ctx.fail and the errors of the arguments come out as they are', () => {
     () => roll('fails()', fails),
     (e) => e instanceof DiceError && e.message === 'it did not work',
   );
-  assert.throws(() => roll('fails(1/0)', fails), { message: english('error.divZero') });
-  assert.throws(() => roll('fails(nobody)', fails), { message: english('error.unknownName', { name: 'nobody' }) });
+  assert.throws(() => roll('fails(1/0)', fails), { message: english('divZero') });
+  assert.throws(() => roll('fails(nobody)', fails), { message: english('unknownName', { name: 'nobody' }) });
 });
 
 // What a function returns
 
-test('an exception becomes error.functionFailed, and a DiceError is not wrapped', () => {
+test('an exception becomes functionFailed, and a DiceError is not wrapped', () => {
   const broken = withFunctions({
     broken: rolling(0, 0, () => {
       throw new TypeError('x is not a thing');
@@ -190,7 +190,7 @@ test('an exception becomes error.functionFailed, and a DiceError is not wrapped'
   assert.throws(() => roll('text()', broken), { message: 'text: plain text' });
 });
 
-test('a Promise becomes error.functionResult, and a rejection is not left unhandled', async () => {
+test('a Promise becomes functionResult, and a rejection is not left unhandled', async () => {
   const unhandled: unknown[] = [];
   const listener = (reason: unknown) => unhandled.push(reason);
   process.on('unhandledRejection', listener);
@@ -199,8 +199,8 @@ test('a Promise becomes error.functionResult, and a rejection is not left unhand
       later: rolling(0, 0, () => Promise.resolve(3) as never),
       doomed: rolling(0, 0, () => Promise.reject(new Error('late failure')) as never),
     });
-    assert.throws(() => roll('later()', later), { message: english('error.functionResult', { name: 'later' }) });
-    assert.throws(() => roll('doomed()', later), { message: english('error.functionResult', { name: 'doomed' }) });
+    assert.throws(() => roll('later()', later), { message: english('functionResult', { name: 'later' }) });
+    assert.throws(() => roll('doomed()', later), { message: english('functionResult', { name: 'doomed' }) });
     await new Promise((done) => setTimeout(done, 20));
     assert.deepEqual(unhandled, []);
   } finally {
@@ -208,7 +208,7 @@ test('a Promise becomes error.functionResult, and a rejection is not left unhand
   }
 });
 
-test('an invalid return becomes error.functionResult', () => {
+test('an invalid return becomes functionResult', () => {
   const returns = (value: unknown): ReadonlyMap<string, RollFunction> => withFunctions({ bad: rolling(0, 0, () => value as never) });
   const item = { value: number(1), dice: [] };
   const invalid: [string, unknown][] = [
@@ -252,7 +252,7 @@ test('a die the function was given in an earlier roll is not valid in another', 
     }),
   });
   assert.doesNotThrow(() => roll('sneaky(1d6)', sneaky, { random: () => 0 }));
-  assert.throws(() => roll('sneaky(1d6)', sneaky, { random: () => 0 }), { message: english('error.functionResult', { name: 'sneaky' }) });
+  assert.throws(() => roll('sneaky(1d6)', sneaky, { random: () => 0 }), { message: english('functionResult', { name: 'sneaky' }) });
 });
 
 test('a number alone is a result with every die the function rolled, and the automatic highlight', () => {
@@ -313,20 +313,20 @@ test('the notes of a function can be texts or messages, and equal ones come out 
 
 test('a note that is neither a text nor a message is an invalid result', () => {
   const bad = withFunctions({ bad: rolling(0, 0, () => ({ items: [{ value: number(1), dice: [] }], notes: [{ text: 'no code' } as never] })) });
-  assert.throws(() => roll('bad()', bad), { message: english('error.functionResult', { name: 'bad' }) });
+  assert.throws(() => roll('bad()', bad), { message: english('functionResult', { name: 'bad' }) });
 });
 
 test('a text result cannot go into a calculation', () => {
   const words = withFunctions({ words: rolling(0, 0, () => ({ items: [{ value: { kind: 'text', text: 'Yes, but...' }, dice: [] }] })) });
   assert.deepEqual(roll('words()', words).value, { kind: 'text', text: 'Yes, but...' });
   for (const formula of ['words()+1', '1-words()', '-words()', 'floor(words())', '{words()}', 'max(words(), 1)', '(words())d6']) {
-    assert.throws(() => roll(formula, words), { message: english('error.notNumber') }, formula);
+    assert.throws(() => roll(formula, words), { message: english('notNumber') }, formula);
   }
 });
 
 test('a result that is not finite is refused', () => {
   const huge = withFunctions({ huge: rolling(0, 0, () => 1e308) });
-  assert.throws(() => roll('huge()*10', huge), { message: english('error.notFinite') });
+  assert.throws(() => roll('huge()*10', huge), { message: english('notFinite') });
 });
 
 test('a function with the same name as a saved formula lives with it', () => {
@@ -438,8 +438,8 @@ test('each opens a die with its explosions as one part, and leaves out the part 
   const some = rollFormula('each(4d6dl1dl1)', { random: script(faces(6, 5, 1, 2, 6)) });
   assert.deepEqual(listOf(some.value), [number(5), number(6)]);
   assert.equal(some.breakdown, 'each([5, 1d, 2d, 6])');
-  assert.throws(() => rollFormula('each(0d6)'), { message: english('error.needsDice', { name: 'each' }) });
-  assert.throws(() => rollFormula('each(2d6+1)', { random: () => 0 }), { message: english('error.notParts', { name: 'each' }) });
+  assert.throws(() => rollFormula('each(0d6)'), { message: english('needsDice', { name: 'each' }) });
+  assert.throws(() => rollFormula('each(2d6+1)', { random: () => 0 }), { message: english('notParts', { name: 'each' }) });
 });
 
 test('each opens a value, a count and a calculation that has no dice of its own', () => {
@@ -450,11 +450,11 @@ test('each opens a value, a count and a calculation that has no dice of its own'
 });
 
 test('a list is limited to 100 results', () => {
-  assert.throws(() => rollFormula('each(101d6)', { random: () => 0 }), { message: english('error.tooManyResults', { max: 100 }) });
+  assert.throws(() => rollFormula('each(101d6)', { random: () => 0 }), { message: english('tooManyResults', { max: 100 }) });
   assert.equal(listOf(rollFormula('each(100d6)', { random: () => 0 }).value).length, 100);
-  assert.throws(() => rollFormula('repeat(100, repeat(2, 1))'), { message: english('error.tooManyResults', { max: 100 }) });
+  assert.throws(() => rollFormula('repeat(100, repeat(2, 1))'), { message: english('tooManyResults', { max: 100 }) });
   assert.equal(listOf(rollFormula('repeat(100, 1)').value).length, 100);
-  assert.throws(() => rollFormula('repeat(101, 1)'), { message: english('error.argInteger', { index: 1, name: 'repeat', min: 1, max: 100 }) });
+  assert.throws(() => rollFormula('repeat(101, 1)'), { message: english('argInteger', { index: 1, name: 'repeat', min: 1, max: 100 }) });
 });
 
 // The highlight set by functions
@@ -473,11 +473,11 @@ test('in a group, the marks of functions of the kept elements are joined, and a 
   const crit = faces(8, 1).concat(faces(6, 1));
   const failed = rollFormula('{wild(1d8!, 1d6!), 1d6}', { random: script(crit, faces(6, 6)) });
   assert.equal(failed.highlight, 'min');
-  assert.deepEqual(failed.notes.map((note) => note.text), [english('result.criticalFailure')]);
+  assert.deepEqual(failed.notes.map((note) => note.text), [english('criticalFailure')]);
   // The failure is dropped by kh1: the group keeps the plain 6, and only that die counts.
   const dropped = rollFormula('{wild(1d8!, 1d6!), 1d6}kh1', { random: script(crit, faces(6, 6)) });
   assert.equal(dropped.highlight, 'max');
-  assert.deepEqual(dropped.notes.map((note) => note.text), [english('result.criticalFailure')]);
+  assert.deepEqual(dropped.notes.map((note) => note.text), [english('criticalFailure')]);
   const two = rollFormula('{wild(1d8!, 1d6!), wild(1d8!, 1d6!)}', { random: script(crit, faces(8, 5), faces(6, 3)) });
   assert.equal(two.highlight, 'min');
 });
@@ -517,18 +517,18 @@ test('the critical failure counts natural ones of the trait dice, and more than 
 
 test('the critical failure note shows once, even in several tests', () => {
   const { notes, highlight } = rollFormula('repeat(3, wild(1d8!, 1d6!))', { random: () => 0 });
-  assert.deepEqual(notes.map((note) => note.text), [english('result.criticalFailure')]);
+  assert.deepEqual(notes.map((note) => note.text), [english('criticalFailure')]);
   assert.equal(highlight, 'min');
 });
 
 test('wild refuses what is not a trait die and a wild die', () => {
   const zero = { random: () => 0 };
-  assert.throws(() => rollFormula('wild(1d8!, 2d6!)', zero), { message: english('error.oneWildDie', { name: 'wild' }) });
-  assert.throws(() => rollFormula('wild(5, 1d6!)', zero), { message: english('error.needsDice', { name: 'wild' }) });
-  assert.throws(() => rollFormula('wild(1d8!, 5)', zero), { message: english('error.needsDice', { name: 'wild' }) });
-  assert.throws(() => rollFormula('wild(0d8, 1d6)', zero), { message: english('error.needsDice', { name: 'wild' }) });
-  assert.throws(() => rollFormula('wild(1d8+1, 1d6!)', zero), { message: english('error.notParts', { name: 'wild' }) });
-  assert.throws(() => rollFormula('wild(1d8, 1d6+1)', zero), { message: english('error.notParts', { name: 'wild' }) });
+  assert.throws(() => rollFormula('wild(1d8!, 2d6!)', zero), { message: english('oneWildDie', { name: 'wild' }) });
+  assert.throws(() => rollFormula('wild(5, 1d6!)', zero), { message: english('needsDice', { name: 'wild' }) });
+  assert.throws(() => rollFormula('wild(1d8!, 5)', zero), { message: english('needsDice', { name: 'wild' }) });
+  assert.throws(() => rollFormula('wild(0d8, 1d6)', zero), { message: english('needsDice', { name: 'wild' }) });
+  assert.throws(() => rollFormula('wild(1d8+1, 1d6!)', zero), { message: english('notParts', { name: 'wild' }) });
+  assert.throws(() => rollFormula('wild(1d8, 1d6+1)', zero), { message: english('notParts', { name: 'wild' }) });
 });
 
 test('each gives the label of the argument to its results, but not to the dice it opens', () => {
@@ -566,9 +566,9 @@ test('rollDie may use every die of the limit of 10,000 left by the argument, and
     }),
   });
   assert.deepEqual(roll('some(9999)', dice, { random: () => 0 }).value, number(1));
-  assert.throws(() => roll('some(10000)', dice, { random: () => 0 }), { message: english('error.tooManyDice', { max: 10_000 }) });
+  assert.throws(() => roll('some(10000)', dice, { random: () => 0 }), { message: english('tooManyDice', { max: 10_000 }) });
   assert.deepEqual(roll('some(9998)+1d1', dice, { random: () => 0 }).value, number(2));
-  assert.throws(() => roll('some(9999)+1d1', dice, { random: () => 0 }), { message: english('error.tooManyDice', { max: 10_000 }) });
+  assert.throws(() => roll('some(9999)+1d1', dice, { random: () => 0 }), { message: english('tooManyDice', { max: 10_000 }) });
 });
 
 test('a tally is checked entry by entry, and a good one comes back as it is', () => {
@@ -624,5 +624,5 @@ test('the rolls of an argument use the dice of the limit one by one, up to exact
       }),
     });
   assert.deepEqual(roll('times(1)', rollsOf(10_000)).value, number(1));
-  assert.throws(() => roll('times(1)', rollsOf(10_001)), { message: english('error.tooManyDice', { max: 10_000 }) });
+  assert.throws(() => roll('times(1)', rollsOf(10_001)), { message: english('tooManyDice', { max: 10_000 }) });
 });

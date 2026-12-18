@@ -176,7 +176,7 @@ roll('5d6skip6', { notation: 'roll20', modifiers, random: () => draws[at++] });
 A formula of the Roll20 notation can name a table (`1d6+[[Arms#Damage]]`). The evaluator does not wait, so the program gives the tables it has already read, in `request.table`:
 
 - `table(target)` gets what is written before the `|` in the link, such as `Arms#Damage`. It gives a table source, `{ error }` to fail with a text, or `undefined` when the table is not read yet.
-- A table source has `pick(random, column)`. It draws one row with a single use of `random`, and gives the cell: `{ text }`, or `{ text, formula }` when the whole cell is an inline code that rolls.
+- A table source has `pick(random, column)`. It draws one row with a single use of `random`, and gives the cell: `{ text }`, or `{ text, formula }` when the program reads the whole cell as a roll of its own.
 - With no `table` in the request, a formula with a table fails with `noTables`. With `undefined`, it fails with `tableNotLoaded` and the `target`.
 
 A `[[...]]` in a formula is a table or an inline roll (`[[2d6]]`, `[[5+3]]`), and the text inside decides which: [docs/syntax.md](docs/syntax.md#rolagem-inline) has the rule. A program that has to tell them apart, for instance to split a formula at a `|`, asks the package, so there is one rule:

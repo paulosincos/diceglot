@@ -263,7 +263,7 @@ test('the symbols and the failure are read as a count, and a count is one step',
 
 // The external modifiers are read as the notation says
 
-test('khx and top are read as the plan says, and the reading of the notation does not change with them', () => {
+test('khx and top are read by the names of the registry, and the reading of the notation does not change with them', () => {
   assert.deepEqual(stepsOf('4d6khx'), ['khx']);
   assert.deepEqual(stepsOf('4d6khtop'), ['keep', 'top']);
   assert.deepEqual(stepsOf('4d6topkh1'), ['keep', 'top']);
@@ -278,8 +278,8 @@ test('khx and top are read as the plan says, and the reading of the notation doe
   }
   assert.deepEqual(stepsOf('4d6khd1'), ['keep', 'drop']);
   // Without the external modifier the same text is an error, as it was.
-  assert.throws(() => parse('4d6khx', BUILT_IN, plain), { message: english('error.unknownModifier', { name: 'x', pos: 6 }) });
-  assert.throws(() => parse('4d6topkh1', BUILT_IN, plain), { message: english('error.unknownModifier', { name: 'topkh1', pos: 4 }) });
+  assert.throws(() => parse('4d6khx', BUILT_IN, plain), { message: english('unknownModifier', { name: 'x', pos: 6 }) });
+  assert.throws(() => parse('4d6topkh1', BUILT_IN, plain), { message: english('unknownModifier', { name: 'topkh1', pos: 4 }) });
 });
 
 test('an external modifier is written in any case, and the notation keeps its own reading of it', () => {
@@ -326,41 +326,41 @@ test('what an external modifier takes after its name', () => {
     ],
   );
   // `nothing` does not read a number: the 3 is left over, and nothing can start with it.
-  assert.throws(() => run('2d6nothing3'), { message: english('error.unknownModifier', { name: '3', pos: 11 }) });
-  assert.throws(() => run('2d6must'), { message: english('error.conditionNumber', { condition: 'must' }) });
-  assert.throws(() => run('2d6must>'), { message: english('error.conditionNumber', { condition: '>' }) });
-  assert.throws(() => rollFormula('2d6topn', { modifiers }), { message: english('error.conditionNumber', { condition: 'topn' }) });
+  assert.throws(() => run('2d6nothing3'), { message: english('unknownModifier', { name: '3', pos: 11 }) });
+  assert.throws(() => run('2d6must'), { message: english('conditionNumber', { condition: 'must' }) });
+  assert.throws(() => run('2d6must>'), { message: english('conditionNumber', { condition: '>' }) });
+  assert.throws(() => rollFormula('2d6topn', { modifiers }), { message: english('conditionNumber', { condition: 'topn' }) });
   assert.deepEqual(rollFormula('2d6topn1', { modifiers, random: script(faces(6, 2, 5)) }).value, number(5));
 });
 
 test('an external modifier works after a group, unless it says it does not', () => {
   assert.deepEqual(roll('{2d6, 1d8}top', { random: script(faces(6, 2, 5), faces(8, 3)) }).value, number(7));
-  const refused = { message: english('error.modifierGroup', { name: 'diceonly' }) };
+  const refused = { message: english('modifierGroup', { name: 'diceonly' }) };
   assert.throws(() => roll('{2d6, 1d8}diceonly'), refused);
   assert.throws(() => roll('{2d6}diceonly'), refused);
   // It is a failure of the reading, so a check finds it too.
   assert.deepEqual(check('{2d6}diceonly', { notation: 'roll20', modifiers }), { error: message('modifierGroup', { name: 'diceonly' }) });
   assert.deepEqual(check('2d6diceonly', { notation: 'roll20', modifiers }), { ok: true, end: 11 });
   // A modifier that only a die has is still unknown after a group, with or without external ones.
-  assert.throws(() => roll('{2d6}r'), { message: english('error.unknownModifier', { name: 'r', pos: 6 }) });
+  assert.throws(() => roll('{2d6}r'), { message: english('unknownModifier', { name: 'r', pos: 6 }) });
 });
 
 test('a request without a registry reads only the modifiers of the notation, and the check uses the one of the request', () => {
-  assert.throws(() => rollFormula('4d6top'), { message: english('error.unknownModifier', { name: 'top', pos: 4 }) });
+  assert.throws(() => rollFormula('4d6top'), { message: english('unknownModifier', { name: 'top', pos: 4 }) });
   assert.deepEqual(check('4d6top', { notation: 'roll20', modifiers }), { ok: true, end: 6 });
   const failed = check('4d6top', { notation: 'roll20' });
   assert.ok('error' in failed);
 });
 
 test('the Dice Roller notation does not use the registry: top stays unknown', () => {
-  assert.throws(() => roll('4d6top', {}, 'diceroller'), { message: english('error.unknownModifier', { name: 'top', pos: 4 }) });
+  assert.throws(() => roll('4d6top', {}, 'diceroller'), { message: english('unknownModifier', { name: 'top', pos: 4 }) });
   assert.deepEqual(roll('4d6kh3', { random: seeded(4) }, 'diceroller'), roll('4d6k3', { random: seeded(4) }, 'diceroller'));
 });
 
 test('a saved formula is read with the registry of the request', () => {
   const resolve = (name: string) => (name === 'ataque' ? { formula: '4d6top3', notation: 'roll20' as const } : undefined);
   assert.deepEqual(roll('ataque+1', { resolve, random: seeded(5) }).value, roll('4d6kh3+1', { random: seeded(5) }).value);
-  assert.throws(() => rollFormula('ataque+1', { resolve }), { message: english('error.savedFormula', { name: 'ataque', message: english('error.unknownModifier', { name: 'top3', pos: 4 }) }) });
+  assert.throws(() => rollFormula('ataque+1', { resolve }), { message: english('savedFormula', { name: 'ataque', message: english('unknownModifier', { name: 'top3', pos: 4 }) }) });
 });
 
 // An external modifier gives what kh gives
@@ -499,7 +499,7 @@ test('reroll replaces the whole value of a die that adds its explosions', () => 
 });
 
 test('every draw of a reroll counts toward the limit of dice', () => {
-  const tooMany = { message: english('error.tooManyDice', { max: 10_000 }) };
+  const tooMany = { message: english('tooManyDice', { max: 10_000 }) };
   assert.doesNotThrow(() => rollWith(MODIFIERS, '5000d6again', { random: () => 0.5 }));
   assert.throws(() => rollWith(MODIFIERS, '5001d6again', { random: () => 0.5 }), tooMany);
   // A reroll of a die that is not drawn again (a value that the test refuses) costs nothing.
@@ -576,7 +576,7 @@ test('a score of an average counts only when the modifier asks for it', () => {
 });
 
 test('a score that is not a number, is infinite, or throws is a failure of the modifier', () => {
-  const invalid = { message: english('error.functionResult', { name: 'x' }) };
+  const invalid = { message: english('functionResult', { name: 'x' }) };
   for (const bad of [NaN, Infinity, -Infinity, '3', null, undefined]) {
     assert.throws(() => rollWith([['x', modifier((dice) => dice.score(() => bad as number))]], '2d6x', { random: () => 0.5 }), invalid, String(bad));
   }
@@ -598,7 +598,7 @@ test('a score that is not a number, is infinite, or throws is a failure of the m
 // In a group
 
 test('reroll and score after a group are errors of the modifier, and fail reaches the user', () => {
-  const refused = (name: string) => ({ message: english('error.modifierGroup', { name }) });
+  const refused = (name: string) => ({ message: english('modifierGroup', { name }) });
   const entries: [string, DiceModifier][] = [
     ['again', modifier(drawAgain)],
     ['pts', modifier((dice) => dice.score((value) => value))],
@@ -701,12 +701,12 @@ test('an exception in apply becomes a failure of the modifier, and a DiceError i
     'already readable',
   );
   // An error of the formula in the target comes out as it is.
-  assert.equal(failureOf(() => undefined, '3d6x>(1/0)'), english('error.divZero'));
-  assert.equal(failureOf(() => undefined, '3d6x>(nobody)'), english('error.unknownName', { name: 'nobody' }));
-  assert.equal(failureOf(() => undefined, '3d6x>(repeat(2, 1))'), english('error.listHere'));
+  assert.equal(failureOf(() => undefined, '3d6x>(1/0)'), english('divZero'));
+  assert.equal(failureOf(() => undefined, '3d6x>(nobody)'), english('unknownName', { name: 'nobody' }));
+  assert.equal(failureOf(() => undefined, '3d6x>(repeat(2, 1))'), english('listHere'));
 });
 
-test('a Promise becomes error.functionResult, and a rejection is not left unhandled', async () => {
+test('a Promise becomes functionResult, and a rejection is not left unhandled', async () => {
   const unhandled: unknown[] = [];
   const listener = (reason: unknown) => unhandled.push(reason);
   process.on('unhandledRejection', listener);
@@ -717,8 +717,8 @@ test('a Promise becomes error.functionResult, and a rejection is not left unhand
       ['later', later],
       ['doomed', doomed],
     ];
-    assert.throws(() => rollWith(entries, '2d6later'), { message: english('error.functionResult', { name: 'later' }) });
-    assert.throws(() => rollWith(entries, '2d6doomed'), { message: english('error.functionResult', { name: 'doomed' }) });
+    assert.throws(() => rollWith(entries, '2d6later'), { message: english('functionResult', { name: 'later' }) });
+    assert.throws(() => rollWith(entries, '2d6doomed'), { message: english('functionResult', { name: 'doomed' }) });
     await new Promise((done) => setTimeout(done, 20));
     assert.deepEqual(unhandled, []);
   } finally {

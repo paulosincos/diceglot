@@ -34,7 +34,7 @@ export function addHiddenSnippet(scope: Scope, start: number, end: number): void
   scope.snippets.push({ start, end, text: () => '' });
 }
 
-/** A node shown as a number: a note field, or a saved formula with nothing rolled in it. */
+/** A node shown as a number: the number of a name, or a saved formula with nothing rolled in it. */
 export function addNumberSnippet(scope: Scope, node: Span, value: number): void {
   scope.snippets.push({ start: node.start, end: node.end, text: () => formatNumber(value) });
 }
