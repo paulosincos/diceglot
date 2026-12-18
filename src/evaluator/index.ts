@@ -24,12 +24,12 @@ import { rollInline } from './inline.ts';
 import { rollSaved } from './saved.ts';
 import { rollSymbols } from './symbols.ts';
 import { rollTable } from './tables.ts';
-import { MAX_DICE, MAX_NAME_DEPTH, MAX_RESULTS } from './types.ts';
+import { MAX_DICE, MAX_NAME_DEPTH, MAX_NAMES, MAX_RESULTS } from './types.ts';
 import type { EvalRequest, Evaluated, Pool, ReadCell, ReadFormula, Run, Scope } from './types.ts';
 import { arith, numberValue, numeric, plainNumber } from './values.ts';
 
 export { functionsOf } from './calls.ts';
-export { MAX_DICE, MAX_NAME_DEPTH, MAX_RESULTS } from './types.ts';
+export { MAX_DICE, MAX_NAME_DEPTH, MAX_NAMES, MAX_RESULTS } from './types.ts';
 export type { EvalRequest, ReadCell, ReadFormula } from './types.ts';
 
 /** `alone`: nothing around the node needs it to be a single value, so a saved formula needs no parentheses. */
@@ -118,6 +118,7 @@ function rollName(node: Extract<Node, { type: 'name' }>, scope: Scope, alone: bo
   if ('error' in found) throw new DiceError(message('savedFormula', { name: node.name, message: textMessage(found.error) }));
 
   if (run.nameDepth >= MAX_NAME_DEPTH) throw new DiceError(message('selfRef', { name: node.name }));
+  if (++run.names > MAX_NAMES) throw new DiceError(message('tooManyNames', { max: MAX_NAMES }));
   // Where the rules say so, each saved formula used counts as one die.
   if (rules.countsNames && ++run.rolled > MAX_DICE) throw new DiceError(message('tooManyDice', { max: MAX_DICE }));
 
@@ -154,6 +155,7 @@ export function evaluateFormula(formula: Formula, text: string, request: EvalReq
     readCell,
     evaluate,
     rolled: 0,
+    names: 0,
     notes: [],
     nameDepth: 0,
     notLoaded: null,

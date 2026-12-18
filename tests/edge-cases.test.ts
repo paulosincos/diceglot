@@ -74,3 +74,46 @@ test('the column of a table goes up to the largest number of a formula', () => {
   assert.deepEqual(rolled('[[A|1000000000]]', { table }).value, { kind: 'text', text: 'column 1000000000' });
   assert.equal(failed('[[A|1000000001]]', { table }), 'tableShape');
 });
+
+// Saved formulas used in one roll
+
+/** `n0` is six times `n1`, and so on down to `n8`, which is the number 1: 6^8 uses if nothing stops it. */
+const fanOut = (notation: 'roll20' | 'diceroller'): NonNullable<RollRequest['resolve']> => (name) => {
+  const k = Number(/^n(\d+)$/.exec(name)?.[1]);
+  if (Number.isNaN(k)) return undefined;
+  return k >= 8 ? 1 : { formula: Array(6).fill(`n${k + 1}`).join('+'), notation };
+};
+
+test('a saved formula that fans out is stopped by the limit of saved formulas', () => {
+  // In Dice Roller notation the names are not dice, so only the limit of names stops it.
+  assert.equal(failed('n0', { notation: 'diceroller', resolve: fanOut('diceroller') }), 'tooManyNames');
+  // In Roll20 notation a name is also a die, but the names pass 1,000 long before the dice pass 10,000.
+  assert.equal(failed('n0', { resolve: fanOut('roll20') }), 'tooManyNames');
+});
+
+/** `a` is 1, `b` is 19 uses of `a`. A formula of 50 uses of `b` uses 50 + 50 * 19 = 1,000 saved formulas. */
+const chain: NonNullable<RollRequest['resolve']> = (name) => {
+  if (name === 'a') return { formula: '1', notation: 'diceroller' };
+  if (name === 'b') return { formula: Array(19).fill('a').join('+'), notation: 'diceroller' };
+  return undefined;
+};
+
+test('a roll may use 1,000 saved formulas, and not 1,001', () => {
+  const fifty = Array(50).fill('b').join('+');
+  const request = { notation: 'diceroller' as const, resolve: chain };
+  const ok = roll(fifty, request);
+  assert.ok(!('error' in ok));
+  assert.deepEqual(ok.outcome.value, { kind: 'number', value: 950 });
+  assert.equal(failed(`${fifty}+a`, request), 'tooManyNames');
+});
+
+test('a table cell that is a formula counts as a saved formula', () => {
+  // A cell of `T` is ten links to `U`, and a cell of `U` is 1: a link to `T` rolls 11 cells.
+  const table: RollRequest['table'] = (target) => ({
+    pick: () => (target === 'T' ? { text: 'x', formula: { formula: Array(10).fill('[[U]]').join('+'), notation: 'roll20' } } : { text: '1', formula: { formula: '1', notation: 'roll20' } }),
+  });
+  const links = (name: string, n: number): string => Array(n).fill(`[[${name}]]`).join('+');
+  // 90 cells of `T` and 10 of `U` are exactly 1,000 cells.
+  assert.ok(!('error' in roll(`${links('T', 90)}+${links('U', 10)}`, { notation: 'roll20', table })));
+  assert.equal(failed(`${links('T', 90)}+${links('U', 11)}`, { table }), 'tooManyNames');
+});

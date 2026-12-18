@@ -16,7 +16,7 @@ import { DiceError } from '../errors.ts';
 import { formatNumber } from '../format.ts';
 import type { TableCell } from '../types.ts';
 import { rollSaved } from './saved.ts';
-import { MAX_DICE, MAX_NAME_DEPTH } from './types.ts';
+import { MAX_DICE, MAX_NAME_DEPTH, MAX_NAMES } from './types.ts';
 import type { Evaluated, Scope } from './types.ts';
 import { plainNumber } from './values.ts';
 
@@ -97,6 +97,7 @@ function inCell(e: unknown, target: string, scope: Scope): unknown {
 
 /** Rolls the formula of a cell: read, and rolled as a saved formula in place of the table. */
 function rollCell(read: () => Formula, source: string, node: TableNode, scope: Scope, alone: boolean): Evaluated {
+  if (++scope.run.names > MAX_NAMES) throw new DiceError(message('tooManyNames', { max: MAX_NAMES }));
   try {
     return rollSaved(read(), source, node, scope, alone);
   } catch (e) {

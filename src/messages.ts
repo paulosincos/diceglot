@@ -31,6 +31,7 @@ export interface MessageVars {
   /** A message inside another one: the saved formula that failed, and why. */
   savedFormula: { name: string; message: DiceMessage };
   tooManyDice: { max: number };
+  tooManyNames: { max: number };
   noFaces: Record<string, never>;
   faceTooLarge: Record<string, never>;
   missing: { close: string };
@@ -105,6 +106,7 @@ const TEXTS: { [C in MessageCode]: string } = {
   selfRef: '"{name}" refers to itself.',
   savedFormula: 'Saved formula "{name}": {message}',
   tooManyDice: 'That is more than {max} dice.',
+  tooManyNames: 'That uses saved formulas more than {max} times.',
   noFaces: 'A die needs at least one face.',
   faceTooLarge: 'A face is too large.',
   missing: 'Missing "{close}".',

@@ -245,7 +245,7 @@ wild(3d4!, 1d6!)+2        →  5, 4, 7       o +2 vale para cada um
 3. **Uma fórmula do Roll20:** a célula inteira é lida sem sobrar texto, tem pelo menos um dado, uma tabela ou uma função, e todos os nomes dela são conhecidos. `2d6+3` é fórmula. `Espada`, `ataque`, `2d6 goblins` e `2d6+forca` (com `forca` desconhecido) não são.
 4. **Qualquer outra coisa é texto.** Vale sozinha, em `repeat` e numa fórmula salva usada sozinha. Numa conta, num grupo, em `max` ou em `min`, dá `notNumber`.
 
-- **Uma fórmula na célula** se comporta como uma fórmula salva: os dados dela entram na fórmula, ela conta no limite de nomes dentro de nomes e aparece entre parênteses se for uma conta. O destaque é o dos dados dela.
+- **Uma fórmula na célula** se comporta como uma fórmula salva: os dados dela entram na fórmula, ela conta no limite de nomes dentro de nomes e no de fórmulas salvas usadas numa rolagem, e aparece entre parênteses se for uma conta. O destaque é o dos dados dela.
 - **Um erro dentro dela** vem como `tableCell`, com o nome da tabela e o erro. Quando a célula leva a outra, vale a tabela em que o erro aconteceu.
 - **Uma célula que cita um nome desconhecido é texto,** e uma fórmula só de nome (`ataque`) também.
 - **Os nomes e os links da célula** são procurados como os da fórmula: pelo mesmo `resolve` e pelo mesmo `table`.
@@ -372,6 +372,7 @@ Num grupo que compara **totais**, a marca `*` ou `-` só aparece quando o elemen
 | tamanho da fórmula (nas notações Roll20 e Dice Roller) | 1.000 caracteres | `tooLong` |
 | expressões dentro de expressões, contando os sinais (nas notações Roll20 e Dice Roller) | 100 | `tooDeep` |
 | nomes dentro de nomes, e células de tabela que são fórmulas | 10 | `selfRef` |
+| fórmulas salvas usadas numa rolagem, e células de tabela que são fórmulas | 1.000 | `tooManyNames` |
 | número escrito | 1.000.000.000 | `tooLarge` |
 
 Um resultado que não é um número finito dá `notFinite`.
