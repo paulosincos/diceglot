@@ -1,6 +1,6 @@
 {
   "name": "diceglot",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Dice notation parsers and one evaluator: the Roll20 notation, the Dice Roller notation and narrative dice, with typed errors and registries for functions and modifiers.",
   "keywords": [
     "dice",
