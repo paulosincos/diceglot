@@ -1,23 +1,54 @@
 {
-  "name": "dice-parsers",
-  "version": "0.0.0",
-  "description": "Dice notation parsers and one evaluator: the Roll20 notation and the Dice Roller notation, with typed errors and registries for functions and modifiers.",
-  "private": true,
-  "type": "module",
-  "main": "src/index.ts",
-  "types": "src/index.ts",
+  "name": "diceglot",
+  "version": "0.1.0",
+  "description": "Dice notation parsers and one evaluator: the Roll20 notation, the Dice Roller notation and narrative dice, with typed errors and registries for functions and modifiers.",
+  "keywords": [
+    "dice",
+    "dice-notation",
+    "dice-roller",
+    "parser",
+    "roll20",
+    "genesys",
+    "savage-worlds",
+    "rpg",
+    "ttrpg"
+  ],
+  "homepage": "https://github.com/paulosincos/diceglot#readme",
+  "bugs": "https://github.com/paulosincos/diceglot/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/paulosincos/diceglot.git"
+  },
   "license": "MIT",
+  "author": "paulosincos",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "docs"
+  ],
   "scripts": {
     "check": "tsc --noEmit",
+    "lint": "eslint .",
     "build": "node build.mjs",
-    "test": "node --test \"tests/*.test.ts\""
+    "test": "node --test \"tests/*.test.ts\"",
+    "prepack": "npm run build"
   },
   "devDependencies": {
-    "@types/node": "^16.11.6",
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.18.0",
     "esbuild": "0.17.3",
-    "typescript": "5.6.3"
-  },
-  "engines": {
-    "node": ">=22.18"
+    "eslint": "^9.39.5",
+    "typescript": "5.6.3",
+    "typescript-eslint": "^8.70.0"
   }
 }

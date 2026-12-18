@@ -1,0 +1,60 @@
+# Publishes to npm when a GitHub release is published. The tag of the release
+# is `v` plus the version in package.json, such as v0.1.0.
+#
+# There is no npm token: npm trusts this workflow (trusted publishing), by the
+# name of this file. Renaming it means setting it up again on npmjs.com.
+name: Publish
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  # Trusted publishing signs in with it.
+  id-token: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      - name: Check the tag, and whether the version is on npm already
+        id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "Tag '$TAG' does not match the version '$VERSION' in package.json." >&2
+            exit 1
+          fi
+          if [ -n "$(npm view "diceglot@$VERSION" version 2>/dev/null)" ]; then
+            echo "diceglot@$VERSION is on npm already; nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+          # A pre-release such as 1.0.0-beta.1 must not become `latest`.
+          case "$VERSION" in
+            *-*) echo "dist-tag=next" >> "$GITHUB_OUTPUT" ;;
+            *) echo "dist-tag=latest" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - if: steps.version.outputs.skip != 'true'
+        run: npm ci
+      - if: steps.version.outputs.skip != 'true'
+        run: npm run lint
+      - if: steps.version.outputs.skip != 'true'
+        run: npm test
+      # `prepack` builds `dist/` first.
+      - if: steps.version.outputs.skip != 'true'
+        run: npm publish --tag "${{ steps.version.outputs.dist-tag }}"

@@ -1,19 +1,16 @@
-// Builds `dist/`: the package as a program outside this repository can use it.
-// Node refuses to run TypeScript that sits inside `node_modules`, so what is
-// published is JavaScript (one ESM file), the type declarations, and a
-// `package.json` that points to both.
+// Builds `dist/`, what is published. Node refuses to run TypeScript that sits
+// inside `node_modules`, so it holds JavaScript (one ESM file) and the type
+// declarations.
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 const here = import.meta.dirname;
 const dist = join(here, 'dist');
-const source = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
 
 rmSync(dist, { recursive: true, force: true });
-mkdirSync(dist, { recursive: true });
 
 await build({
   entryPoints: [join(here, 'src', 'index.ts')],
@@ -24,21 +21,15 @@ await build({
   logLevel: 'info',
 });
 
-// `npx` is not used: it is not found the same way on every system. The imports in
-// the `.d.ts` files keep their `.ts` ending, which TypeScript reads.
+// `npx` is not used: it is not found the same way on every system.
 const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 execFileSync(process.execPath, [tsc, '--project', join(here, 'tsconfig.json'), '--noEmit', 'false', '--declaration', '--emitDeclarationOnly', '--outDir', dist], { stdio: 'inherit' });
 
-const published = {
-  name: source.name,
-  version: source.version,
-  description: source.description,
-  private: source.private,
-  type: 'module',
-  main: 'index.js',
-  types: 'index.d.ts',
-  license: source.license,
-};
-writeFileSync(join(dist, 'package.json'), `${JSON.stringify(published, null, 2)}\n`);
-for (const file of ['LICENSE', 'README.md']) copyFileSync(join(here, file), join(dist, file));
+// The declarations keep the `.ts` ending of the imports of the source. In a
+// published package the ending is `.js`, which every module resolution reads.
+for (const file of readdirSync(dist, { recursive: true })) {
+  if (!file.endsWith('.d.ts')) continue;
+  const path = join(dist, file);
+  writeFileSync(path, readFileSync(path, 'utf8').replace(/(['"])(\.{1,2}\/[^'"\n]+)\.ts\1/g, '$1$2.js$1'));
+}
 console.log('dist/ is ready.');

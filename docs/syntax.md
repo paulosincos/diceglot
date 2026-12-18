@@ -71,7 +71,7 @@ Depois da fórmula pode vir um texto, como no Roll20: `1d20+5 Iniciativa`. Ele n
   - um dado (`d4`, `2d6`, `d%`, `dF`);
   - um modificador com número (`kh3`, `r<2`), ou `kh`, `kl`, `dh`, `dl`, `ro` e `mt` sozinhos.
 - **Numa fórmula salva,** o texto é descartado quando ela é usada por nome.
-- **Limites que vêm do plugin,** antes do motor: num código inline, um texto com `|`, `](`, `#palavra` ou `dv(` corta a fórmula ou faz o código ser ignorado. O mesmo vale para rótulos. O `|` e o `#` dentro de um `[[...]]` fechado, tabela ou [rolagem inline](#rolagem-inline), não contam.
+- **Limites que vêm do plugin Flex Dice Roller,** antes do motor: num código inline, um texto com `|`, `](`, `#palavra` ou `dv(` corta a fórmula ou faz o código ser ignorado. O mesmo vale para rótulos. O `|` e o `#` dentro de um `[[...]]` fechado, tabela ou [rolagem inline](#rolagem-inline), não contam.
 
 Como expressão regular, com as flags `iu`:
 
@@ -279,9 +279,9 @@ Um `[[...]]` fechado é **rolagem** quando o texto de dentro:
 Todo o resto continua [tabela](#tabelas): `[[Armas]]`, `[[2026-12-16]]`, `[[5]]`, `[[dex]]`, `[[Armas + Escudos]]`, e também `[[-5]]`, `[[1-3]]`, `[[10/12]]`, `[[{1,2}kh1]]` e `[[1d6 fogo]]`, em que o texto de dentro não é uma rolagem. Um `|` ou um `#` dentro faz a tabela: `[[1d6|1]]` é a coluna 1 da nota `1d6`, e é assim que se lê uma nota com esse nome.
 
 - **Muda de sentido** uma nota cujo nome já é uma fórmula com dado, ou uma conta de `+ * % **`: `[[d20]]`, `[[1d6]]`, `[[2d6+3]]`, `[[5+3]]`, `[[2*3]]`, `[[3%2]]`, `[[max(1,2)]]`. Antes eram a tabela da nota com esse nome.
-- **A regra é uma só.** O pacote exporta `isInlineRoll(texto)`, que decide por um texto, e `findLinks(texto)`, que acha os `[[...]]` fechados e diz se cada um é rolagem ou tabela. O plugin usa as duas. Quem passa `functions` ou `modifiers` no pedido decide com os dele.
+- **A regra é uma só.** O pacote exporta `isInlineRoll(texto)`, que decide por um texto, e `findLinks(texto)`, que acha os `[[...]]` fechados e diz se cada um é rolagem ou tabela. O plugin Flex Dice Roller usa as duas. Quem passa `functions` ou `modifiers` no pedido decide com os dele.
 - **Colchetes** são contados até se fecharem: `[[1d6[fire]]]` e `[[ 3d6>[[1+3]] ]]` fecham no fim. `[[fogo] 1d6` e `1d6 [[fogo]` continuam rótulos, porque não fecham.
-- **No plugin,** `dice: [[2d6]]` rola, e `dice: [[2d6]]|avg` rola com a flag `avg`. Uma coluna depois do link é tabela: `dice: [[2d6]]|2` é a coluna 2 da nota `2d6`. Um `|` dentro de qualquer `[[...]]` fechado não separa flags.
+- **No plugin Flex Dice Roller,** `dice: [[2d6]]` rola, e `dice: [[2d6]]|avg` rola com a flag `avg`. Uma coluna depois do link é tabela: `dice: [[2d6]]|2` é a coluna 2 da nota `2d6`. Um `|` dentro de qualquer `[[...]]` fechado não separa flags.
 
 ### O que vale
 
@@ -414,8 +414,8 @@ palavra = pro|diff|boo|blk|sb
 ```
 
 - **A fórmula não pode começar pela letra `d`**, como no Dice Roller. `1dS`, `4dF` e `3d` são dados comuns, e `d` é um nome.
-- **Nenhuma fórmula que o Roll20 ou o Dice Roller leem hoje vira narrativa.** Isso foi conferido com todos os textos de até 4 caracteres do alfabeto acima, mais `d`, `o`, `i`, `l`, dígitos e espaço (`tests/narrative-exhaustive.test.ts`, com `NARRATIVE_FULL=1`). A única diferença é que um nome (`cab`, `gd`) também tem a forma de dados narrativos: quem escolhe é o programa que usa o pacote. No plugin, **o nome vence**: se a fórmula inteira é uma só palavra e é uma fórmula salva ou um campo numérico da nota, ela é um nome.
-- **No plugin, um marcador também vence:** `2g1y|roll20` é lida pelo Roll20 e dá erro.
+- **Nenhuma fórmula que o Roll20 ou o Dice Roller leem hoje vira narrativa.** Isso foi conferido com todos os textos de até 4 caracteres do alfabeto acima, mais `d`, `o`, `i`, `l`, dígitos e espaço (`tests/narrative-exhaustive.test.ts`, com `NARRATIVE_FULL=1`). A única diferença é que um nome (`cab`, `gd`) também tem a forma de dados narrativos: quem escolhe é o programa que usa o pacote. No plugin Flex Dice Roller, **o nome vence**: se a fórmula inteira é uma só palavra e é uma fórmula salva ou um campo numérico da nota, ela é um nome.
+- **No plugin Flex Dice Roller, um marcador também vence:** `2g1y|roll20` é lida pelo Roll20 e dá erro.
 
 Uma diferença proposital do Dice Roller: lá, um defeito transforma `diff` em proficiência. Aqui, `diff` é dificuldade, como diz a documentação dele.
 
@@ -553,7 +553,7 @@ Antes de acrescentar sintaxe, teste a escrita na [página de referência](https:
 | vários `f`: `3d6>3f1f2` | corta |
 | tipos misturados: `{1d6, 5}kh1`, `4d6>3+1d6`, `{5}>3` | recusa |
 | sinal antes de parênteses ou de outro sinal, espaço antes de `(`: `-(1d6)`, `--1`, `floor (5.5)` | recusa |
-| flags depois de `\|` | são do plugin e nunca chegam ao motor |
+| flags depois de `\|` | são do plugin Flex Dice Roller e nunca chegam ao motor |
 
 "Corta" quer dizer que ele rola só o começo e descarta o resto em silêncio. Isso não é um recurso documentado, e sim o que acontece com uma escrita inválida.
 

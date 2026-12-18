@@ -1,9 +1,15 @@
-# dice-parsers
+# diceglot
 
-Dice notation parsers and one evaluator. Nothing here needs a browser, Node or any other package.
+A dice engine that speaks more than one notation: Roll20, Dice Roller and narrative dice (Genesys and Star Wars). Each notation has its own parser, and one evaluator rolls them all. Nothing here needs a browser, Node or any other package.
+
+```sh
+npm install diceglot
+```
+
+It is an ES module, with its TypeScript types.
 
 ```ts
-import { check, roll } from 'dice-parsers';
+import { check, roll } from 'diceglot';
 
 check('2d6+3', { notation: 'roll20' }); // { ok: true, end: 5 }
 
@@ -52,7 +58,7 @@ The request says how to roll. Only `notation` is required:
 Nothing chooses the notation for you. A program that wants narrative dice to work with any other notation asks `isNarrative(formula)` first:
 
 ```ts
-import { isNarrative, roll } from 'dice-parsers';
+import { isNarrative, roll } from 'diceglot';
 
 const formula = '2g1y1p';
 const result = roll(formula, { notation: isNarrative(formula) ? 'narrative' : 'roll20' });
@@ -65,7 +71,7 @@ A narrative result is a tally: `{ kind: 'tally', items: [{ symbol: 'success', co
 A name in a formula is looked up with `resolve`. It gives a number, a saved formula with the notation that reads it, or an error text:
 
 ```ts
-import { roll } from 'dice-parsers';
+import { roll } from 'diceglot';
 
 const resolve = (name) => {
   if (name === 'dex') return 2;
@@ -80,7 +86,7 @@ roll('attack+dex', { notation: 'roll20', resolve });
 Every failure is a `DiceMessage`: a `code`, the `vars` that go with it, and the complete English `text`. A program can show `text` as it is, or write its own text for each `code`. The `notes` of an outcome are messages too.
 
 ```ts
-import { roll } from 'dice-parsers';
+import { roll } from 'diceglot';
 
 roll('1d6+', { notation: 'roll20' });
 // { error: { code: 'endsEarly', vars: {}, text: 'The formula ends too early.' } }
@@ -100,7 +106,7 @@ roll('1dS', { notation: 'roll20' });
 A function is called in a formula as `name(...)`. A registry holds them by name. `createRegistry` takes a list of `[name, function]` pairs:
 
 ```ts
-import { createRegistry, roll } from 'dice-parsers';
+import { createRegistry, roll } from 'diceglot';
 
 const functions = createRegistry([
   // A calculation on a number: it applies to each result.
@@ -134,7 +140,7 @@ roll('even(3)', { notation: 'roll20', functions }); // { error: { code: 'text', 
 `kh`, `dl`, `s` and the others of the notation live in a registry as well. `createModifiers` returns the modifiers of the notation **and** the ones you add, so a request that carries it still reads `4d6kh3`:
 
 ```ts
-import { createModifiers, roll } from 'dice-parsers';
+import { createModifiers, roll } from 'diceglot';
 
 const modifiers = createModifiers([
   [
@@ -176,7 +182,7 @@ A formula of the Roll20 notation can name a table (`1d6+[[Arms#Damage]]`). The e
 A `[[...]]` in a formula is a table or an inline roll (`[[2d6]]`, `[[5+3]]`), and the text inside decides which: [docs/syntax.md](docs/syntax.md#rolagem-inline) has the rule. A program that has to tell them apart, for instance to split a formula at a `|`, asks the package, so there is one rule:
 
 ```ts
-import { findLinks, isInlineRoll } from 'dice-parsers';
+import { findLinks, isInlineRoll } from 'diceglot';
 
 isInlineRoll('2d6'); // true
 isInlineRoll('Arms#Damage|2'); // false
@@ -191,7 +197,7 @@ findLinks('1d6+[[Arms#Damage|2]]+[[2d6]]d5');
 `tableNotLoaded` is the way to ask for a table, and it is never wrapped in another message. The program reads the table and rolls again **with the same random numbers**, so waiting does not change the result:
 
 ```ts
-import { roll } from 'dice-parsers';
+import { roll } from 'diceglot';
 
 function rollWithTables(formula, readTable) {
   // Of this roll only: the next one draws new numbers and reads the tables again.
@@ -216,8 +222,18 @@ rollWithTables('1d6+[[Arms#Damage]]', readTable);
 
 [docs/syntax.md](docs/syntax.md#o-que-vale-a-célula) says when a cell is a number, a formula or text. A text is a result of its own, `{ kind: 'text', text }`, and cannot be used in a calculation (`notNumber`).
 
-## Build
+## Development
 
-`npm run build` in this folder writes `dist/`: the package as JavaScript, the type declarations and a `package.json`. Node does not run TypeScript from inside `node_modules`, so a program outside this repository uses `dist/`. In this repository, the plugin imports the TypeScript source and bundles it.
+It needs Node 22.18 or later, which runs the TypeScript of the tests as it is.
 
-This package is not published yet, so its name may change.
+| Command | What it does |
+| --- | --- |
+| `npm test` | Runs the tests on the source. |
+| `npm run check`, `npm run lint` | Checks the types and the code style. |
+| `npm run build` | Writes `dist/`, what is published: the package as JavaScript and the type declarations. |
+
+To release a version, run `npm version <x.y.z>`, push the commit and its tag, and publish a GitHub release from that tag. The [Publish](.github/workflows/publish.yml) workflow then publishes it to npm.
+
+## Credits
+
+Made for [Flex Dice Roller](https://github.com/paulosincos/flex-dice-roller), an Obsidian plugin. Based on [Dice Rolls](https://github.com/perezamadorluisenrique-gif/dice-rolls) by Siulved54, under the same [MIT license](LICENSE).
