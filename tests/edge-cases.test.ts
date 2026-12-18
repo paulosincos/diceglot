@@ -132,6 +132,20 @@ test('a random number outside 0 up to 1 throws a RangeError, whatever draws it',
   assert.throws(() => roll('1d6', { notation: 'roll20', random: (() => 'a') as unknown as () => number }), RangeError);
 });
 
+test('a table that catches the RangeError of a bad random number does not hide it', () => {
+  const table = () => ({
+    pick: (random: () => number) => {
+      try {
+        random();
+      } catch {
+        // The program swallows it and gives a row anyway.
+      }
+      return { text: '5' };
+    },
+  });
+  assert.throws(() => roll('[[T]]', { notation: 'roll20', random: () => 1, table }), RangeError);
+});
+
 test('the largest and the smallest random numbers are still faces', () => {
   assert.deepEqual(rolled('1d6', { random: () => 0 }).value, { kind: 'number', value: 1 });
   assert.deepEqual(rolled('1d6', { random: () => 0.999999 }).value, { kind: 'number', value: 6 });

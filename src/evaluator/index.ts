@@ -174,7 +174,8 @@ export function evaluateFormula(formula: Formula, text: string, request: EvalReq
   const { rules } = formula;
   const scope: Scope = { run, text, snippets: [], rules, terms: [] };
   const evaluated = evaluate(formula.node, scope, true);
-  // A table that was not loaded never gives a result, whatever a function did with the error.
+  // A bad random number, and a table that was not loaded, never give a result, whatever a function or a table did with the error.
+  if (run.badRandom) throw run.badRandom;
   if (run.notLoaded) throw run.notLoaded;
   if (evaluated.items.length > MAX_RESULTS) throw new DiceError(message('tooManyResults', { max: MAX_RESULTS }));
 
