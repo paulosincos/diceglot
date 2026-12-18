@@ -49,7 +49,7 @@ function check(roll: Roll): void {
   try {
     outcome = rollFormula(roll.formula, { random, resolve });
   } catch (e) {
-    throw new Error(`${where}: ${e instanceof DiceError ? e.message : e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+    throw new Error(`${where}: ${e instanceof DiceError ? e.message : e instanceof Error ? (e.stack ?? e.message) : String(e)}`, { cause: e });
   }
   assert.equal(next, queue.length, `${where}: ${queue.length - next} dice were not used`);
   assert.equal(outcome.value.kind, 'number', `${where}: the result is not a number`);

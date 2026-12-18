@@ -81,7 +81,7 @@ function check(c: Case): void {
   try {
     outcome = rollFormula(c.formula, request);
   } catch (e) {
-    if (!(e instanceof DiceError)) throw new Error(`${where}: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+    if (!(e instanceof DiceError)) throw new Error(`${where}: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`, { cause: e });
     failure = e.detail;
   }
 
