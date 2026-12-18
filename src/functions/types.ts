@@ -61,7 +61,7 @@ export interface RolledDie {
 }
 
 export interface FunctionContext {
-  /** `|avg`. */
+  /** The request asked for the average. */
   readonly average: boolean;
   /** The injected random source; counts toward the limit. */
   rollDie(faces: number): number;

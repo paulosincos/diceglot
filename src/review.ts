@@ -72,8 +72,7 @@ function changes(node: Node, formula: string): boolean {
 }
 
 /**
- * Reviews one formula (no flags, no `dice:` prefix) that the Dice Roller notation
- * read. `invalid` when the Roll20 notation does not read it, `changed` when it
+ * Reviews one formula that the Dice Roller notation read. `invalid` when the Roll20 notation does not read it, `changed` when it
  * reads it but may roll something else.
  */
 export function reviewFormula(formula: string, defaults?: Defaults): Review {

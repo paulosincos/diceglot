@@ -58,7 +58,7 @@ function check(roll: Roll): void {
   if (roll.highlight !== undefined) assert.equal(outcome.highlight, roll.highlight, `${where}: wrong highlight`);
 }
 
-test('the lists of the file are what the plan counts', () => {
+test('the lists of the file have all their rolls', () => {
   assert.equal(parity.documented.length, 90);
   assert.equal(parity.recorded.length, 1619);
   assert.equal(parity.extensions.length, 59);
@@ -93,9 +93,9 @@ for (const { formula, roll20 } of parity.extensions) {
 
 // What Roll20 accepts without documenting, and is an error here.
 
-/** Is `text` the message `key` with some values? Every placeholder matches anything. */
-function isMessageOf(key: string, text: string): boolean {
-  const pattern = english(key, {})
+/** Is `text` the message of `code` with some values? Every placeholder matches anything. */
+function isMessageOf(code: string, text: string): boolean {
+  const pattern = english(code, {})
     .replace(/[.*+?^$()|[\]\\]/g, (c) => `\\${c}`)
     .replace(/\\?\{\w+\\?\}/g, '.*');
   return new RegExp(`^${pattern}$`, 's').test(text);

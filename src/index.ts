@@ -113,8 +113,8 @@ function readersOf(request: RollRequest): { read: ReadFormula; readCell: ReadCel
 }
 
 /**
- * Is the text between `[[` and `]]` an inline roll of the Roll20 notation (`[[2d6]]`, `[[5+3]]`), and not a table of a
- * note (`[[Armas]]`, `[[Note#Heading|2]]`, `[[5]]`)? The one rule for the parser and for a program that has to tell them apart.
+ * Is the text between `[[` and `]]` an inline roll of the Roll20 notation (`[[2d6]]`, `[[5+3]]`), and not a
+ * table (`[[Armas]]`, `[[Note#Heading|2]]`, `[[5]]`)? The one rule for the parser and for a program that has to tell them apart.
  */
 export function isInlineRoll(inside: string, request: Pick<RollRequest, 'functions' | 'modifiers'> = {}): boolean {
   return readsAsRoll(inside, functionsOf(request), modifiersOf(request));

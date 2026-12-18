@@ -90,7 +90,7 @@ test('the extensions are read', () => {
 });
 
 test('the refused formulas the parser can see fail with the key of the file; the others are read', () => {
-  const rollTime = ['error.divZero', 'error.notFinite', 'error.unknownName'];
+  const rollTime = ['divZero', 'notFinite', 'unknownName'];
   const wrong = parity.refused
     .map((r) => ({ formula: r.formula, expected: rollTime.includes(r.error) ? null : r.error, got: failure(r.formula) }))
     .filter((r) => (r.expected === null ? r.got !== null : r.got === null || !isMessageOf(r.expected, r.got)));
@@ -228,7 +228,7 @@ test('a name followed by a parenthesis is a function, even after a space', () =>
     ],
   );
   assert.deepEqual([node.left.start, node.left.end], [0, 13]);
-  assert.equal(failure('dex (oi)'), message('error.unknownFunction', { name: 'dex', pos: 1 }));
+  assert.equal(failure('dex (oi)'), message('unknownFunction', { name: 'dex', pos: 1 }));
   assert.equal(p('max').node.type, 'name');
 });
 
@@ -315,8 +315,8 @@ test('a group has its arguments and its modifiers', () => {
     [[15, 17]],
   );
   assert.deepEqual([node.start, node.end], [0, 17]);
-  assert.equal(failure('{2d6}!'), message('error.unexpected', { char: '!', pos: 6 }));
-  assert.equal(failure('{2d6}s'), message('error.unknownModifier', { name: 's', pos: 6 }));
+  assert.equal(failure('{2d6}!'), message('unexpected', { char: '!', pos: 6 }));
+  assert.equal(failure('{2d6}s'), message('unknownModifier', { name: 's', pos: 6 }));
 });
 
 test('the end of the formula, with free text after it', () => {
@@ -335,65 +335,65 @@ test('the end of the formula, with free text after it', () => {
 });
 
 test('free text that looks like notation is an error unless it follows a backslash', () => {
-  assert.equal(failure('4d6 kh3'), message('error.textLooksLikeDice', { text: 'kh3', pos: 5 }));
-  assert.equal(failure('1d6 {oi}'), message('error.textLooksLikeDice', { text: '{oi}', pos: 5 }));
-  assert.equal(failure('1d6   r<2 depois'), message('error.textLooksLikeDice', { text: 'r<2', pos: 7 }));
-  assert.equal(failure('1d6, 2d4'), message('error.textLooksLikeDice', { text: '2d4', pos: 6 }));
+  assert.equal(failure('4d6 kh3'), message('textLooksLikeDice', { text: 'kh3', pos: 5 }));
+  assert.equal(failure('1d6 {oi}'), message('textLooksLikeDice', { text: '{oi}', pos: 5 }));
+  assert.equal(failure('1d6   r<2 depois'), message('textLooksLikeDice', { text: 'r<2', pos: 7 }));
+  assert.equal(failure('1d6, 2d4'), message('textLooksLikeDice', { text: '2d4', pos: 6 }));
   assert.equal(failure('1d6 \\ 4d6 kh3'), null);
   assert.equal(failure('1d6 2nd'), null);
   assert.equal(failure('1d6 d'), null);
   assert.equal(failure('1d6 dex'), null);
-  assert.equal(failure('1d6 ro'), message('error.textLooksLikeDice', { text: 'ro', pos: 5 }));
+  assert.equal(failure('1d6 ro'), message('textLooksLikeDice', { text: 'ro', pos: 5 }));
 });
 
 test('the positions of the errors', () => {
-  assert.equal(failure('1d20+5, (2d6'), message('error.textLooksLikeDice', { text: '(2d6', pos: 9 }));
-  assert.equal(failure('2d6+max(1, 1d)'), message('error.missingFaces', { pos: 12 }));
-  assert.equal(failure('1d6+foo(1)'), message('error.unknownFunction', { name: 'foo', pos: 5 }));
-  assert.equal(failure('(1d6'), message('error.missing', { close: ')' }));
-  assert.equal(failure('floor(1d6'), message('error.missing', { close: ')' }));
-  assert.equal(failure('2d6!>'), message('error.conditionNumber', { condition: '>' }));
-  assert.equal(failure('3d6>=3>4'), message('error.repeatedModifier', { name: '>', pos: 7 }));
-  assert.equal(failure('4d6 d6'), message('error.textLooksLikeDice', { text: 'd6', pos: 5 }));
-  assert.equal(failure('1 + * 2'), message('error.unexpected', { char: '*', pos: 5 }));
-  assert.equal(failure('2d6 ^ 2'), message('error.textLooksLikeDice', { text: '^', pos: 5 }));
-  assert.equal(failure('1.5d6'), message('error.wholeDice'));
-  assert.equal(failure('1000000001'), message('error.tooLarge', { number: '1000000001' }));
-  assert.equal(failure('1d1000000001'), message('error.tooLarge', { number: '1000000001' }));
+  assert.equal(failure('1d20+5, (2d6'), message('textLooksLikeDice', { text: '(2d6', pos: 9 }));
+  assert.equal(failure('2d6+max(1, 1d)'), message('missingFaces', { pos: 12 }));
+  assert.equal(failure('1d6+foo(1)'), message('unknownFunction', { name: 'foo', pos: 5 }));
+  assert.equal(failure('(1d6'), message('missing', { close: ')' }));
+  assert.equal(failure('floor(1d6'), message('missing', { close: ')' }));
+  assert.equal(failure('2d6!>'), message('conditionNumber', { condition: '>' }));
+  assert.equal(failure('3d6>=3>4'), message('repeatedModifier', { name: '>', pos: 7 }));
+  assert.equal(failure('4d6 d6'), message('textLooksLikeDice', { text: 'd6', pos: 5 }));
+  assert.equal(failure('1 + * 2'), message('unexpected', { char: '*', pos: 5 }));
+  assert.equal(failure('2d6 ^ 2'), message('textLooksLikeDice', { text: '^', pos: 5 }));
+  assert.equal(failure('1.5d6'), message('wholeDice'));
+  assert.equal(failure('1000000001'), message('tooLarge', { number: '1000000001' }));
+  assert.equal(failure('1d1000000001'), message('tooLarge', { number: '1000000001' }));
 });
 
 test('1d0 is an error, 0d0 and a calculated 1d(0) are not', () => {
-  assert.equal(failure('1d0'), message('error.noFaces'));
+  assert.equal(failure('1d0'), message('noFaces'));
   assert.equal(failure('0d0'), null);
   assert.equal(failure('1d(0)'), null);
 });
 
 test('limits: length and depth', () => {
   assert.equal(failure('+1'.repeat(500)), null);
-  assert.equal(failure('+1'.repeat(500) + '1'), message('error.tooLong', { max: 1000 }));
+  assert.equal(failure('+1'.repeat(500) + '1'), message('tooLong', { max: 1000 }));
   assert.equal(failure(`${'('.repeat(99)}1${')'.repeat(99)}`), null);
-  assert.equal(failure(`${'('.repeat(100)}1${')'.repeat(100)}`), message('error.tooDeep'));
-  assert.equal(failure('-'.repeat(101) + '1'), message('error.tooDeep'));
+  assert.equal(failure(`${'('.repeat(100)}1${')'.repeat(100)}`), message('tooDeep'));
+  assert.equal(failure('-'.repeat(101) + '1'), message('tooDeep'));
   assert.equal(failure(`${'-'.repeat(99)}1`), null);
-  assert.equal(failure(`${'{'.repeat(120)}1${'}'.repeat(120)}`), message('error.tooDeep'));
+  assert.equal(failure(`${'{'.repeat(120)}1${'}'.repeat(120)}`), message('tooDeep'));
 });
 
 test('repeated modifiers: once only for explosion, success, sort and match', () => {
-  assert.equal(failure('3d6!!p'), message('error.unknownModifier', { name: 'p', pos: 6 }));
-  assert.equal(failure('3d6!p!'), message('error.repeatedModifier', { name: '!', pos: 6 }));
-  assert.equal(failure('3d6sasd'), message('error.repeatedModifier', { name: 'sd', pos: 6 }));
-  assert.equal(failure('3d6mmt'), message('error.repeatedModifier', { name: 'mt', pos: 5 }));
+  assert.equal(failure('3d6!!p'), message('unknownModifier', { name: 'p', pos: 6 }));
+  assert.equal(failure('3d6!p!'), message('repeatedModifier', { name: '!', pos: 6 }));
+  assert.equal(failure('3d6sasd'), message('repeatedModifier', { name: 'sd', pos: 6 }));
+  assert.equal(failure('3d6mmt'), message('repeatedModifier', { name: 'mt', pos: 5 }));
   assert.equal(failure('3d6r1r2ro3cs6cs5kh1kl1dh1dl1'), null);
   assert.equal(failure('3d6>3f1f2'), null);
   assert.equal(failure('3d6>2dh1f1'), null);
-  assert.equal(failure('3d6f1>3'), message('error.failureAlone', { pos: 4 }));
+  assert.equal(failure('3d6f1>3'), message('failureAlone', { pos: 4 }));
 });
 
 // Writings the first measurement of the tests found loose
 
 test('a failure needs a target, and a target may start with a point', () => {
-  assert.equal(failure('3d6>3f'), message('error.conditionNumber', { condition: 'f' }));
-  assert.equal(failure('3d6>.5f'), message('error.conditionNumber', { condition: 'f' }));
+  assert.equal(failure('3d6>3f'), message('conditionNumber', { condition: 'f' }));
+  assert.equal(failure('3d6>.5f'), message('conditionNumber', { condition: 'f' }));
   const { node, end } = p('3d6>.5');
   assert.equal(end, 6);
   assert.ok(node.type === 'dice');
@@ -401,15 +401,15 @@ test('a failure needs a target, and a target may start with a point', () => {
 });
 
 test('two operators in a row, and a function name with a point, are errors with a position', () => {
-  assert.equal(failure('2* *3'), message('error.unexpected', { char: '*', pos: 4 }));
-  assert.equal(failure('a.b(1)'), message('error.unknownFunction', { name: 'a.b', pos: 1 }));
-  assert.equal(failure('a.b'), message('error.unexpected', { char: '.', pos: 2 }));
+  assert.equal(failure('2* *3'), message('unexpected', { char: '*', pos: 4 }));
+  assert.equal(failure('a.b(1)'), message('unknownFunction', { name: 'a.b', pos: 1 }));
+  assert.equal(failure('a.b'), message('unexpected', { char: '.', pos: 2 }));
 });
 
 test('a separator ends the formula only when text follows it', () => {
   assert.equal(p('1d6, ').end, 3);
-  assert.equal(failure('1d6,'), message('error.unexpected', { char: ',', pos: 4 }));
-  assert.equal(failure('5d6m|avg'), message('error.unexpected', { char: '|', pos: 5 }));
+  assert.equal(failure('1d6,'), message('unexpected', { char: ',', pos: 4 }));
+  assert.equal(failure('5d6m|avg'), message('unexpected', { char: '|', pos: 5 }));
 });
 
 test('k and d without a number have no count, and keep the highest and drop the lowest', () => {
@@ -445,8 +445,8 @@ test('the tree says the meaning of a die, so the evaluator does not have to know
 });
 
 test('a parenthesis is a count of dice when a die follows it directly, and Fate takes the count as a sign of a die', () => {
-  assert.equal(failure('(2)dFx'), message('error.unknownModifier', { name: 'x', pos: 6 }));
-  assert.equal(failure('2dFx'), message('error.unknownModifier', { name: 'x', pos: 4 }));
+  assert.equal(failure('(2)dFx'), message('unknownModifier', { name: 'x', pos: 6 }));
+  assert.equal(failure('2dFx'), message('unknownModifier', { name: 'x', pos: 4 }));
   assert.equal(p('(2)dF').node.type, 'dice');
   // After a space it is a plain parenthesis, and the rest is text.
   const spaced = p('(2) dFx');
@@ -455,14 +455,14 @@ test('a parenthesis is a count of dice when a die follows it directly, and Fate 
 });
 
 test('a star after a division or a remainder is an unexpected character, not the start of a text', () => {
-  assert.equal(failure('2/*3'), message('error.unexpected', { char: '*', pos: 3 }));
-  assert.equal(failure('2%*3'), message('error.unexpected', { char: '*', pos: 3 }));
-  assert.equal(failure('2 % * 3'), message('error.unexpected', { char: '*', pos: 5 }));
+  assert.equal(failure('2/*3'), message('unexpected', { char: '*', pos: 3 }));
+  assert.equal(failure('2%*3'), message('unexpected', { char: '*', pos: 3 }));
+  assert.equal(failure('2 % * 3'), message('unexpected', { char: '*', pos: 5 }));
 });
 
 test('a number of 1,000,000,000 is read, and one more is too large', () => {
   for (const formula of ['1000000000', '1d1000000000', '3d6>1000000000', '3d6kh1000000000', '1000000000d1']) assert.equal(failure(formula), null, formula);
-  assert.equal(failure('3d6>1000000001'), message('error.tooLarge', { number: '1000000001' }));
-  assert.equal(failure('3d6kh1000000001'), message('error.tooLarge', { number: '1000000001' }));
-  assert.equal(failure('1000000001d1'), message('error.tooLarge', { number: '1000000001' }));
+  assert.equal(failure('3d6>1000000001'), message('tooLarge', { number: '1000000001' }));
+  assert.equal(failure('3d6kh1000000001'), message('tooLarge', { number: '1000000001' }));
+  assert.equal(failure('1000000001d1'), message('tooLarge', { number: '1000000001' }));
 });

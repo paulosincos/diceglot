@@ -44,7 +44,7 @@ function totals(formula: string, seed: number, average: boolean): { diceroller: 
   return { diceroller: old.outcome.value.kind === 'number' ? old.outcome.value.value : NaN, roll20: value.kind === 'number' ? value.value : NaN };
 }
 
-test('the file has the formulas the plan counts', () => {
+test('the file has all its formulas', () => {
   assert.equal(parity.cases.length, 94);
   assert.equal(same.length, 45);
 });
@@ -67,10 +67,10 @@ for (const c of same.filter((c) => c.average !== undefined)) {
     });
     continue;
   }
-  // A count has no average in the Roll20 notation (error.noAverage, as the spec and the "média" cases say); the Dice Roller notation averages the dice.
+  // A count has no average in the Roll20 notation (noAverage, as the spec and the "média" cases say); the Dice Roller notation averages the dice.
   if (/[<>=]/.test(c.formula)) {
     test(`the Roll20 notation has no average for the count ${c.formula}`, () => {
-      assert.throws(() => rollFormula(c.formula, { average: true, resolve: resolveNew }), (e) => e instanceof DiceError && e.message === english('error.noAverage'));
+      assert.throws(() => rollFormula(c.formula, { average: true, resolve: resolveNew }), (e) => e instanceof DiceError && e.message === english('noAverage'));
     });
     continue;
   }

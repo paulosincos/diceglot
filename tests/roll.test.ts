@@ -9,7 +9,7 @@ import { english, faces, ranged, script } from './helpers.ts';
 interface RollOptions {
   random?: () => number;
   average?: boolean;
-  /** A number is a note field, and a text is a saved formula of the Dice Roller notation. */
+  /** A number is worth itself, and a text is a saved formula of the Dice Roller notation. */
   resolve?: (name: string) => number | string | undefined;
 }
 
@@ -103,8 +103,8 @@ test('division by zero is an error, not Infinity', () => {
 
 test('a result that is not a number is an error, in the middle of a formula and in an average', () => {
   for (const formula of ['2^1024', '2^1024*0', '(-8)^(1/3)', '0^-1', '1d6*2^1024', '2^1024-2^1024']) {
-    assert.deepEqual(tryRoll(formula, { random: () => 0.5 }), { error: english('error.notFinite') }, formula);
-    assert.deepEqual(tryRoll(formula, { random: () => 0.5, average: true }), { error: english('error.notFinite') }, formula);
+    assert.deepEqual(tryRoll(formula, { random: () => 0.5 }), { error: english('notFinite') }, formula);
+    assert.deepEqual(tryRoll(formula, { random: () => 0.5, average: true }), { error: english('notFinite') }, formula);
   }
 });
 
@@ -410,9 +410,9 @@ test('every die kept draws its own targets, in the order written, even after one
 
 test('a die with a rolled target is not drawn without dice, and the draws count toward the limit', () => {
   assert.equal(roll('0d6>1d6', none).total, 0);
-  assert.deepEqual(tryRoll('10000d6>1d6', { random: () => 0 }), { error: english('error.tooManyDice', { max: 10_000 }) });
+  assert.deepEqual(tryRoll('10000d6>1d6', { random: () => 0 }), { error: english('tooManyDice', { max: 10_000 }) });
   assert.equal(rollFormula('5000d1>1d1', { random: () => 0 }).total, 0);
-  assert.deepEqual(tryRoll('5001d1>1d1', { random: () => 0 }), { error: english('error.tooManyDice', { max: 10_000 }) });
+  assert.deepEqual(tryRoll('5001d1>1d1', { random: () => 0 }), { error: english('tooManyDice', { max: 10_000 }) });
 });
 
 test('a target die with digits is the digits die, drawn for each die checked', () => {
@@ -477,7 +477,7 @@ test('a full Dice Roller example', () => {
   assert.equal(r.breakdown, '[1, 2, 3]+[4, 4, 4]-([1, 1, 1] * [2]) - 2^[3]');
 });
 
-test('names: note fields and saved formulas', () => {
+test('names: numbers and saved formulas', () => {
   const fields: Record<string, number | string> = { str: 3, field: 2, attack: '1d20+str', loop: 'loop+1', bad: '1d', broken: '2+' };
   const resolve = (name: string) => fields[name];
   const r = roll('1d20+str', script(faces(20, 10)), { resolve });

@@ -105,7 +105,7 @@ function binary(node: Extract<Node, { type: 'binary' }>, scope: Scope): Evaluate
 
 // Names
 
-/** A note field (a number) or a saved formula, read and rolled by its own rules. */
+/** A name: a number, or a saved formula, read and rolled by its own rules. */
 function rollName(node: Extract<Node, { type: 'name' }>, scope: Scope, alone: boolean): Evaluated {
   const { run, rules } = scope;
   const found = run.request.resolve?.(node.name);

@@ -5,7 +5,7 @@
 
 ## Casos da especificação
 
-`notation-cases.json` tem `names` (fórmulas salvas e campos usados no grupo `nomes`) e `cases`:
+`notation-cases.json` tem `names` (fórmulas salvas e números usados no grupo `nomes`) e `cases`:
 
 | Campo | Significado |
 | --- | --- |
@@ -17,11 +17,11 @@
 | `highlight` | o destaque do resultado |
 | `itemHighlights` | o destaque de cada item. Sem o campo, todos têm o mesmo `highlight`. |
 | `labels` | os rótulos dos itens. Sem o campo, nenhum tem rótulo. |
-| `notes` | chaves das notas. Sem o campo, nenhuma. |
+| `notes` | códigos das notas. Sem o campo, nenhuma. |
 | `average` | rolar com `average: true` |
 | `names` | usar `names` no `resolve` |
 | `ones` | todo sorteio devolve 0, ou seja, a menor face |
-| `error`, `vars` | a chave da mensagem e os seus valores. Um `vars.message` que começa com `error.` também é uma chave. |
+| `error`, `vars` | o código da mensagem e os seus valores. Um `vars.message` que é uma palavra só também é um código. |
 
 O teste monta o `random` a partir de `dice` e falha se faltar ou **sobrar** sorteio. Para a face `v` de um dado de `n` faces, o número é `(v - 0.5) / n`; no Fate, `(v + 1.5) / 3`.
 
@@ -34,8 +34,8 @@ O teste monta o `random` a partir de `dice` e falha se faltar ou **sobrar** sort
 | `documented` | os exemplos da referência, com dados escolhidos por nós. `section` é a seção da página. | o total, o uso de todos os dados e o `highlight`, quando há |
 | `recorded` | rolagens reais do Roll20: os dados que saíram e o total que ele mostrou | o mesmo |
 | `extensions` | escritas só nossas. `roll20` diz o que ele faz: `invalid` (recusa) ou `cut` (rola só o começo). | que rolam sem erro, com `ataque` = `1d20+5`, `dex` = 3 e uma `table` em que toda célula é `5` |
-| `refused` | escritas que o Roll20 aceita sem documentar, e aqui são erro | a chave em `error` |
-| `tabletop` | recursos da mesa virtual (`?{...}`, `@{...}`, `%{...}`, `#macro`, `/roll`, `1t[tabela]`), que dependem de personagens, janelas ou tabelas de lá e ficam fora do motor | a chave em `error`, o caractere e a posição em `char` e `pos` |
+| `refused` | escritas que o Roll20 aceita sem documentar, e aqui são erro | o código em `error` |
+| `tabletop` | recursos da mesa virtual (`?{...}`, `@{...}`, `%{...}`, `#macro`, `/roll`, `1t[tabela]`), que dependem de personagens, janelas ou tabelas de lá e ficam fora do motor | o código em `error`, o caractere e a posição em `char` e `pos` |
 
 Um caso sem `highlight` não confere o destaque, porque o Roll20 não mostra quais elementos de um grupo saíram.
 

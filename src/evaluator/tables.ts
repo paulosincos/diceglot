@@ -1,8 +1,8 @@
 /**
- * Rolls a table of a note, `[[Note#Heading]]`. The program has read the table
+ * Rolls a table, `[[Note#Heading]]`. The program has read the table
  * already (`RollRequest.table`); here a row is picked and its cell is read:
  *
- * 1. a cell that is an inline code of a roll is that formula;
+ * 1. a cell that comes with a `formula` is that formula;
  * 2. a number is the number;
  * 3. a cell that reads as a formula, with every name known, is that formula;
  * 4. anything else is text.

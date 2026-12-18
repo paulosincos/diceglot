@@ -3,7 +3,7 @@
  * fixtures/parity-diceroller.json (commit 9f1cc26) and
  * fixtures/parity-diceroller-more.json (commit 9839e54). A guard against
  * regressions, not parity with Dice Roller (see parity-diceroller-source.test.ts):
- * only the formulas a task of the parity plan changes are recorded again.
+ * a formula is recorded again only when parity with Dice Roller asks for another result.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -57,13 +57,6 @@ function seen(outcome: Outcome): Result {
   return result;
 }
 
-/**
- * The text a recorded error has now. The engine no longer says where a name can be
- * found, because that depends on the program that uses them: `unknownName` is the one text that differs.
- */
-const SAVED_OR_FIELD = /^(".*") is not a saved formula or a number field of this note\.$/;
-const expectedError = (text: string): string => text.replace(SAVED_OR_FIELD, '$1 is not a known name.');
-
 for (const [file, minimum] of Object.entries(files)) {
   const parity = read(file);
   const resolve = (name: string) => parity.names[name];
@@ -92,7 +85,7 @@ for (const [file, minimum] of Object.entries(files)) {
   for (const c of parity.errors) {
     test(`Dice Roller notation refuses: ${JSON.stringify(c.formula)}`, () => {
       const rolled = tryRoll(c.formula, { random: seeded(1), resolve });
-      assert.deepEqual('error' in rolled ? { error: rolled.error.text } : rolled, { error: expectedError(c.error) });
+      assert.deepEqual('error' in rolled ? { error: rolled.error.text } : rolled, { error: c.error });
     });
   }
 }

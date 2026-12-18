@@ -64,7 +64,7 @@ export interface DiceModifier {
   required: boolean;
   /** It is also valid after a group. */
   groups: boolean;
-  /** It also acts with `|avg`. Without this, it is skipped in an average. */
+  /** It also acts in an average. Without this, it is skipped in an average. */
   average: boolean;
   /**
    * Changes the dice through `dice`. A mistake in the formula is `dice.fail`,

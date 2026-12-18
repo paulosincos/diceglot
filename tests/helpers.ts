@@ -3,9 +3,9 @@ import type { Notation, Outcome, Resolved, RollRequest } from '../src/index.ts';
 import { message } from '../src/messages.ts';
 import type { DiceMessage } from '../src/messages.ts';
 
-/** The English text the engine gives for a message: `english('error.divZero')`, `english('error.tooManyDice', { max: 10000 })`. */
-export function english(key: string, vars?: Record<string, unknown>): string {
-  return (message as (code: string, vars?: Record<string, unknown>) => DiceMessage)(key.replace(/^(error|result)\./, ''), vars).text;
+/** The English text the engine gives for a message: `english('divZero')`, `english('tooManyDice', { max: 10000 })`. */
+export function english(code: string, vars?: Record<string, unknown>): string {
+  return (message as (code: string, vars?: Record<string, unknown>) => DiceMessage)(code, vars).text;
 }
 
 /**
@@ -39,7 +39,7 @@ export function rollFormula(formula: string, request: Omit<RollRequest, 'notatio
   return rollThrough(formula, { notation, ...request });
 }
 
-/** A `resolve` for the Roll20 notation: numbers are note fields, and text is a saved formula of that notation. */
+/** A `resolve` for the Roll20 notation: a number is worth itself, and text is a saved formula of that notation. */
 export function resolver(names: Record<string, number | string>): (name: string) => Resolved | undefined {
   return (name) => {
     const found = Object.prototype.hasOwnProperty.call(names, name) ? names[name] : undefined;
