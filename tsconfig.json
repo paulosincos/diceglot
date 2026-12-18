@@ -5,7 +5,7 @@
     "target": "ES2018",
     "allowImportingTsExtensions": true,
     "moduleResolution": "node",
-    "strictNullChecks": true,
+    "strict": true,
     "noEmit": true,
     "lib": [
       "ES2018"

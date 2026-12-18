@@ -34,14 +34,24 @@ The notation is described in [docs/syntax.md](docs/syntax.md), in Portuguese.
 | `notes` | Extra lines, such as `6 Stunt Points`, as messages. |
 | `average` | True when the request asked for the average. |
 
-The request says how to roll. Only `notation` is required:
+`check` gives a `CheckResult`, and `roll` gives a `RollResult`. A failure is a `Failure`: `{ error, otherNotation? }`.
+
+`rollFormula(formula, request)` is `roll` that throws. It gives the `Outcome` itself, or throws a `DiceError` ([Errors](#errors)). It has no `otherNotation`:
+
+```ts
+import { rollFormula } from 'diceglot';
+
+rollFormula('2d6+3', { notation: 'roll20' }).value; // such as { kind: 'number', value: 11 }
+```
+
+The request is a `RollRequest`. It says how to roll. Only `notation` is required:
 
 | Field | What it does |
 | --- | --- |
 | `notation` | `'roll20'`, `'diceroller'` or `'narrative'`, below. |
 | `average` | Every die counts as the average of its faces. |
 | `defaults` | `{ count, faces }`: how many dice, and how many faces, a die has when it omits them in the `diceroller` notation (`d6` has `count` dice, `3d` has `faces` faces). Each is a whole number from 1; anything else, or nothing, is 1 die and 100 faces. A saved formula and a rolled target (`3d6>1d`) read it too. The other notations never do. |
-| `random` | A function that returns a number from 0 up to, but not including, 1. `Math.random` when absent; give your own for tests. |
+| `random` | A function that returns a number from 0 up to, but not including, 1. `Math.random` when absent; give your own for tests. Any other value throws a `RangeError`. |
 | `resolve` | What a name in the formula stands for, below. |
 | `functions`, `modifiers` | The registries of functions and modifiers, below. |
 | `table` | The tables a formula can use, below. |
@@ -81,6 +91,17 @@ const resolve = (name) => {
 roll('attack+dex', { notation: 'roll20', resolve });
 ```
 
+A name can be any word that is not a die. `isName(name)` says whether a word is one: it is false for `d6`, `dF`, `d20x` and `dS`, which a notation reads as dice, and for anything that does not start with a letter or `_`, or has a character other than a letter, digit or `_`.
+
+```ts
+import { isName } from 'diceglot';
+
+isName('attack'); // true
+isName('dex'); // true
+isName('d6'); // false
+isName('dF'); // false
+```
+
 ## Errors
 
 Every failure is a `DiceMessage`: a `code`, the `vars` that go with it, and the complete English `text`. A program can show `text` as it is, or write its own text for each `code`. The `notes` of an outcome are messages too.
@@ -100,6 +121,21 @@ roll('1dS', { notation: 'roll20' });
 - A message can hold another one: `savedFormula` (a saved formula that failed) and `tableCell` (a formula inside a table cell that failed) carry the message of the failure inside.
 - `message(code, vars)` builds a message, and `isMessage(value)` tells whether a value is one.
 - A mistake in a registry, such as a repeated name, is not a message: `createRegistry` and `createModifiers` throw an `Error`.
+- `textMessage(text)` is a message that is only text: `{ code: 'text', vars: { text }, text }`. A function gives one when it fails with a string.
+- `DiceError` is the `Error` that `rollFormula` and `readFormula` throw. Its `message` is the English text, and its `detail` is the `DiceMessage`. Give it a message or a string (a string becomes a `textMessage`).
+
+```ts
+import { DiceError, rollFormula, textMessage } from 'diceglot';
+
+textMessage('Give an even number.');
+// { code: 'text', vars: { text: 'Give an even number.' }, text: 'Give an even number.' }
+
+try {
+  rollFormula('1d6+', { notation: 'roll20' });
+} catch (e) {
+  if (e instanceof DiceError) console.log(e.message, e.detail.code); // The formula ends too early. endsEarly
+}
+```
 
 ## Functions
 
@@ -221,6 +257,42 @@ rollWithTables('1d6+[[Arms#Damage]]', readTable);
 ```
 
 [docs/syntax.md](docs/syntax.md#o-que-vale-a-célula) says when a cell is a number, a formula or text. A text is a result of its own, `{ kind: 'text', text }`, and cannot be used in a calculation (`notNumber`).
+
+## Moving formulas
+
+`reviewFormula(formula, defaults?)` is for a program that has formulas written for the Dice Roller notation and wants to move them to Roll20. It reads the formula with both notations and gives a `Review`:
+
+| Gives | Means |
+| --- | --- |
+| `null` | The formula reads the same in Roll20, or it never worked in the Dice Roller notation. |
+| `{ reason: 'invalid', error }` | The Roll20 notation cannot read it. `error` is a `DiceMessage`. |
+| `{ reason: 'changed' }` | Roll20 reads it, but it may roll something else (`1d6dl1`, `4d6!`, `2d6>3`). |
+
+```ts
+import { reviewFormula } from 'diceglot';
+
+reviewFormula('1d6'); // null
+reviewFormula('4d6!'); // { reason: 'changed' }
+reviewFormula('1d20}'); // { reason: 'invalid', error: { code: 'unexpected', vars: { char: '}', pos: 5 }, text: 'Unexpected "}" at position 5.' } }
+```
+
+`defaults` is the same as in the request, so a formula such as `d6` is read as it was written. The differences are in [docs/syntax.md](docs/syntax.md#a-notação-dice-roller).
+
+## Lower level
+
+`readFormula(formula, notation, functions, modifiers, defaults?)` reads a formula into its tree without rolling it. It throws a `DiceError`. `functions` and `modifiers` are the registries (`createRegistry` and `createModifiers`), and `defaults` is the one of the request.
+
+The tree is `{ node, end, rules }`. Its type, `Formula`, is not exported, and the tree is internal: it may change in any version. A program should prefer `check`, which gives `end` and a failure as a message.
+
+`formatNumber(n)` is how a number is written in a `breakdown`: a whole number as it is, any other with at most two decimals.
+
+```ts
+import { formatNumber } from 'diceglot';
+
+formatNumber(3); // '3'
+formatNumber(3.14159); // '3.14'
+formatNumber(2.5); // '2.5'
+```
 
 ## Development
 

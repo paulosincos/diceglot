@@ -24,12 +24,12 @@ import { rollInline } from './inline.ts';
 import { rollSaved } from './saved.ts';
 import { rollSymbols } from './symbols.ts';
 import { rollTable } from './tables.ts';
-import { MAX_DICE, MAX_NAME_DEPTH, MAX_RESULTS } from './types.ts';
+import { MAX_DICE, MAX_NAME_DEPTH, MAX_NAMES, MAX_RESULTS } from './types.ts';
 import type { EvalRequest, Evaluated, Pool, ReadCell, ReadFormula, Run, Scope } from './types.ts';
 import { arith, numberValue, numeric, plainNumber } from './values.ts';
 
 export { functionsOf } from './calls.ts';
-export { MAX_DICE, MAX_NAME_DEPTH, MAX_RESULTS } from './types.ts';
+export { MAX_DICE, MAX_NAME_DEPTH, MAX_NAMES, MAX_RESULTS } from './types.ts';
 export type { EvalRequest, ReadCell, ReadFormula } from './types.ts';
 
 /** `alone`: nothing around the node needs it to be a single value, so a saved formula needs no parentheses. */
@@ -118,6 +118,7 @@ function rollName(node: Extract<Node, { type: 'name' }>, scope: Scope, alone: bo
   if ('error' in found) throw new DiceError(message('savedFormula', { name: node.name, message: textMessage(found.error) }));
 
   if (run.nameDepth >= MAX_NAME_DEPTH) throw new DiceError(message('selfRef', { name: node.name }));
+  if (++run.names > MAX_NAMES) throw new DiceError(message('tooManyNames', { max: MAX_NAMES }));
   // Where the rules say so, each saved formula used counts as one die.
   if (rules.countsNames && ++run.rolled > MAX_DICE) throw new DiceError(message('tooManyDice', { max: MAX_DICE }));
 
@@ -146,22 +147,35 @@ function cleanValue(value: ItemValue): ItemValue {
  * saved formulas it uses, and `readCell` reads the cell of a table. Without it, no cell is a formula.
  */
 export function evaluateFormula(formula: Formula, text: string, request: EvalRequest, read: ReadFormula, readCell: ReadCell = () => null): Outcome {
+  const source = request.random ?? Math.random;
+  // Every draw goes through here, so a bad source is never read as a face.
+  const random = (): number => {
+    const value = source();
+    if (typeof value !== 'number' || Number.isNaN(value) || value < 0 || value >= 1) {
+      run.badRandom = new RangeError(`random() must return a number from 0 up to, but not including, 1; it returned ${String(value)}.`);
+      throw run.badRandom;
+    }
+    return value;
+  };
   const run: Run = {
-    random: request.random ?? Math.random,
+    random,
     average: request.average ?? false,
     request,
     read,
     readCell,
     evaluate,
     rolled: 0,
+    names: 0,
     notes: [],
     nameDepth: 0,
     notLoaded: null,
+    badRandom: null,
   };
   const { rules } = formula;
   const scope: Scope = { run, text, snippets: [], rules, terms: [] };
   const evaluated = evaluate(formula.node, scope, true);
-  // A table that was not loaded never gives a result, whatever a function did with the error.
+  // A bad random number, and a table that was not loaded, never give a result, whatever a function or a table did with the error.
+  if (run.badRandom) throw run.badRandom;
   if (run.notLoaded) throw run.notLoaded;
   if (evaluated.items.length > MAX_RESULTS) throw new DiceError(message('tooManyResults', { max: MAX_RESULTS }));
 

@@ -16,6 +16,8 @@ export const MAX_DICE = 10_000;
 export const MAX_RESULTS = 100;
 /** Saved formulas inside saved formulas. */
 export const MAX_NAME_DEPTH = 10;
+/** Saved formulas used in one roll, and table cells that are formulas, in every notation. */
+export const MAX_NAMES = 1_000;
 
 /** What the evaluator reads of the request. */
 export type EvalRequest = Omit<RollRequest, 'notation'>;
@@ -92,6 +94,8 @@ export interface Run {
   readonly evaluate: Evaluate;
   /** The dice drawn so far, saved formulas included. */
   rolled: number;
+  /** The saved formulas and the table cells that are formulas rolled so far. */
+  names: number;
   notes: DiceMessage[];
   /** Saved formulas inside saved formulas, and table cells that are formulas. */
   nameDepth: number;
@@ -100,6 +104,8 @@ export interface Run {
    * not even a function that catches the error can make the roll go on.
    */
   notLoaded: DiceError | null;
+  /** Set when `random` gave a bad number. It is a mistake of the program, so it always reaches the caller, even through a function. */
+  badRandom: RangeError | null;
 }
 
 /** Where a node writes its snippets: each argument that is rolled again has a list of its own. */
