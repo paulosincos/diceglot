@@ -117,3 +117,23 @@ test('a table cell that is a formula counts as a saved formula', () => {
   assert.ok(!('error' in roll(`${links('T', 90)}+${links('U', 10)}`, { notation: 'roll20', table })));
   assert.equal(failed(`${links('T', 90)}+${links('U', 11)}`, { table }), 'tooManyNames');
 });
+
+// A random source outside 0 up to 1
+
+test('a random number outside 0 up to 1 throws a RangeError, whatever draws it', () => {
+  const drawing = f((ctx) => ctx.rollDie(6));
+  for (const bad of [1, 1.5, -0.1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    const random = () => bad;
+    assert.throws(() => roll('1d6', { notation: 'roll20', random }), RangeError);
+    assert.throws(() => roll('d[1,2,3]', { notation: 'diceroller', random }), RangeError);
+    assert.throws(() => roll('2g', { notation: 'narrative', random }), RangeError);
+    assert.throws(() => roll('f()', { notation: 'roll20', random, ...drawing }), RangeError);
+  }
+  assert.throws(() => roll('1d6', { notation: 'roll20', random: (() => 'a') as unknown as () => number }), RangeError);
+});
+
+test('the largest and the smallest random numbers are still faces', () => {
+  assert.deepEqual(rolled('1d6', { random: () => 0 }).value, { kind: 'number', value: 1 });
+  assert.deepEqual(rolled('1d6', { random: () => 0.999999 }).value, { kind: 'number', value: 6 });
+  assert.deepEqual(rolled('d[1,2,3]', { notation: 'diceroller', random: () => 0.999999 }).value, { kind: 'number', value: 3 });
+});

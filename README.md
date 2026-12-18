@@ -51,7 +51,7 @@ The request is a `RollRequest`. It says how to roll. Only `notation` is required
 | `notation` | `'roll20'`, `'diceroller'` or `'narrative'`, below. |
 | `average` | Every die counts as the average of its faces. |
 | `defaults` | `{ count, faces }`: how many dice, and how many faces, a die has when it omits them in the `diceroller` notation (`d6` has `count` dice, `3d` has `faces` faces). Each is a whole number from 1; anything else, or nothing, is 1 die and 100 faces. A saved formula and a rolled target (`3d6>1d`) read it too. The other notations never do. |
-| `random` | A function that returns a number from 0 up to, but not including, 1. `Math.random` when absent; give your own for tests. |
+| `random` | A function that returns a number from 0 up to, but not including, 1. `Math.random` when absent; give your own for tests. Any other value throws a `RangeError`. |
 | `resolve` | What a name in the formula stands for, below. |
 | `functions`, `modifiers` | The registries of functions and modifiers, below. |
 | `table` | The tables a formula can use, below. |

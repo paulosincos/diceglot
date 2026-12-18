@@ -104,6 +104,8 @@ export interface Run {
    * not even a function that catches the error can make the roll go on.
    */
   notLoaded: DiceError | null;
+  /** Set when `random` gave a bad number. It is a mistake of the program, so it always reaches the caller, even through a function. */
+  badRandom: RangeError | null;
 }
 
 /** Where a node writes its snippets: each argument that is rolled again has a list of its own. */

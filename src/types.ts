@@ -97,7 +97,7 @@ export interface RollRequest {
   defaults?: Defaults;
   /** A name in the formula, or undefined when unknown. */
   resolve?: (name: string) => Resolved | undefined;
-  /** Returns a number in [0, 1), like `Math.random`; for tests. */
+  /** Returns a number in [0, 1), like `Math.random`; for tests. Any other value makes the roll throw a `RangeError`. */
   random?: () => number;
   /** The functions the Roll20 notation knows; the built-in ones when absent. */
   functions?: ReadonlyMap<string, RollFunction>;

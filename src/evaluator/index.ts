@@ -147,8 +147,18 @@ function cleanValue(value: ItemValue): ItemValue {
  * saved formulas it uses, and `readCell` reads the cell of a table. Without it, no cell is a formula.
  */
 export function evaluateFormula(formula: Formula, text: string, request: EvalRequest, read: ReadFormula, readCell: ReadCell = () => null): Outcome {
+  const source = request.random ?? Math.random;
+  // Every draw goes through here, so a bad source is never read as a face.
+  const random = (): number => {
+    const value = source();
+    if (typeof value !== 'number' || Number.isNaN(value) || value < 0 || value >= 1) {
+      run.badRandom = new RangeError(`random() must return a number from 0 up to, but not including, 1; it returned ${String(value)}.`);
+      throw run.badRandom;
+    }
+    return value;
+  };
   const run: Run = {
-    random: request.random ?? Math.random,
+    random,
     average: request.average ?? false,
     request,
     read,
@@ -159,6 +169,7 @@ export function evaluateFormula(formula: Formula, text: string, request: EvalReq
     notes: [],
     nameDepth: 0,
     notLoaded: null,
+    badRandom: null,
   };
   const { rules } = formula;
   const scope: Scope = { run, text, snippets: [], rules, terms: [] };
