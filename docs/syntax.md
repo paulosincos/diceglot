@@ -369,8 +369,8 @@ Num grupo que compara **totais**, a marca `*` ou `-` só aparece quando o elemen
 | --- | --- | --- |
 | dados por fórmula, com explosões, rerrolagens e fórmulas salvas. Cada argumento rolado, cada fórmula salva usada e cada tabela sorteada também contam 1. | 10.000 | `tooManyDice` |
 | resultados numa lista | 100 | `tooManyResults` |
-| tamanho da fórmula | 1.000 caracteres | `tooLong` |
-| expressões dentro de expressões | 100 | `tooDeep` |
+| tamanho da fórmula (nas notações Roll20 e Dice Roller) | 1.000 caracteres | `tooLong` |
+| expressões dentro de expressões, contando os sinais (nas notações Roll20 e Dice Roller) | 100 | `tooDeep` |
 | nomes dentro de nomes, e células de tabela que são fórmulas | 10 | `selfRef` |
 | número escrito | 1.000.000.000 | `tooLarge` |
 
@@ -499,6 +499,7 @@ Cada uma tem um teste em `differences`, no arquivo de referência:
 | `4d6kh3>=4`, `4d6s>3`, `4d6u>3` | ignora a condição e soma | conta |
 | `4d6kh3dl1`, `3d6dh1kh1` | o último `k`/`kh`/`dl` substitui o anterior, o mesmo entre `kl` e `dh`, e um grupo não vê o que o outro tirou | valem na ordem escrita |
 | `2d6kl2`, `2d6dh0` | 0 | mantém todos |
+| fórmula com mais de 1.000 caracteres, ou com mais de 100 níveis de expressões | sem limite | erro (`tooLong`, `tooDeep`), como no Roll20 |
 | `2d6dl3` | sobra um dado | descarta todos |
 | `2d4!dl1` | descarta dados a mais | descarta 1 |
 | `(3-3)d6`, `0d6` | rola 1 dado | não rola nenhum |

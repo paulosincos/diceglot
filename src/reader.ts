@@ -9,6 +9,10 @@ import { DiceError } from './errors.ts';
 
 /** The largest number that can be written, to keep a typo from hanging the program. */
 export const MAX_NUMBER = 1_000_000_000;
+/** The longest formula, in characters as written (spaces included). */
+export const MAX_LENGTH = 1000;
+/** Expressions inside expressions, counting signs. */
+export const MAX_DEPTH = 100;
 
 export const isDigit = (c: string | undefined): boolean => c !== undefined && c >= '0' && c <= '9';
 export const isWord = (c: string | undefined): boolean => c !== undefined && /\w/.test(c);

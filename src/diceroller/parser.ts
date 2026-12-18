@@ -2,7 +2,7 @@ import { message } from '../messages.ts';
 import type { DiceNode, Faces, Formula, Node, Op, Rules, Step, Target } from '../ast.ts';
 import type { Defaults } from '../types.ts';
 import { DiceError } from '../errors.ts';
-import { MAX_NUMBER, Reader, isDigit, isNameStart, isWord } from '../reader.ts';
+import { MAX_DEPTH, MAX_LENGTH, MAX_NUMBER, Reader, isDigit, isNameStart, isWord } from '../reader.ts';
 
 /**
  * Dice notation parser. Reads the formulas Dice Roller reads (its "dice
@@ -56,6 +56,8 @@ class Parser {
   /** `map[i]` is where the clean character `i` sits in the original formula; `map[length]` is its length. */
   private map: number[];
   private original: string;
+  /** How many expressions and signs are open now. */
+  private depth = 0;
   /** What a die that omits its count or its faces has. A `%` is always 100, and never reads these. */
   private defaults: { count: number; faces: number };
 
@@ -75,6 +77,7 @@ class Parser {
   }
 
   parse(): Formula {
+    if (this.original.length > MAX_LENGTH) throw new DiceError(message('tooLong', { max: MAX_LENGTH }));
     if (this.r.s.length === 0) throw new DiceError(message('empty'));
     const node = this.expr();
     if (!this.r.done) {
@@ -92,16 +95,23 @@ class Parser {
     return { start, end };
   }
 
+  private enter(): void {
+    if (++this.depth > MAX_DEPTH) throw new DiceError(message('tooDeep'));
+  }
+
   private expr(): Node {
+    this.enter();
     const from = this.r.i;
     let left = this.term();
     for (;;) {
       const c = this.r.peek();
-      if (c !== '+' && c !== '-') return left;
+      if (c !== '+' && c !== '-') break;
       this.r.i++;
       const right = this.term();
       left = { type: 'binary', op: c, left, right, ...this.span(from) };
     }
+    this.depth--;
+    return left;
   }
 
   private term(): Node {
@@ -121,12 +131,17 @@ class Parser {
     const c = this.r.peek();
     // A `+` leaves no node.
     if (c === '+') {
-      this.r.i++;
-      return this.unary();
-    }
-    if (c === '-') {
+      this.enter();
       this.r.i++;
       const expr = this.unary();
+      this.depth--;
+      return expr;
+    }
+    if (c === '-') {
+      this.enter();
+      this.r.i++;
+      const expr = this.unary();
+      this.depth--;
       return { type: 'negate', sign: '-', expr, ...this.span(from) };
     }
     return this.power();

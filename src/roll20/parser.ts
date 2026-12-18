@@ -8,11 +8,9 @@ import { BUILT_IN_MODIFIERS, isExternal, lookupOf } from '../modifiers/registry.
 import type { Lookup } from '../modifiers/registry.ts';
 import { COMPARISONS, OPS } from '../modifiers/roll20.ts';
 import type { Comparison, DiceParts, Modifier, ModifierClass, ModifierRegistry } from '../modifiers/types.ts';
-import { MAX_NUMBER, Reader, bracketMatches, isDigit, isNameStart, isSpace, isWord, linkEnd } from '../reader.ts';
+import { MAX_DEPTH, MAX_LENGTH, MAX_NUMBER, Reader, bracketMatches, isDigit, isNameStart, isSpace, isWord, linkEnd } from '../reader.ts';
 
-export const MAX_LENGTH = 1000;
-/** Expressions inside expressions, counting signs. */
-export const MAX_DEPTH = 100;
+export { MAX_LENGTH, MAX_DEPTH };
 
 /**
  * What a text after the formula may not start with: it looks like notation
