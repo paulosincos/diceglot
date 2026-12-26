@@ -1,0 +1,97 @@
+name: Pages
+
+# The playground on GitHub Pages:
+# - `/next/` is the main branch;
+# - the root is the newest released version that has the playground (see scripts/pages-tag.mjs);
+# - `/api/` and `/next/api/` are for the API reference.
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+# Safeguard S61 (docs/safeguards.md): the least permissions. Do not add `permissions` to a job, and
+# never use `pull_request_target`.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+# The build and the deploy are two jobs because an artifact can be missing from the list for some
+# seconds after its upload, and the deploy then finds nothing. A job of its own starts later, and
+# "Re-run failed jobs" repeats only the deploy: to upload again in the same run gives two artifacts
+# with the same name, which also fails. See https://github.com/actions/deploy-pages/issues/451.
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # The main branch, with every tag. On a `release` event the default checkout is the tag, and
+      # `/next/` would be made from the tag.
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Build /next/ from the main branch
+        run: |
+          npm run build
+          npm run playground:build -- site/next
+          npm run --if-present docs:api -- site/next/api
+
+      - name: Build the root from the newest released version
+        run: |
+          tag="$(node scripts/pages-tag.mjs)"
+          if [ -n "$tag" ]; then
+            echo "The root shows $tag."
+            git worktree add site-src "$tag"
+            # Built in its own folder: the build of a folder deletes what was in it, and `site/next` is in `site/`.
+            (
+              cd site-src
+              npm ci
+              npm run build
+              npm run playground:build -- ../site-root
+              npm run --if-present docs:api -- ../site-root/api
+            )
+            # A version without `docs:api` has no reference of its own: its `/api/` goes to the one of `/next/`.
+            if [ ! -d site-root/api ]; then
+              mkdir -p site-root/api
+              printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../next/api/"><a href="../next/api/">API reference</a>' > site-root/api/index.html
+            fi
+            cp -R site-root/. site/
+          else
+            echo "No released version has the playground yet: the root goes to /next/."
+            printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=./next/"><a href="./next/">Playground</a>' > site/index.html
+          fi
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      # The second try comes first: a first try that failed late can have an address too.
+      url: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      # One more try, for when the artifact is still not in the list. If this one fails, the job fails.
+      - name: Wait before the second try
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5

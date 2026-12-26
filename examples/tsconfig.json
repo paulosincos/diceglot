@@ -1,0 +1,12 @@
+// Safeguard S55 (docs/safeguards.md): `paths` is only for the type check; the program runs on dist/.
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "paths": { "diceglot": ["../src/index.ts"] }
+  },
+  "include": ["**/*.ts"]
+}

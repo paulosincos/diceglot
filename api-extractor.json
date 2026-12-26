@@ -1,0 +1,29 @@
+{
+  // Safeguard S44 (docs/safeguards.md): the report of the public API is kept in
+  // etc/diceglot.api.md, and the build fails in CI when it is out of date or
+  // when an export has no comment.
+  "$schema": "https://developer.microsoft.com/json-schemas/api-extractor/v7/api-extractor.schema.json",
+  "projectFolder": ".",
+  "mainEntryPointFilePath": "<projectFolder>/dist/types/index.d.ts",
+  "compiler": {
+    "tsconfigFilePath": "<projectFolder>/tsconfig.json"
+  },
+  "apiReport": {
+    "enabled": true,
+    "reportFileName": "diceglot.api.md",
+    "reportFolder": "<projectFolder>/etc/",
+    "reportTempFolder": "<projectFolder>/temp/"
+  },
+  "docModel": { "enabled": false },
+  "dtsRollup": {
+    "enabled": true,
+    "untrimmedFilePath": "<projectFolder>/dist/index.d.ts"
+  },
+  "tsdocMetadata": { "enabled": false },
+  "messages": {
+    "extractorMessageReporting": {
+      "ae-undocumented": { "logLevel": "warning", "addToApiReportFile": false },
+      "ae-missing-release-tag": { "logLevel": "none" }
+    }
+  }
+}

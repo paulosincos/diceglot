@@ -1,0 +1,22 @@
+// Safeguard S55 (docs/safeguards.md): `paths` is only for the type check, so `npm run check` works before
+// the build. The bundle uses the built package (see `alias` in build.mjs).
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "WebWorker"],
+    "types": [],
+    "strict": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "paths": {
+      "diceglot": ["../src/index.ts"],
+      "diceglot-roll20": ["../node_modules/diceglot-roll20/src/index.ts"],
+      "diceglot-fvtt": ["../node_modules/diceglot-fvtt/src/index.ts"],
+      "diceglot-narrative": ["../node_modules/diceglot-narrative/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}

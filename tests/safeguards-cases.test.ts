@@ -1,0 +1,100 @@
+/**
+ * Tests for safeguards that no other test protects: the shape of the package
+ * (S46), its dependencies (S58) and the permissions of the workflows (S61).
+ *
+ * Safeguard S46, S58 and S61 are in `docs/safeguards.md`. Do not change what
+ * these tests expect to make a change pass: a change of one of them is a
+ * decision of its own.
+ */
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const ROOT = new URL('../', import.meta.url);
+const read = (path: string): string => readFileSync(new URL(path, ROOT), 'utf8');
+const pkg = JSON.parse(read('package.json')) as Record<string, unknown>;
+
+test('the package is ESM only with one entry and one type file', () => {
+  assert.equal(pkg.type, 'module');
+  assert.equal(pkg.main, './dist/index.js');
+  assert.equal(pkg.types, './dist/index.d.ts');
+  assert.deepEqual(pkg.files, ['dist', 'docs']);
+  const exportsMap = pkg.exports as Record<string, unknown>;
+  assert.deepEqual(Object.keys(exportsMap), ['.', './package.json']);
+  assert.deepEqual(exportsMap['.'], { types: './dist/index.d.ts', default: './dist/index.js' });
+  assert.equal(exportsMap['./package.json'], './package.json');
+});
+
+/** The dev dependencies a phase of the plan allows. A phase that installs another one adds its name here. */
+const DEV_DEPENDENCIES = [
+  '@arethetypeswrong/cli',
+  '@eslint/js',
+  '@microsoft/api-extractor',
+  '@types/node',
+  'diceglot',
+  'diceglot-fvtt',
+  'diceglot-narrative',
+  'diceglot-roll20',
+  'esbuild',
+  'eslint',
+  'eslint-plugin-tsdoc',
+  'publint',
+  'typedoc',
+  'typescript',
+  'typescript-eslint',
+];
+
+test('the package has no runtime dependencies, no side effects and only the listed dev dependencies', () => {
+  for (const key of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
+    assert.deepEqual(Object.keys((pkg[key] as object | undefined) ?? {}), [], `${key} has to stay empty`);
+  }
+  assert.equal(pkg.sideEffects, false);
+  const names = Object.keys(pkg.devDependencies as object);
+  const unknown = names.filter((name) => !DEV_DEPENDENCIES.includes(name));
+  assert.equal(unknown.join(', '), '', 'These dev dependencies are not in the closed list of S58: only the file of a phase may add one.');
+  assert.deepEqual([...names].sort(), [...DEV_DEPENDENCIES].sort());
+});
+
+/** What a workflow asks for, read as text (the project has no YAML library). Gives the problems it finds. */
+function permissionProblems(workflow: string, allowed: Record<string, string>): string[] {
+  const problems: string[] = [];
+  const lines = workflow.split('\n');
+  const at = lines.map((l, i) => (/^\s*permissions:/.test(l) ? i : -1)).filter((i) => i >= 0);
+  if (at.length !== 1) problems.push(`there must be one "permissions:" line, at the top level; there are ${at.length}`);
+  for (const i of at) {
+    if (lines[i] !== 'permissions:') problems.push(`"${lines[i]}" is not a "permissions:" at the top level, with a block below it`);
+  }
+  if (at.length === 1 && lines[at[0]] === 'permissions:') {
+    const given: Record<string, string> = {};
+    for (let i = at[0] + 1; i < lines.length && /^( {2}\S|\s*#|\s*$)/.test(lines[i]); i++) {
+      const m = /^ {2}([\w-]+):\s*(\S+)\s*$/.exec(lines[i]);
+      if (m) given[m[1]] = m[2];
+    }
+    assert.deepEqual(given, allowed, 'the permissions are not exactly the ones of the rule');
+  }
+  const on = /^on:\n([\s\S]*?)(?=^\S)/m.exec(workflow)?.[1] ?? '';
+  if (/pull_request_target/.test(on)) problems.push('the workflow uses pull_request_target');
+  return problems;
+}
+
+test('the workflows ask for the least permissions', () => {
+  const rules: Record<string, Record<string, string>> = {
+    'ci.yml': { contents: 'read' },
+    'publish.yml': { contents: 'read', 'id-token': 'write' },
+    'pages.yml': { contents: 'read', pages: 'write', 'id-token': 'write' },
+  };
+  for (const [file, allowed] of Object.entries(rules)) {
+    assert.deepEqual(permissionProblems(read(`.github/workflows/${file}`), allowed), [], file);
+  }
+  // No other workflow may appear without a rule here.
+  const files = readdirSync(new URL('.github/workflows/', ROOT)).filter((f) => /\.ya?ml$/.test(f));
+  assert.deepEqual(files.sort(), Object.keys(rules).sort(), 'A workflow has no rule in this test.');
+
+  // The check can fail: a permission inside a job, the one-line form and pull_request_target.
+  const base = 'name: x\non:\n  push:\n    branches: [main]\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: x\n';
+  assert.deepEqual(permissionProblems(base, { contents: 'read' }), []);
+  assert.ok(permissionProblems(base + '    permissions:\n      contents: write\n', { contents: 'read' }).length > 0);
+  assert.ok(permissionProblems(base.replace('permissions:\n  contents: read', 'permissions: write-all'), { contents: 'read' }).length > 0);
+  assert.ok(permissionProblems(base.replace('push:', 'pull_request_target:'), { contents: 'read' }).length > 0);
+  assert.throws(() => permissionProblems(base.replace('contents: read', 'contents: write'), { contents: 'read' }));
+});

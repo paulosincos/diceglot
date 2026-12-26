@@ -1,0 +1,254 @@
+/**
+ * The messages of the dice engine. The engine never translates anything: every
+ * message is a code, the values it needs and the English text, already
+ * written in full. A program that uses the engine can show `text` as it is,
+ * or choose its own words for each `code`. `MessageVars` is the list of codes,
+ * so a program that has a text for each code in a `Record<MessageCode, ...>`
+ * is told by the compiler when a code is missing.
+ */
+
+/**
+ * One entry for each message, with the values it carries.
+ *
+ * @category Errors
+ */
+export interface MessageVars {
+  /** The formula has nothing to roll. */
+  empty: Record<string, never>;
+  /** A `)` that closes nothing. */
+  unmatchedClose: Record<string, never>;
+  /** A character the notation does not expect, at `pos` (0-based). */
+  unexpected: { char: string; pos: number };
+  /** The formula stops where something more is needed, such as `2d6+`. */
+  endsEarly: Record<string, never>;
+  /** A `(` is never closed. */
+  missingClose: Record<string, never>;
+  /** The number of dice is not a whole number. */
+  wholeDice: Record<string, never>;
+  /** A number is larger than the engine reads. `number` is the number as written. */
+  tooLarge: { number: string };
+  /** A modifier on percent or stunt dice, which only take regular dice modifiers. */
+  modifiersRegular: Record<string, never>;
+  /** A condition (such as `>4`) on percent or stunt dice. */
+  conditionsRegular: Record<string, never>;
+  /** A modifier that is not in the notation, at `pos`. */
+  unknownModifier: { name: string; pos: number };
+  /** A stunt die rolled with a count other than one. */
+  stuntOne: Record<string, never>;
+  /** A `[` of a list of faces is never closed. */
+  missingBracket: Record<string, never>;
+  /** The faces between `[` and `]` do not look like a list or a range. */
+  facesShape: { inside: string };
+  /** A condition the notation does not know, at `pos`. */
+  unknownCondition: { pos: number };
+  /** A condition that has no number after it. */
+  conditionNumber: { condition: string };
+  /** A division by zero. */
+  divZero: Record<string, never>;
+  /** Only the engine knows the name; where it can be found is for the program to say. */
+  unknownName: { name: string };
+  /** A saved formula that uses itself, directly or through other saved formulas. */
+  selfRef: { name: string };
+  /** A message inside another one: the saved formula that failed, and why. */
+  savedFormula: { name: string; message: DiceMessage };
+  /** The roll needs more dice than `max`. */
+  tooManyDice: { max: number };
+  /** The roll uses saved formulas, or table cells that are formulas, more than `max` times. */
+  tooManyNames: { max: number };
+  /** A die with no face. */
+  noFaces: Record<string, never>;
+  /** A die with a face number that is too large. */
+  faceTooLarge: Record<string, never>;
+  /** A closing character is missing. `close` is the one that is expected. */
+  missing: { close: string };
+  /** A `d` with no faces after it, at `pos`. */
+  missingFaces: { pos: number };
+  /** A `^` where the notation writes `**` for a power, at `pos`. */
+  usePower: { pos: number };
+  /** A modifier that repeats or conflicts with another one, at `pos`. */
+  repeatedModifier: { name: string; pos: number };
+  /** A failure condition (`f`) with no success target, at `pos`. */
+  failureAlone: { pos: number };
+  /** Text after a space that looks like a roll, so it is not part of the roll. `text` is the text and `pos` is where it starts. */
+  textLooksLikeDice: { text: string; pos: number };
+  /** A function that is not in the registry, at `pos`. */
+  unknownFunction: { name: string; pos: number };
+  /** A function that got the wrong number of arguments. */
+  functionArgs: { name: string };
+  /** The formula has more levels of expressions than the engine reads. */
+  tooDeep: Record<string, never>;
+  /** The formula has more than `max` characters. */
+  tooLong: { max: number };
+  /** A roll that does more than `max` steps of work (see `Limits.steps`). */
+  tooManySteps: { max: number };
+  /** A breakdown, or the text of a table cell, longer than `max` characters (see `Limits.output`). */
+  tooMuchOutput: { max: number };
+  /** The result is infinite or not a number. */
+  notFinite: Record<string, never>;
+  /** A result that is not a number is used where a number is needed. */
+  notNumber: Record<string, never>;
+  /** `rollTotal` was asked for a result that is not one number: a list, a text or a tally. */
+  notANumber: Record<string, never>;
+  /** A list of results is used where one number is needed. */
+  listHere: Record<string, never>;
+  /** Two lists with different sizes are combined. `a` and `b` are the sizes. */
+  listSizes: { a: number; b: number };
+  /** A list has more than `max` results. */
+  tooManyResults: { max: number };
+  /** A group counts successes for more than one set of dice. */
+  groupShape: Record<string, never>;
+  /** The average was asked for a roll that counts successes or matches. */
+  noAverage: Record<string, never>;
+  /** The average was asked for dice of symbols. */
+  averageSymbols: Record<string, never>;
+  /** An argument of a function must be a whole number from `min` to `max`. `index` is the position of the argument, counting from 1. */
+  argInteger: { index: number; name: string; min: number; max: number };
+  /** A function that needs dice without a bonus got a bonus. */
+  notParts: { name: string };
+  /** A function that takes exactly one wild die got another count. */
+  oneWildDie: { name: string };
+  /** A function that needs dice got a formula with no dice. */
+  needsDice: { name: string };
+  /** A function failed with a text. `name` is the function and `message` is the text. */
+  functionFailed: { name: string; message: string };
+  /** A function returned something the engine cannot use. */
+  functionResult: { name: string };
+  /** A modifier used on a group, where it only works on dice. */
+  modifierGroup: { name: string };
+  /** `[[...]]` that is not a table: the text between the brackets, as written. */
+  tableShape: { target: string };
+  /** A table is used where tables are not available. */
+  noTables: Record<string, never>;
+  /** The program has not read this table yet. It stops the roll, and the program rolls again once it has. */
+  tableNotLoaded: { target: string };
+  /** An error inside the formula of a table cell, with the table it came from. */
+  tableCell: { target: string; message: DiceMessage };
+  /** An error in one part of a list of parts (see `edit`). `index` is the place of the part in the list, counting from 1. */
+  part: { index: number; message: DiceMessage };
+  /** The average was asked for a formula that uses a table. */
+  averageTable: Record<string, never>;
+  /** Free text, from a function or modifier that fails with a string, or from the program. */
+  text: { text: string };
+  /** The notes of a roll are messages too. */
+  stuntPoints: { points: number };
+  /** The note of a roll that fails critically. */
+  criticalFailure: Record<string, never>;
+}
+
+// Safeguard S45 (docs/safeguards.md): a `MessageCode` of the first version never leaves; a new one may be added (docs/versioning.md).
+/**
+ * The code of a message: one of the keys of `MessageVars`.
+ *
+ * @category Errors
+ */
+export type MessageCode = keyof MessageVars;
+
+/**
+ * A message: the code, its values, and the complete English text.
+ *
+ * @category Errors
+ */
+export type DiceMessage = {
+  [C in MessageCode]: { code: C; vars: MessageVars[C]; text: string };
+}[MessageCode];
+
+/** The English text of each message, with a `{name}` for each value. */
+const TEXTS: { [C in MessageCode]: string } = {
+  empty: 'There is no formula to roll.',
+  unmatchedClose: 'There is a ")" with no "(" before it.',
+  unexpected: '"{char}" does not fit at position {pos}.',
+  endsEarly: 'Something is missing at the end of the formula.',
+  missingClose: 'A "(" was not closed.',
+  wholeDice: 'Use a whole number of dice.',
+  tooLarge: '{number} is over the largest number allowed.',
+  modifiersRegular: 'Percent and stunt dice take no modifiers.',
+  conditionsRegular: 'Percent and stunt dice take no conditions.',
+  unknownModifier: 'There is no modifier "{name}", at position {pos}.',
+  stuntOne: 'Stunt dice have no number before them but 1: write 1dS.',
+  missingBracket: 'A "[" was not closed.',
+  facesShape: '"[{inside}]" does not say the faces of a die. Write them as [3,5], [3-5] or [1,3,5].',
+  unknownCondition: 'The condition at position {pos} is not valid.',
+  conditionNumber: 'Write a number after "{condition}".',
+  divZero: 'A number cannot be divided by zero.',
+  unknownName: '"{name}" is not a known name.',
+  selfRef: '"{name}" is used inside itself.',
+  savedFormula: 'In the saved formula "{name}": {message}',
+  tooManyDice: 'A roll has at most {max} dice.',
+  tooManyNames: 'That uses saved formulas more than {max} times.',
+  noFaces: 'There is no die without faces.',
+  faceTooLarge: 'A face is over the largest number allowed.',
+  missing: 'Missing "{close}".',
+  missingFaces: 'The die at position {pos} needs its faces, such as d6.',
+  usePower: 'Write ** for powers, not ^ (position {pos}).',
+  repeatedModifier: '"{name}" at position {pos} repeats or conflicts with another modifier.',
+  failureAlone: '"f" at position {pos} only works with a success target, such as 3d6>4f1.',
+  textLooksLikeDice: '"{text}" at position {pos} is after a space, so it does not count in the roll. Join it to the formula, or write \\ before it if it is a comment.',
+  unknownFunction: 'Unknown function "{name}" at position {pos}.',
+  functionArgs: 'Wrong number of arguments for {name}.',
+  tooDeep: 'The formula has too many levels of parentheses.',
+  tooLong: 'The formula is longer than {max} characters.',
+  tooManySteps: 'That takes more than {max} steps to roll.',
+  tooMuchOutput: 'The result is longer than {max} characters.',
+  notFinite: 'The result is not a valid number.',
+  notNumber: 'This result is not a number and cannot be used here.',
+  notANumber: 'The result is not one number.',
+  listHere: 'Several results cannot be used here; only one number fits.',
+  listSizes: 'Lists of different sizes cannot be combined: {a} and {b} results.',
+  tooManyResults: 'That is more than {max} results.',
+  groupShape: 'A group can only count successes for one set of dice. Separate the others with commas.',
+  noAverage: 'The average is not available when counting successes or matches.',
+  averageSymbols: 'The average is not available for narrative dice.',
+  argInteger: 'Argument {index} of {name} must be a whole number from {min} to {max}.',
+  notParts: '{name} needs dice without a bonus: write the bonus after the function.',
+  oneWildDie: '{name} takes exactly one wild die.',
+  needsDice: '{name} needs dice rolled in the formula.',
+  functionFailed: '{name}: {message}',
+  functionResult: 'The function {name} returned an invalid result.',
+  modifierGroup: '{name} only works on dice, not on a group.',
+  tableShape: '"[[{target}]]" is not a table: write [[Note#Heading]] or [[Note#Heading|2]], with the number of the column.',
+  noTables: 'Tables cannot be used here.',
+  tableNotLoaded: 'The table "{target}" is not loaded.',
+  tableCell: 'Table "{target}": {message}',
+  part: 'Part {index}: {message}',
+  averageTable: 'The average is not available with a table.',
+  text: '{text}',
+  stuntPoints: '{points} Stunt Points',
+  criticalFailure: 'Critical failure',
+};
+
+/**
+ * Is `value` shaped like a message? A function written in plain JavaScript can give anything.
+ *
+ * @category Errors
+ */
+export function isMessage(value: unknown): value is DiceMessage {
+  if (typeof value !== 'object' || value === null) return false;
+  const { code, vars, text } = value as { code?: unknown; vars?: unknown; text?: unknown };
+  return typeof code === 'string' && typeof text === 'string' && typeof vars === 'object' && vars !== null;
+}
+
+/** A value of a message as it is written in the text: a message inside another one is its own text. */
+const shown = (value: unknown): string => (isMessage(value) ? value.text : String(value));
+
+/**
+ * Builds a message: `message('divZero')`, `message('unexpected', { char: '$', pos: 4 })`.
+ * The second argument holds the values of the message, and a message that has none takes no second argument.
+ *
+ * @category Errors
+ */
+// The argument type is written in place, not as a named type, so that the API has no export that is not in the index.
+export function message<C extends MessageCode>(code: C, ...args: MessageVars[C] extends Record<string, never> ? [] : [vars: MessageVars[C]]): DiceMessage {
+  const vars: MessageVars[C] = (args[0] ?? {}) as MessageVars[C];
+  const values = vars as Record<string, unknown>;
+  const text = TEXTS[code].replace(/\{(\w+)\}/g, (whole: string, name: string) => (name in values ? shown(values[name]) : whole));
+  return { code, vars, text } as DiceMessage;
+}
+
+/**
+ * A message that is only text, such as the one a function gives with `fail('...')`.
+ *
+ * @category Errors
+ */
+export function textMessage(text: string): DiceMessage {
+  return message('text', { text });
+}

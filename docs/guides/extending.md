@@ -1,0 +1,168 @@
+# Extending
+
+A formula can use **functions** (`double(2d6)`) and **modifiers** (`5d6skip6`) of your own. You give them in the configuration, by name, and the notation reads them like the ones that come with it.
+
+**The notation has to take them.** The two of the package do not: they read what the plugin and the library read, and RPG Dice Roller has functions of its own. A notation of another package may take them (its page says so), and so may [one that you write](writing-a-notation.md). In the examples below, `myNotation` is the [example notation](https://github.com/paulosincos/diceglot/tree/main/examples/my-notation) of that guide.
+
+## In short
+
+```ts
+import { configure, random, roll } from 'diceglot';
+import type { FunctionsConfig } from 'diceglot';
+import { myNotation } from './my-notation.ts';
+
+configure({ notation: myNotation });
+
+const functions: FunctionsConfig = {
+  add: {
+    // A calculation on a number: it applies to each result.
+    double: { args: { min: 1, max: 1 }, map: (value) => value * 2 },
+  },
+};
+
+roll('double(2d6)', { functions, random: random.seeded(1) }).total; // → 14
+```
+
+An extension never changes how a formula that already works is read ([S57](../safeguards.md#s57-an-extension-never-changes-how-a-working-formula-reads)), so adding one is always safe for the formulas people have written.
+
+## Functions
+
+A function is called in a formula as `name(...)`, and is added by name in `functions.add`. There are two kinds.
+
+### A function of a number: `map`
+
+A `ValueFunction` has one argument and a `map(value)`. diceglot rolls the argument, and applies `map` to each number of the result, which is how `floor` and `abs` work. It keeps the dice, the breakdown and the highlight of the argument.
+
+### A function that rolls: `evaluate`
+
+A `RollingFunction` gets its arguments **as they are written** and rolls them itself. That is what `max`, `repeat` and `wild` do. `args` says how many it takes (`max: null` means no limit), and `evaluate(args, ctx)` returns a number, or `{ items, notes }` for a list of results with extra notes.
+
+```ts
+import { configure, roll, tryRoll } from 'diceglot';
+import type { FunctionsConfig } from 'diceglot';
+import { myNotation } from './my-notation.ts';
+
+configure({ notation: myNotation });
+
+const functions: FunctionsConfig = {
+  add: {
+    even: {
+      args: { min: 1, max: 1 },
+      evaluate(args, ctx) {
+        // `integer` rolls the argument and checks that it is a whole number from 1 to 100.
+        const value = args[0].integer(1, 100);
+        if (value % 2 !== 0) ctx.fail('Give an even number.');
+        return value;
+      },
+    },
+  },
+};
+
+roll('even(4)', { functions }).total; // → 4
+const result = tryRoll('even(3)', { functions });
+const text = result.ok ? null : result.error.text;
+text; // → 'Give an even number.'
+```
+
+A `FunctionArg` has:
+
+- `text` and `label`: the argument as written, and its `[label]`;
+- `roll()`: rolls the argument and gives a `Rolled`. Every call is a new roll, so a function can roll an argument many times;
+- `integer(min, max)`: rolls it and checks that it is a whole number in a range, or fails the formula with a message.
+
+The `FunctionContext` (`ctx`) has:
+
+- `fail(message)`: fails the formula with a text or a `DiceMessage`. It never returns;
+- `rollDie(faces)`: rolls one die with the random source of the roll. It counts in the limits, and it is a draw that a replay keeps;
+- `throwDice(faces)`: rolls dice together, one for each item of the list: how many faces it has, or the numbers on them. It gives the dice, as `RolledDie`. A die that is in no result of the function shows as dropped, and [dice from outside](dice-from-outside.md) are asked for in one group;
+- `average`: true when the roll is an average;
+- `limits`: the limits of the roll ([Configuration](configuration.md#limits)).
+
+**Use `ctx.rollDie`, `ctx.throwDice` and `arg.roll()` for every random number.** A function that calls `Math.random` itself breaks seeds and replays ([Random numbers](random.md)).
+
+### Rules for names
+
+- A name looks like `attack` or `my.attack`, and must not read as a die: `d6`, `dF` and `d20x` are refused with an `Error` when the configuration is made ([S57](../safeguards.md#s57-an-extension-never-changes-how-a-working-formula-reads)).
+- `functions.add` puts yours over the functions of the package, and **replaces** one with the same name.
+- The functions of the package (`floor`, `ceil`, `round`, `abs`, `max`, `min`, `each`, `repeat`, `wild`, `bonus`, `penalty`) are always there unless you say otherwise.
+- `functions.remove` takes names out of the layer below, and a name that is not there throws an `Error`.
+- `functions.builtIns: false` starts from no functions at all.
+
+```ts
+import { configure, tryRoll } from 'diceglot';
+import { myNotation } from './my-notation.ts';
+
+configure({ notation: myNotation });
+
+const noMax = tryRoll('max(1, 2)', { functions: { remove: ['max'] } });
+const code = noMax.ok ? null : noMax.error.code;
+code; // → 'unknownFunction'
+
+tryRoll('floor(1d6)', { functions: { builtIns: false } }).ok; // → false
+tryRoll('floor(1d6)').ok; // → true
+```
+
+The layers apply one after the other ([Configuration](configuration.md#how-a-layer-goes-over-another)): the global configuration, then the engine, then the call.
+
+## Modifiers
+
+A modifier is the part after a die: `kh3`, `!`, `r1`. The ones of the notation are always there, and `modifiers.add` adds yours. A `DiceModifier` says what it takes after its name and what it does:
+
+| Field | What it says |
+| --- | --- |
+| `takes` | What is read after the name: `'nothing'`, a whole `'number'` (`top3`) or a `'target'`, a condition (`top>4` or `top4`). |
+| `required` | A missing number or condition is an error. |
+| `groups` | It is also valid after a group (`{...}skip6`). |
+| `average` | It also acts when the roll asks for the average. Without this, it is skipped there. |
+| `apply(dice, arg)` | Changes the dice. |
+
+```ts
+import { configure, random, roll } from 'diceglot';
+import type { DiceModifier } from 'diceglot';
+import { myNotation } from './my-notation.ts';
+
+configure({ notation: myNotation });
+
+const skip: DiceModifier = {
+  takes: 'number', // `skip6`
+  required: true,
+  groups: false,
+  average: false,
+  // Takes out of the total every die that shows the number.
+  apply(dice, arg) {
+    for (const piece of dice.kept) if (piece.value === arg.number) dice.discard(piece);
+  },
+};
+
+// Fixed numbers, for the dice 6, 1, 6, 2 and 4.
+const draws = [0.99, 0, 0.99, 0.2, 0.6];
+const result = roll('5d6skip6', { modifiers: { add: { skip } }, random: random.sequence(draws) });
+result.total; // → 7
+result.breakdown; // → '[6d, 1, 6d, 2, 4]'
+```
+
+What `apply` gets:
+
+- `arg.number` is the number written after the name, and `arg.test(value)` says whether a value meets the condition, with its target already rolled. Both are `null` when they were not written;
+- `dice.kept` lists the pieces that still count, and each has `value`, `min` and `max`;
+- `dice.discard(piece)` takes a piece out of the total, `dice.reroll(piece)` rolls it again, `dice.score(points)` changes the points of each die, and `dice.fail(message)` fails the formula. `reroll` and `score` do not work on a group.
+
+Rules:
+
+- A modifier acts after keep and drop, and before successes are counted. Several act in the order they are written.
+- A name has only lower case letters, and it is not a sequence of modifiers of the notation: `khd` would change the meaning of `4d6khd1`. `top` and `skip` are fine. `modifiers` has only `add`: the modifiers of the notation never go out and are never replaced ([S57](../safeguards.md#s57-an-extension-never-changes-how-a-working-formula-reads)).
+- A modifier can only change the pieces of its own dice, and a piece that was discarded is not rolled again. The contract is checked while the roll goes on ([S59](../safeguards.md#s59-the-contract-of-the-extensions-is-checked)).
+
+## What goes wrong
+
+- A function that **fails the formula** (`ctx.fail`, `dice.fail`) gives a failure, with the message you wrote. A text becomes the code `text`; a `DiceMessage` keeps its code.
+- Any other exception thrown by a function or a modifier of yours is a `functionFailed` failure, with its `message`. The exceptions of the random source, `resolve`, `table`, `pick` and `symbolName` are **not** that: they reach the caller of `roll` as they are ([S14](../safeguards.md#s14-the-error-of-the-source-or-of-a-callback-reaches-the-caller-unchanged)).
+- A function that returns something other than a number or a `FunctionResult` fails with `functionResult`, and a result that is not finite is refused ([S59](../safeguards.md#s59-the-contract-of-the-extensions-is-checked)).
+- A function or a modifier that is `async` is refused ([S9](../safeguards.md#s9-a-function-or-modifier-that-is-asynchronous-is-refused)): they work in the middle of a roll, which cannot wait. To wait for something, use `table` and `resolve` with [`rollAsync`](names-and-tables.md#async-loading-with-rollasync).
+- A function or a modifier may run more than once for one roll, with `rollAsync` and with [dice from outside](dice-from-outside.md#what-to-know): each run starts the roll again with the same dice. Do the same thing every time, and take chance only from the roll (`ctx.rollDie`, `arg.roll`).
+
+## See also
+
+- [Errors](errors.md), for `functionFailed` and the other codes.
+- [Configuration](configuration.md), for the layers.
+- The reference of [`RollFunction`](https://paulosincos.github.io/diceglot/api/types/index.RollFunction.html), [`FunctionContext`](https://paulosincos.github.io/diceglot/api/interfaces/index.FunctionContext.html) and [`DiceModifier`](https://paulosincos.github.io/diceglot/api/interfaces/index.DiceModifier.html).

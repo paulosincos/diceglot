@@ -1,0 +1,61 @@
+// The words of the highlight, decided without a page, so Node can test them. The highlight is about the dice and
+// says nothing of the total: a 6 in `4d6kh3+5` gives `max` to a total of 13. So the words name the dice, and never
+// say "max" or "min". Each notation has its own rule (see "Highlight" in docs/notations/index.md).
+import type { Highlight, Outcome } from 'diceglot';
+import type { NotationName } from './notations.ts';
+
+type Side = 'max' | 'min';
+
+/** The words of a notation: the badge for each highlight, and what each side means. */
+interface Words {
+  badge: Record<Side | 'mixed', string>;
+  help: Record<Side, string>;
+  end: string;
+}
+
+/** Where one critical die is enough. */
+const ONE_DIE: Words = {
+  badge: { max: 'die: critical success', min: 'die: critical failure', mixed: 'dice: critical success and failure' },
+  help: {
+    max: 'Critical success: at least one kept die shows its highest face or meets its cs target.',
+    min: 'Critical failure: at least one kept die shows its lowest face or meets its cf target.',
+  },
+  end: 'This is about the dice, not the total.',
+};
+
+const WORDS: Record<NotationName, Words> = {
+  roll20: ONE_DIE,
+  rpgdiceroller: ONE_DIE,
+  fvtt: ONE_DIE,
+  // Here one critical die is not enough, so there is no `mixed`.
+  obsidiandiceroller: {
+    badge: { max: 'all dice: critical success', min: 'all dice: critical failure', mixed: 'dice: critical success and failure' },
+    help: {
+      max: 'Critical success: every die that counts shows its highest face.',
+      min: 'Critical failure: every die that counts shows its lowest face.',
+    },
+    end: 'This is about the dice, not the total.',
+  },
+  narrative: {
+    badge: { max: 'die: triumph', min: 'die: despair', mixed: 'dice: triumph and despair' },
+    help: {
+      max: 'Triumph: at least one die rolled a triumph.',
+      min: 'Despair: at least one die rolled a despair.',
+    },
+    end: 'This is about the dice, before the symbols cancel.',
+  },
+};
+
+/** The word that says what a color says, because color alone is not enough (WCAG 1.4.1). */
+export function highlightWord(highlight: Highlight, notation: string): string | null {
+  return highlight === null ? null : WORDS[notation as NotationName].badge[highlight];
+}
+
+/** What the badges on the screen mean, in one text for all of them, or null when there is no badge. */
+export function highlightHelp({ value, highlight, notation }: Pick<Outcome, 'value' | 'highlight' | 'notation'>): string | null {
+  // The page shows the badge of each item of a list, and not the one of the whole list.
+  const shown = value.kind === 'list' ? value.items.map((item) => item.highlight) : [highlight];
+  const { help, end } = WORDS[notation as NotationName];
+  const sides = (['max', 'min'] as const).filter((side) => shown.includes(side) || shown.includes('mixed'));
+  return sides.length === 0 ? null : [...sides.map((side) => help[side]), end].join(' ');
+}

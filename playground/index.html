@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <!-- Safeguard S39 (docs/safeguards.md): nothing here is loaded from another site (no fonts, CDN or analytics). -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>diceglot playground</title>
+    <meta name="description" content="Roll dice formulas in the Dice Roller, RPG Dice Roller, Roll20, Foundry VTT and narrative notations with diceglot." />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <main>
+      <header class="top">
+        <h1><a class="home" href="./">diceglot</a></h1>
+        <nav aria-label="Project">
+          <a href="https://github.com/paulosincos/diceglot">GitHub repository</a>
+          <a href="./api/">API reference</a>
+        </nav>
+      </header>
+      <p class="lead">Roll a dice formula in the Dice Roller, RPG Dice Roller, Roll20, Foundry VTT or narrative notation.</p>
+
+      <div id="notices" class="notices" role="status"></div>
+
+      <form id="roll-form" autocomplete="off">
+        <div class="row">
+          <label for="formula">Formula</label>
+          <input id="formula" name="formula" type="text" spellcheck="false" autocapitalize="off" aria-describedby="reading" />
+        </div>
+        <div class="row inline">
+          <button id="roll" type="submit">Roll</button>
+          <label for="notation">Notation</label>
+          <select id="notation" name="notation">
+            <option value="auto">Auto</option>
+            <option value="roll20" selected>Roll20 (external package)</option>
+            <option value="obsidiandiceroller">Dice Roller (Obsidian)</option>
+            <option value="rpgdiceroller">RPG Dice Roller (JS)</option>
+            <option value="fvtt">Foundry VTT (external package)</option>
+            <option value="narrative">Narrative (external package)</option>
+          </select>
+          <span class="hint">Roll20, Foundry VTT and Narrative come from outside diceglot, from <a href="https://github.com/paulosincos/diceglot-roll20">diceglot-roll20</a>, <a href="https://github.com/paulosincos/diceglot-fvtt">diceglot-fvtt</a> and <a href="https://github.com/paulosincos/diceglot-narrative">diceglot-narrative</a>.</span>
+        </div>
+        <div class="row inline">
+          <label for="seed">Fixed seed</label>
+          <input id="seed" name="seed" type="text" spellcheck="false" aria-describedby="seed-help" />
+          <span id="seed-help" class="hint">Empty: each roll draws a new seed. With a seed, every roll repeats.</span>
+        </div>
+      </form>
+
+      <div id="reading" class="reading-box"></div>
+
+      <section aria-labelledby="examples-title" class="examples-box">
+        <h2 id="examples-title" class="small-title">Examples</h2>
+        <div id="examples" class="examples"></div>
+        <p id="example-note" class="hint"></p>
+      </section>
+
+      <section id="result" aria-label="Result">
+        <div id="summary" aria-live="polite"></div>
+        <div id="meta"></div>
+        <div id="actions" class="actions" hidden>
+          <button id="edit-roll" type="button" class="small">Edit</button>
+          <button id="copy-text" type="button" class="small">Copy text</button>
+          <button id="copy-link" type="button" class="small">Copy link</button>
+          <span id="link-warning" class="hint"></span>
+        </div>
+      </section>
+
+      <details id="edit-section"><summary id="edit-title">Edit this roll</summary><div id="edit-body" class="section-body"></div></details>
+      <details id="dice-section"><summary>Dice</summary><div id="dice-body" class="section-body"></div></details>
+      <details id="trace-section"><summary>How it was rolled</summary><div id="trace-body" class="section-body"></div></details>
+      <details id="code-section"><summary>Code</summary><div id="code-body" class="section-body"></div></details>
+      <details id="raw-section"><summary>Raw</summary><div id="raw-body" class="section-body"></div></details>
+
+      <details id="names-section">
+        <summary>Names</summary>
+        <div class="section-body">
+          <label for="names">Saved formulas and numbers, one per line</label>
+          <textarea id="names" rows="4" spellcheck="false" aria-describedby="names-help names-errors" placeholder="attack = 1d20+5&#10;strength = 3"></textarea>
+          <p id="names-help" class="hint">Write <code>name = 1d20+5</code> or <code>name = 3</code>, then use the name in a formula.</p>
+          <ul id="names-errors" class="line-errors"></ul>
+        </div>
+      </details>
+
+      <details id="tables-section">
+        <summary>Tables</summary>
+        <div class="section-body">
+          <label for="tables">Tables, separated by an empty line</label>
+          <textarea id="tables" rows="6" spellcheck="false" aria-describedby="tables-help tables-errors" placeholder="Loot&#10;10 gold&#10;A rusty sword&#10;1d6+1"></textarea>
+          <p id="tables-help" class="hint">The first line of a block is the name, then one row for each line, with columns separated by <code> | </code>. Use it as <code>[[Loot]]</code> or <code>[[Loot|2]]</code>.</p>
+          <ul id="tables-errors" class="line-errors"></ul>
+        </div>
+      </details>
+
+      <details id="options-section">
+        <summary>Options</summary>
+        <div class="section-body">
+          <div class="row inline">
+            <input id="opt-average" type="checkbox" />
+            <label for="opt-average">Average: use the average of each die instead of rolling</label>
+          </div>
+          <div class="row inline">
+            <label for="opt-algorithm">Seed algorithm</label>
+            <select id="opt-algorithm">
+              <option value="xoshiro128**">xoshiro128**</option>
+              <option value="sfc32">sfc32</option>
+              <option value="mulberry32">mulberry32</option>
+            </select>
+          </div>
+          <fieldset id="opt-dd" hidden>
+            <legend>Dice Roller defaults</legend>
+            <div class="row inline">
+              <label for="opt-dd-count">Count</label>
+              <input id="opt-dd-count" type="number" min="1" max="1000000000" step="1" placeholder="1" />
+              <label for="opt-dd-faces">Faces</label>
+              <input id="opt-dd-faces" type="number" min="1" max="1000000000" step="1" placeholder="100" />
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Limits</legend>
+            <p class="hint">Each limit starts at its default and goes up to its ceiling. <code>depth</code> and <code>nameDepth</code> can only go down.</p>
+            <div id="limits" class="limits"></div>
+          </fieldset>
+          <p id="options-error" class="error" role="alert"></p>
+        </div>
+      </details>
+
+      <details id="history-section">
+        <summary>History</summary>
+        <div class="section-body">
+          <p class="hint">The last 10 rolls, kept only while this page is open.</p>
+          <ol id="history" class="history"></ol>
+        </div>
+      </details>
+    </main>
+
+    <footer>
+      <p>
+        diceglot <span id="version"></span> ·
+        <a href="https://github.com/paulosincos/diceglot">Repository</a> ·
+        <a href="./api/">API reference</a> ·
+        <a href="https://github.com/paulosincos/diceglot/tree/main/docs">Documentation</a> ·
+        <a id="notations-link" href="https://github.com/paulosincos/diceglot/blob/main/docs/notations/index.md">Notations</a>
+      </p>
+      <p><code id="install"></code></p>
+      <p>
+        diceglot is an independent project. It is not affiliated with, endorsed by or sponsored by Roll20 or Foundry Gaming LLC, or by the owners of Genesys, Star Wars, Dice Roller or RPG Dice Roller.
+        These names are trademarks of their respective owners, and are used only to say which notations this page reads.
+      </p>
+    </footer>
+  </body>
+</html>

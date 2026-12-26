@@ -1,0 +1,45 @@
+# Glossary
+
+The words of dice formulas and of the package, in one or two sentences each. A word in **bold** inside an entry has its own entry.
+
+- **Average:** An option that makes every **die** count as the average of its faces (`1d6` is 3.5), so you get the usual result without luck. See [average](notations/index.md#average).
+- **Breakdown:** The text of the formula with each rolled part replaced by what came out, such as `[4, 5d] + 2`. See [breakdown](notations/index.md#breakdown).
+- **Comment:** The free **text** after a formula, as in `1d20+5 # Initiative`. It does not change the result. See [text](guides/results.md#text).
+- **Count (of dice):** The number before the `d`: in `4d6`, the count is 4. It can be calculated: `(1+2)d6`.
+- **Critical:** A die that shows its highest face (a critical success) or its lowest (a critical failure), or that meets a `cs` or `cf` target. It sets the **highlight**. See [highlight](notations/index.md#highlight).
+- **Detail:** How much of a roll is kept in the result: only the total (`'none'`), the dice as well (`'dice'`), or everything, with a trace (`'full'`). See the [results guide](guides/results.md).
+- **Die (plural: dice):** One random number between 1 and its number of **faces**. `d6` is a die with 6 faces.
+- **Dice from outside:** Dice whose faces your program gives, rolled in 3D on a screen or typed by a person, instead of the **random source**. See the [guide](guides/dice-from-outside.md).
+- **Draw:** One random number taken from the **random source**. Each die, each explosion and each reroll is a draw. See the [random guide](guides/random.md).
+- **Engine:** An object that holds a configuration and rolls with it, made with `createEngine`. See the [configuration guide](guides/configuration.md).
+- **Explosion:** A modifier (`!`) that rolls one more die when a die shows its highest face (or the face you choose). `!!` adds the extra rolls to the same die. See [steps on the dice](guides/what-the-engine-does.md#steps-on-the-dice).
+- **Extension:** A feature that diceglot adds to a notation, where the original plugin or library does not understand the written form. It never changes the meaning of a formula that already works there. See [choosing a notation](notations/index.md#choosing-a-notation).
+- **Face:** One side of a **die**. A die of 6 faces shows 1 to 6.
+- **Formula:** The text you roll, such as `2d6+3`. A formula has **terms** and, after it, an optional **comment**.
+- **Function:** A word with parentheses that does something with its arguments, such as `max(1d8, 1d6)` or `repeat(3, 2d6)`. See [functions](guides/what-the-engine-does.md#functions).
+- **Group:** Rolls joined in braces to keep, drop or count them: `{3d6, 2d8}kh1`. See [groups](guides/what-the-engine-does.md#groups).
+- **Highlight:** The color of a result: `max` (green), `min` (red), `mixed` (blue) or none. It tells that a critical die came out. See [highlight](notations/index.md#highlight).
+- **Inline roll:** An expression that is rolled on its own inside a formula, and is worth its total. See [inline rolls](guides/what-the-engine-does.md#inline-rolls).
+- **Keep and drop:** The modifiers `k`/`kh`/`kl` keep the highest or lowest dice, and `d`/`dh`/`dl` drop them. See [steps on the dice](guides/what-the-engine-does.md#steps-on-the-dice).
+- **Label:** A `[text]` written in a formula that shows in the **breakdown** and names the results: `1d20+5[Attack]`. See [names and labels](notations/index.md#names-and-labels).
+- **Limits:** The ceilings that protect a program from a formula that asks for too much work, such as 10,000 dice. See [limits](notations/index.md#limits) and the [safeguards](safeguards.md).
+- **List of results:** A formula that gives many results, as `repeat(3, 1d6)` does. See [lists of results](guides/what-the-engine-does.md#lists-of-results).
+- **Modifier:** A short code after a **die** or a **group** that changes what happens, such as `kh3`, `!` or `>=8`. See [steps on the dice](guides/what-the-engine-does.md#steps-on-the-dice).
+- **Name:** A word in a formula that stands for a saved formula or a number that the program gives, such as `attack` in `attack+2`. See [names and labels](notations/index.md#names-and-labels).
+- **Notation:** A way of writing a roll, such as [Dice Roller](notations/diceroller.md) or [RPG Dice Roller](notations/rpgdiceroller.md). See [choosing a notation](notations/index.md#choosing-a-notation).
+- **Outcome:** What a roll gives back: the total, the text, the breakdown and the highlight, or an error. See the [results guide](guides/results.md).
+- **Part:** One term of the sum of a formula, with its sign, its text and the dice that fell for it. `edit` gives the parts of a roll, to change it and keep its dice. See [editing a roll](guides/editing-a-roll.md).
+- **Random source:** The function or object that gives the random numbers. It can be `Math.random`, a **seed**, or a list of fixed numbers for tests. See the [random guide](guides/random.md).
+- **Replay:** Rolling again with the same **draws**, to get the same result. See the [random guide](guides/random.md).
+- **Reroll:** A modifier (`r`, `ro`) that throws a die away and draws again when it lands on a target. See [steps on the dice](guides/what-the-engine-does.md#steps-on-the-dice).
+- **Result die:** An entry of `outcome.dice`, with an `id`. It can be made of more than one **thrown die**, as with `!!`. See [result dice and thrown dice](guides/results.md#result-dice-and-thrown-dice).
+- **Roll id:** The `rollId` of a roll, which tells it from any other. The program gives it, or the engine makes it. See [the id of a roll](guides/results.md#the-id-of-a-roll).
+- **Safeguard:** A limit or a rule that keeps the package safe and stable. Each one is listed in [safeguards](safeguards.md).
+- **Saved formula:** A formula that the program saves under a **name** and that you use by writing the name. See [names and labels](notations/index.md#names-and-labels).
+- **Seed:** A number or a text that starts a sequence of random numbers, so the same seed gives the same rolls. See the [random guide](guides/random.md).
+- **Success:** A die that meets a target such as `>=8`. A roll with a success modifier gives the **count** of successes instead of a sum. See [steps on the dice](guides/what-the-engine-does.md#steps-on-the-dice).
+- **Table:** A part of a formula that draws a row from a table kept by the program. See [tables](guides/what-the-engine-does.md#tables).
+- **Term:** A part of a formula that is added or subtracted: in `2d6+3-1d4`, the terms are `2d6`, `3` and `1d4`.
+- **Thrown die:** A die that is thrown in a roll. Its number in the roll is its `thrownId`. A **reroll** throws the same die again; an **explosion** throws a new one. See [result dice and thrown dice](guides/results.md#result-dice-and-thrown-dice).
+- **Total:** The number a roll gives. For dice of symbols, there is no total: the result is a list of symbols.
+- **Trace:** A record of how a roll was calculated, node by node, for programs that want to show it. See the [results guide](guides/results.md).

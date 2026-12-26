@@ -1,0 +1,71 @@
+# Publishes to npm when a GitHub release is published. The tag of the release
+# is `v` plus the version in package.json, such as v1.2.3.
+#
+# There is no npm token: npm trusts this workflow (trusted publishing), by the
+# name of this file. Renaming it means setting it up again on npmjs.com.
+name: Publish
+
+on:
+  release:
+    types: [published]
+
+# Safeguard S61 (docs/safeguards.md): the least permissions. Do not add
+# `permissions` to a job, and never use `pull_request_target`.
+# Safeguard S47 (docs/safeguards.md): this is the only way to publish. No npm
+# token, with provenance; the tag is `v` plus the version; a pre-release goes
+# to `next`; nothing from 2.0.0 on is unpublished.
+permissions:
+  contents: read
+  # Trusted publishing signs in with it.
+  id-token: write
+
+# One publication at a time, and none is stopped in the middle.
+concurrency: publish
+
+jobs:
+  # What to do with this release. An empty `channel` is nothing to do: npm has the version.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      channel: ${{ steps.plan.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: plan
+        env:
+          PACKAGE: diceglot
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION=$(jq -r .version package.json)
+          if [ "v$VERSION" != "$TAG" ]; then
+            echo "::error::The tag $TAG does not match the version $VERSION of package.json."
+            exit 1
+          fi
+          # A pre-release such as 1.2.0-beta.1 must not become `latest`.
+          case "$VERSION" in
+            *-*) CHANNEL=next ;;
+            *) CHANNEL=latest ;;
+          esac
+          if npm view "$PACKAGE@$VERSION" version 2>/dev/null | grep -q .; then
+            echo "npm has $PACKAGE $VERSION, so there is nothing to publish." >> "$GITHUB_STEP_SUMMARY"
+            CHANNEL=
+          fi
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: plan
+    if: needs.plan.outputs.channel != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          # Not .nvmrc: npm trusted publishing needs a recent npm.
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # `prepack` builds `dist/` first.
+      - run: npm publish --tag "${{ needs.plan.outputs.channel }}"

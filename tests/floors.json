@@ -1,0 +1,300 @@
+{
+  "tests": 1678,
+  "global": {
+    "lines": 99.9,
+    "branches": 98.7,
+    "functions": 99.8
+  },
+  "files": {
+    "src/context.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/config/resolve.ts": {
+      "lines": 100,
+      "branches": 97.4,
+      "functions": 100
+    },
+    "src/index.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/build.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/config/validate.ts": {
+      "lines": 100,
+      "branches": 96.7,
+      "functions": 100
+    },
+    "src/functions/percentile.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/functions/registry.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/limits.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/modifiers/registry.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/notations.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/config/merge.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/engine.ts": {
+      "lines": 99.2,
+      "branches": 95.2,
+      "functions": 100
+    },
+    "src/errors.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/format.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/trace.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/diceroller/parser.ts": {
+      "lines": 100,
+      "branches": 98.9,
+      "functions": 100
+    },
+    "src/rpgdiceroller/parser.ts": {
+      "lines": 100,
+      "branches": 99.6,
+      "functions": 100
+    },
+    "src/kit.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/messages.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/names.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/random/index.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/functions/lists.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/functions/math.ts": {
+      "lines": 100,
+      "branches": 88.8,
+      "functions": 100
+    },
+    "src/functions/savage.ts": {
+      "lines": 100,
+      "branches": 96.4,
+      "functions": 100
+    },
+    "src/types.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/ast.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/async.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/attempts.ts": {
+      "lines": 100,
+      "branches": 98.9,
+      "functions": 100
+    },
+    "src/evaluator/index.ts": {
+      "lines": 100,
+      "branches": 97.5,
+      "functions": 94.7
+    },
+    "src/parts/arrange.ts": {
+      "lines": 99.7,
+      "branches": 97.9,
+      "functions": 100
+    },
+    "src/parts/edit.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/parts/known.ts": {
+      "lines": 100,
+      "branches": 99.1,
+      "functions": 100
+    },
+    "src/parts/read.ts": {
+      "lines": 100,
+      "branches": 97.6,
+      "functions": 100
+    },
+    "src/readers.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/rpgdiceroller/functions.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/arith.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/reader.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/random/seeded.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/evaluator/host.ts": {
+      "lines": 100,
+      "branches": 97.6,
+      "functions": 100
+    },
+    "src/evaluator/breakdown.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/evaluator/calls.ts": {
+      "lines": 100,
+      "branches": 98.4,
+      "functions": 100
+    },
+    "src/evaluator/dice.ts": {
+      "lines": 100,
+      "branches": 99.4,
+      "functions": 100
+    },
+    "src/evaluator/groups.ts": {
+      "lines": 100,
+      "branches": 99.2,
+      "functions": 100
+    },
+    "src/evaluator/highlight.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/evaluator/inline.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/evaluator/outside.ts": {
+      "lines": 100,
+      "branches": 99.2,
+      "functions": 100
+    },
+    "src/evaluator/result.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/evaluator/saved.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/evaluator/summary.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/evaluator/symbols.ts": {
+      "lines": 100,
+      "branches": 97.5,
+      "functions": 100
+    },
+    "src/evaluator/tables.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/evaluator/trace.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/evaluator/values.ts": {
+      "lines": 100,
+      "branches": 98.5,
+      "functions": 100
+    },
+    "src/parts/terms.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/check.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/evaluator/steps.ts": {
+      "lines": 100,
+      "branches": 99.3,
+      "functions": 100
+    },
+    "src/evaluator/thrown.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/evaluator/custom.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    }
+  }
+}

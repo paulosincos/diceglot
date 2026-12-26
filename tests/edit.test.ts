@@ -1,0 +1,523 @@
+/**
+ * Editing a roll: `edit`, `preview` and the ways of rolling a list of parts (decision D61, Safeguard S66,
+ * docs/safeguards.md). `tests/edit-fuzz.test.ts` has the same rules over thousands of formulas.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { check, createEngine, DiceError, edit, preview, random, roll, rollAsync, rollTotal, tryRoll, tryRollAsync } from './all.ts';
+import type { DiceEngine, DieRequest, Notation, Outcome, PartDie, PartPreview, Redistribute, RollOptions, RollPart } from './all.ts';
+import { faces, script } from './helpers.ts';
+
+const MODES: readonly Redistribute[] = ['none', 'samePart', 'removed', 'all'];
+const NONE = (): number => {
+  throw new Error('a die was rolled');
+};
+const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/** The parts of a roll whose d6 (or dice of \`sides\`) show these faces. */
+const partsOf = (formula: string, values: readonly number[], sides = 6): RollPart[] => edit(roll(formula, { random: script(faces(sides, ...values)) }));
+/** The parts with other texts: a new part for each text that has none. */
+const rewrite = (parts: readonly RollPart[], texts: readonly string[]): RollPart[] => texts.map((text, i) => ({ ...parts[i], text }));
+/** The preview in one line: `k6!2 n | d3`. */
+const line = (list: readonly PartPreview[]): string => list.map(({ dice }) => dice.map((die) => `${die.state[0]}${die.rolls.join('>')}${die.explosions.map((one) => `!${one.rolls.join('>')}`).join('')}`).join(' ')).join(' | ');
+
+// The parts
+
+test('edit gives a part for each term of the sum, with its sign, its text and its dice', () => {
+  const parts = partsOf('3d6!+5-(1d6+1)*2', [3, 5, 6, 2, 4]);
+  assert.deepEqual(parts.map(({ op, text }) => [op, text]), [
+    ['+', '3d6!'],
+    ['+', '5'],
+    ['-', '(1d6+1)*2'],
+  ]);
+  assert.deepEqual(parts[0].dice, [
+    { id: 0, die: 'd6', rolls: [3], explosions: [], thrownIds: [0], term: 0, turn: 0 },
+    { id: 1, die: 'd6', rolls: [5], explosions: [], thrownIds: [1], term: 0, turn: 0 },
+    { id: 2, die: 'd6', rolls: [6], explosions: [{ id: 3, rolls: [2], thrownIds: [3] }], thrownIds: [2], term: 0, turn: 0 },
+  ]);
+  assert.deepEqual(parts[1].dice, []);
+  assert.deepEqual(parts, copy(parts), 'the parts are plain JSON');
+});
+
+for (const [formula, notation, expected] of [
+  ['-1d8+2', 'plain', ['-1d8', '+2']],
+  ['5--1d6', 'plain', ['+5', '+1d6']],
+  ['-2*3+1', 'plain', ['-2*3', '+1']],
+  ['-2**2', 'plain', ['-2**2']],
+  ['2d6 - 1d4 + 3', 'plain', ['+2d6', '-1d4', '+3']],
+  ['1d6[fire + cold]-1d8[ice-cold]+2', 'plain', ['+1d6[fire + cold]', '-1d8[ice-cold]', '+2']],
+  ['2d6+3 to hit + more', 'plain', ['+2d6', '+3']],
+  ['(1d6+2)', 'plain', ['+(1d6+2)']],
+  ['{1d6+1,2d6}kh1+floor(5/2)', 'plain', ['+{1d6+1,2d6}kh1', '+floor(5/2)']],
+  ['d%-2dF', 'obsidiandiceroller', ['+d%', '-2dF']],
+  ['2go1r', 'signs', ['+2go1r']],
+] as [string, Notation, string[]][]) {
+  test(`the parts of ${formula} (${notation}) are ${expected.join(' ')}, and give the same roll`, () => {
+    const outcome = roll(formula, { notation, random: random.seeded('parts') });
+    const parts = edit(outcome);
+    assert.deepEqual(parts.map(({ op, text }) => `${op}${text}`), expected);
+    for (const redistribute of MODES) {
+      const again = roll(parts, { random: NONE, redistribute });
+      assert.deepEqual([again.value, again.draws, again.notation], [outcome.value, outcome.draws, notation]);
+    }
+  });
+}
+
+test('edit says why a result has no parts', () => {
+  const outcome = roll('2d6', { random: random.seeded(1) });
+  assert.throws(() => edit({ ...outcome, trace: undefined }), /^TypeError: This result cannot be edited: it has no trace\. Roll with detail: 'full'\.$/);
+  assert.throws(() => edit(roll('2d6', { detail: 'dice' })), /has no trace/);
+  assert.throws(() => edit(roll('2d6', { average: true })), /^TypeError: This result cannot be edited: it is an average/);
+  assert.throws(() => edit(roll('20d6+1d8*2', { limits: { traceNodes: 2 } })), /left nodes out, because the roll was too big/);
+  for (const wrong of [null, undefined, 3, 'a', [], {}, tryRoll('2d')]) assert.throws(() => edit(wrong as unknown as Outcome), /^TypeError: edit takes the result of a roll\.$/);
+  assert.throws(() => edit({ ...outcome, draws: [] }), /do not account for its random numbers/);
+  assert.throws(() => edit({ ...outcome, formula: '2d6+1' }), /does not have the shape of its formula/);
+});
+
+// The four modes, with the table of the guide
+
+/** The faces of the dice that are rolled are all 1: the script gives as many as it is asked for. */
+const ones = (): number => 0.01;
+for (const [formula, values, texts, expected] of [
+  ['3d6!+5', [3, 5, 6, 2], ['4d6', '5'], ['[3, 5, 6, 1]+5', '[3, 5, 6, 2]+5', '[3, 5, 6, 2]+5', '[3, 5, 6, 2]+5']],
+  ['3d6!+5', [3, 5, 6, 2], ['3d6', '5', '1d6'], ['[3, 5, 6]+5+[1]', '[3, 5, 6]+5+[1]', '[3, 5, 6]+5+[2]', '[3, 5, 6]+5+[2]']],
+  ['4d6+2d6', [1, 5, 1, 5, 2, 3], ['1d6', '2d6', '1d6'], ['[1]+[2, 3]+[1]', '[1]+[2, 3]+[1]', '[1]+[2, 3]+[5]', '[1]+[5, 1]+[5]']],
+  // A die that goes to a term that explodes takes its explosions along.
+  ['2d6!+1d6', [6, 3, 4, 2], ['', '1d6!', '1d6'], ['[2]+[1]', '[2]+[1]', '[2]+[6]', '[6!, 3]+[4]']],
+] as [string, number[], string[], string[]][]) {
+  test(`${formula} to ${texts.map((text) => text || '(out)').join(' | ')}, in the four modes`, () => {
+    const parts = rewrite(partsOf(formula, values), texts);
+    assert.deepEqual(MODES.map((redistribute) => roll(parts, { redistribute, random: ones }).breakdown), expected);
+    assert.equal(roll(parts, { random: ones }).breakdown, expected[1], "samePart is the default");
+  });
+}
+
+test('a die never becomes a die of another type', () => {
+  const parts = rewrite(partsOf('3d6', [3, 5, 6]), ['2d8']);
+  for (const redistribute of MODES) {
+    assert.equal(line(preview(parts, { redistribute })), 'n n d3 d5 d6');
+    assert.equal(roll(parts, { redistribute, random: ones }).breakdown, '[1, 1]');
+  }
+});
+
+test('the modifiers of the new text are for the dice that fell too, and a die of now is rolled', () => {
+  const parts = partsOf('3d6', [6, 1, 4]);
+  assert.equal(roll(rewrite(parts, ['3d6!']), { random: script(faces(6, 5)) }).breakdown, '[6!, 5, 1, 4]');
+  assert.equal(roll(rewrite(parts, ['3d6r1']), { random: script(faces(6, 5)) }).breakdown, '[6, 5r, 4]');
+  const kept = roll(rewrite(parts, ['3d6kh1']), { random: NONE });
+  assert.equal(kept.total, 6);
+  assert.ok(kept.dice.every((die) => die.reused));
+});
+
+test('a new explosion is rolled, even when a die is left', () => {
+  const parts = partsOf('4d6', [6, 1, 2, 3]);
+  assert.equal(roll(rewrite(parts, ['3d6!']), { redistribute: 'all', random: script(faces(6, 5)) }).breakdown, '[6!, 5, 1, 2]');
+});
+
+test('each turn of a function keeps its dice', () => {
+  const parts = partsOf('repeat(3, 2d6)', [1, 2, 3, 4, 5, 6]);
+  assert.equal(parts[0].dice?.map((die) => die.turn).join(), '0,0,1,1,2,2');
+  const more = rewrite(parts, ['repeat(4, 2d6)']);
+  assert.equal(line(preview(more)), 'k1 k2 k3 k4 k5 k6 n n');
+  assert.equal(roll(more, { random: script(faces(6, 1, 1)) }).breakdown, 'repeat(4, [1, 2]; [3, 4]; [5, 6]; [1, 1])');
+  const wider = rewrite(parts, ['repeat(2, 3d6)']);
+  assert.equal(line(preview(wider, { redistribute: 'none' })), 'k1 k2 n k3 k4 n d5 d6');
+  assert.equal(line(preview(wider)), 'k1 k2 m5 k3 k4 m6');
+});
+
+test('the terms of a part are matched in order: an equal text first, and then the one that keeps more dice', () => {
+  const parts = partsOf('(1d6+3d6)*2', [1, 2, 3, 4]);
+  assert.equal(line(preview(rewrite(parts, ['(3d6)*2']), { redistribute: 'none' })), 'k2 k3 k4 d1');
+  assert.equal(line(preview(rewrite(parts, ['(2d6+2d6)*2']), { redistribute: 'none' })), 'k1 n k2 k3 d4');
+  assert.equal(line(preview(rewrite(parts, ['(1d6+1d6+3d6)*2']), { redistribute: 'none' })), 'k1 n k2 k3 k4');
+});
+
+// The signs and the list
+
+test('a sign at the start of the text wins over op, and no sign is a plus', () => {
+  const list: RollPart[] = [{ text: '10' }, { op: '+', text: ' -2' }, { op: '-', text: '+3' }, { op: '-', text: '4' }, { text: '5' }];
+  const outcome = roll(list);
+  assert.equal(outcome.formula, '10-2+3-4+5');
+  assert.equal(outcome.total, 12);
+  assert.deepEqual(preview(list).map(({ op, text }) => op + text), ['+10', '-2', '+3', '-4', '+5']);
+});
+
+test('a part with an empty text is out of the formula, and its dice may still go to another part', () => {
+  const parts = rewrite(partsOf('2d6+1d6', [4, 5, 6]), ['', '2d6']);
+  assert.equal(line(preview(parts)), 'd4 d5 | k6 n');
+  assert.equal(line(preview(parts, { redistribute: 'removed' })), 'd5 | k6 m4');
+  const { dice } = preview(parts, { redistribute: 'removed' })[1];
+  assert.deepEqual(dice.map((die) => die.from), [1, 0]);
+  assert.equal(roll(parts, { redistribute: 'removed', random: NONE }).breakdown, '[6, 4]');
+  assert.throws(() => roll([{ text: ' ' }]), (e) => e instanceof DiceError && e.code === 'empty');
+  assert.throws(() => roll([]), (e) => e instanceof DiceError && e.code === 'empty');
+});
+
+test('a die marked with out is not used anywhere, and its place is rolled', () => {
+  const parts = partsOf('3d6+1d6', [3, 5, 6, 2]);
+  (parts[0].dice as PartDie[])[1].out = true;
+  for (const redistribute of ['none', 'samePart', 'removed'] as const) assert.equal(line(preview(parts, { redistribute })), 'k3 n k6 d5 | k2');
+  assert.equal(line(preview(parts, { redistribute: 'all' })), 'k3 m6 m2 d5 | n');
+  // With one die less in the text, the ones that are left stay.
+  assert.equal(line(preview(rewrite(parts, ['2d6', '1d6']))), 'k3 k6 d5 | k2');
+});
+
+test('the parts of a roll and the list do not change when they are rolled', () => {
+  const parts = rewrite(partsOf('3d6!+5', [3, 5, 6, 2]), ['4d6', '5']);
+  const before = copy(parts);
+  Object.freeze(parts);
+  parts.forEach(Object.freeze);
+  preview(parts);
+  roll(parts);
+  assert.deepEqual(copy(parts), before);
+  // Back to the old text, the old roll.
+  parts.forEach((part, i) => assert.equal(part.rolled?.text, ['3d6!', '5'][i]));
+  assert.equal(roll(rewrite(parts, ['3d6!', '5']), { random: NONE }).breakdown, '[3, 5, 6!, 2]+5');
+});
+
+test('a part of another roll can be in the list, and no two dice have the same number', () => {
+  const list = [...partsOf('2d6', [1, 2]), ...partsOf('2d6', [3, 4]), { text: '1d6' }];
+  for (const redistribute of MODES) {
+    const outcome = roll(list, { redistribute, random: ones });
+    assert.equal(outcome.breakdown, '[1, 2]+[3, 4]+[1]');
+    const ids = outcome.dice.flatMap((die) => die.thrownIds);
+    assert.equal(new Set(ids).size, 5);
+    assert.deepEqual(ids.slice(0, 2), [0, 1]);
+  }
+});
+
+// The result
+
+test('the result is one like any other: draws gives it again, reused says which dice are old, and the numbers stay', () => {
+  const first = roll('3d6!+1d8', { random: script(faces(6, 3, 6, 2, 5), faces(8, 7)) });
+  const outcome = roll(rewrite(edit(first), ['2d6!', '2d8']), { rollId: 'mine', random: script(faces(8, 4)) });
+  assert.equal(outcome.text, '2d6!+2d8 = [3, 6!, 2]+[7, 4] = 22');
+  assert.equal(outcome.rollId, 'mine');
+  assert.deepEqual(outcome.dice.map((die) => die.reused), [true, true, true, true, false]);
+  assert.deepEqual(outcome.dice.map((die) => die.thrownIds), [[0], [1], [2], [4], [5]]);
+  const { formula, draws } = outcome;
+  const replay = roll(formula, { random: random.sequence(draws) });
+  assert.equal(replay.text, outcome.text);
+  assert.ok(replay.dice.every((die) => !('reused' in die)), 'a roll of a text says nothing about old dice');
+  assert.equal(roll(edit(outcome), { random: NONE }).text, outcome.text);
+});
+
+test('every way of rolling takes a list', async () => {
+  const parts = rewrite(partsOf('3d6', [3, 5, 6]), ['2d6']);
+  assert.equal(rollTotal(parts), 8);
+  assert.equal((tryRoll(parts) as Outcome).total, 8);
+  assert.equal((await rollAsync(parts)).total, 8);
+  assert.equal(((await tryRollAsync(parts)) as Outcome).total, 8);
+  assert.deepEqual(check(parts), { ok: true, end: 3, notation: 'plain' });
+  const engine = createEngine({ detail: 'none' });
+  assert.equal(engine.roll(parts).total, 8);
+  assert.equal(engine.rollTotal(parts), 8);
+  assert.deepEqual(engine.preview(parts), preview(parts));
+  const { edit: own, preview: see } = createEngine();
+  assert.equal(see(own(roll('3d6'))).length, 1, 'the methods work alone');
+});
+
+test('the average of a list is the one of its formula', () => {
+  assert.equal(roll(rewrite(partsOf('3d6', [3, 5, 6]), ['2d6']), { average: true }).total, 7);
+});
+
+test('the notation is the one that read the roll, unless the call says another', () => {
+  const parts = edit(roll('2d6r=1', { notation: 'obsidiandiceroller', random: script(faces(6, 5, 6)) }));
+  const auto: RollOptions = { notation: 'auto', random: random.seeded(1) };
+  const list = [...parts, { text: 'd[1,3,5]' }];
+  assert.equal(roll(list).notation, 'obsidiandiceroller');
+  assert.equal(createEngine({ notation: 'plain' }).check(list).ok, true);
+  assert.deepEqual([roll([{ text: '1d6' }], auto).notation, roll([{ text: '2go' }], auto).notation], ['plain', 'signs']);
+  // In another notation the same text may be another roll, so the dice are given one by one.
+  const other = rewrite(parts, ['2d6']);
+  assert.equal(roll(other, { notation: 'plain', random: NONE }).breakdown, '[5, 6]');
+  const failed = tryRoll([...parts, { text: '3d6zz' }]);
+  assert.ok(!failed.ok && failed.notation === 'obsidiandiceroller' && failed.otherNotation === undefined);
+});
+
+test('signs dice are one part, and more of them can come after it', () => {
+  const outcome = roll('2go', { notation: 'signs', random: script(faces(6, 4, 5), faces(4, 4)) });
+  const parts = edit(outcome);
+  assert.deepEqual(parts[0].dice?.map(({ die, rolls }) => [die, rolls]), [
+    ['green', [4]],
+    ['green', [5]],
+    ['yellow', [4]],
+  ]);
+  assert.deepEqual(parts[0].dice?.[2].symbols, ['star']);
+  const list = [{ ...parts[0], text: 'go' }, { text: 'r' }];
+  assert.equal(line(preview(list)), 'k4 k4 d5 | n');
+  assert.deepEqual(preview(list)[0].dice[1].symbols, ['star']);
+  const again = roll(list, { random: script(faces(4, 1)) });
+  assert.equal(again.formula, 'gor');
+  assert.deepEqual(again.draws.map((draw, i) => Math.ceil(draw * [6, 4, 4][i])), [4, 4, 1]);
+  assert.equal(tryRoll([parts[0], { op: '-', text: 'r' }]).ok, false, 'signs dice have no signs');
+});
+
+test('a letter of signs dice that is another die in the new formula does not keep its face (Safeguard S66)', () => {
+  // Alone, `o` is a red die; beside a `g`, it is a yellow one.
+  const parts = edit(roll('oo', { notation: 'signs', random: random.seeded(1) }));
+  for (const redistribute of MODES) {
+    const [, second] = preview([{ text: 'g' }, ...parts], { redistribute });
+    assert.deepEqual(second.dice.map((die) => [die.state, die.die]), [
+      ['new', 'yellow'],
+      ['new', 'yellow'],
+      ['discarded', 'red'],
+      ['discarded', 'red'],
+    ]);
+  }
+});
+
+// Saved formulas, tables, calculated dice and functions
+
+const saved = (attack: string): RollOptions => ({ resolve: (name) => (name === 'attack' ? { formula: attack, notation: 'plain' } : name === 'bonus' ? 3 : undefined) });
+
+test('a part with a saved formula gives the same again, and only the other parts change', () => {
+  const outcome = roll('attack+bonus+1d6', { ...saved('2d6!'), random: script(faces(6, 6, 2, 4, 5)) });
+  const parts = edit(outcome);
+  assert.deepEqual(parts[0].dice?.map((die) => die.term), [null, null]);
+  const list = rewrite(parts, ['attack', 'bonus', '2d6']);
+  assert.deepEqual(preview(list).map((part) => part.unknown), [false, false, false]);
+  const again = roll(list, { ...saved('2d6!'), random: script(faces(6, 1)) });
+  assert.equal(again.total, 6 + 2 + 4 + 3 + 5 + 1);
+  assert.deepEqual(again.dice.map((die) => die.reused), [true, true, true, true, false]);
+});
+
+test('when the text of the part changes, the dice of its saved formula are rolled again, and go nowhere else', () => {
+  const parts = edit(roll('attack+1d6', { ...saved('2d6'), random: script(faces(6, 6, 2, 5)) }));
+  const list = rewrite(parts, ['attack*2', '2d6']);
+  for (const redistribute of MODES) {
+    const [first, second] = preview(list, { redistribute });
+    assert.equal(line([first, second]), 'd6 d2 | k5 n');
+    assert.equal(first.unknown, true);
+    assert.equal(roll(list, { ...saved('2d6'), redistribute, random: script(faces(6, 1, 1, 1)) }).total, 4 + 6);
+  }
+});
+
+test('when the saved formula itself changed, its dice are rolled: no face goes to another die (Safeguard S66)', () => {
+  const parts = edit(roll('attack+1d6', { ...saved('1d8+2d6'), random: script(faces(8, 7), faces(6, 6, 2, 5)) }));
+  const outcome = roll(parts, { ...saved('2d6+1d8'), random: script(faces(6, 1, 1), faces(8, 1)) });
+  assert.equal(outcome.total, 3 + 5);
+  assert.deepEqual(outcome.dice.map((die) => die.reused), [false, false, false, true]);
+  // The same with the dice of the program: it is asked for the ones that are missing, and only for them.
+  const asked: DieRequest[] = [];
+  const outside = roll(parts, { ...saved('2d6+1d8'), rollDice: (dice) => (asked.push(...dice), dice.map(() => 1)) });
+  assert.equal(outside.total, 8);
+  assert.deepEqual(asked.map((die) => die.sides), [6, 6, 8]);
+});
+
+test('a number that changed is used, and the dice stay', () => {
+  const at = (level: number): RollOptions => ({ resolve: () => level });
+  const parts = edit(roll('(1d6+level)*2+(level)d6', { ...at(2), random: script(faces(6, 4, 5, 6)) }));
+  assert.equal(roll(parts, { ...at(1), random: NONE }).breakdown, '([4]+1)*2+[5]');
+  const more = roll(parts, { ...at(3), random: script(faces(6, 1)) });
+  assert.equal(more.breakdown, '([4]+3)*2+[5, 6, 1]');
+  assert.deepEqual(more.dice.map((die) => die.reused), [true, true, true, false]);
+  // The program throws the one that is missing, with a number of its own.
+  const asked: DieRequest[] = [];
+  roll(parts, { ...at(3), rollDice: (dice) => (asked.push(...dice), dice.map(() => 1)) });
+  assert.deepEqual(asked.map((die) => [die.reason, die.sides]), [['throw', 6]]);
+});
+
+test('a table gives the same row, and is picked again when its cell changed or its part did', () => {
+  const table = (cells: readonly string[]): RollOptions => ({ table: () => ({ pick: (next) => ({ text: cells[Math.floor(next() * cells.length)] }) }) });
+  const outcome = roll('[[loot]]+1d6', { ...table(['1d6', '2d6']), random: script([0.75], faces(6, 3, 4, 5)) });
+  const parts = edit(outcome);
+  assert.equal(outcome.total, 12);
+  assert.equal(roll(parts, { ...table(['1d6', '2d6']), random: NONE }).total, 12);
+  const other = roll(parts, { ...table(['1d8', '1d8']), random: script(faces(8, 8)) });
+  assert.equal(other.total, 8 + 5);
+  assert.equal(preview(rewrite(parts, ['[[loot]]*2', '1d6']))[0].unknown, true);
+});
+
+test('a calculated count keeps its dice while the part is the same', () => {
+  const parts = partsOf('(1d6)d6+1d6', [2, 3, 4, 5]);
+  assert.equal(roll(rewrite(parts, ['(1d6)d6', '1d6+1']), { random: NONE }).total, 7 + 5 + 1);
+  const changed = preview(rewrite(parts, ['(1d6)d6kh1', '1d6']));
+  assert.equal(line(changed), 'd2 d3 d4 | k5');
+  assert.equal(changed[0].unknown, true);
+});
+
+test('the dice that a function of the program rolls are kept while the part is the same', () => {
+  const engine = createEngine({ functions: { add: { luck: { args: { min: 0, max: 0 }, evaluate: (_args, ctx) => ctx.rollDie(6) } } } });
+  const parts = engine.edit(engine.roll('luck()+1d6', { random: script(faces(6, 4, 5)) }));
+  assert.equal(engine.roll(parts, { random: NONE }).total, 9);
+  assert.equal(line(engine.preview(parts)), 'k4 | k5');
+});
+
+test('rollAsync loads the names and the tables of a list, and gives the same roll', async () => {
+  const parts = edit(roll('attack+1d6', { ...saved('2d6!'), random: script(faces(6, 6, 2, 4, 5)) }));
+  const list = rewrite(parts, ['attack', '2d6!']);
+  const late: RollOptions = { resolve: () => Promise.resolve({ formula: '2d6!', notation: 'plain' }) as never };
+  const now = roll(list, { ...saved('2d6!'), random: script(faces(6, 6, 1)), rollId: 'x' });
+  assert.deepEqual(await rollAsync(list, { ...late, random: script(faces(6, 6, 1)), rollId: 'x' }), now);
+});
+
+// The dice of the program
+
+test('rollDice is asked only for the dice that are missing, with numbers that no old die has', () => {
+  const parts = rewrite(partsOf('3d6!+1d8', [3, 5, 6, 2, 4]), ['5d6!', '1d8']);
+  const asked: DieRequest[][] = [];
+  const rollDice = (dice: readonly DieRequest[]): number[] => {
+    asked.push([...dice]);
+    return dice.map(() => (asked.length === 1 ? 6 : 1));
+  };
+  const outcome = roll(parts, { rollDice, random: NONE });
+  assert.equal(outcome.breakdown.startsWith('[3, 5, 6!, 2, 6!, 1, 6!, 1]'), true);
+  assert.deepEqual(asked.map((group) => group.map((die) => [die.reason, die.thrownId, die.from])), [
+    [['throw', 5, null], ['throw', 6, null]],
+    [['explosion', 7, 5], ['explosion', 8, 6]],
+  ]);
+  assert.equal(new Set(outcome.dice.flatMap((die) => die.thrownIds)).size, outcome.dice.length);
+  // A die that falls again keeps its number.
+  const rerolled: DieRequest[] = [];
+  roll(rewrite(partsOf('2d6', [1, 4]), ['2d6r1']), { rollDice: (dice) => (rerolled.push(...dice), dice.map(() => 5)) });
+  assert.deepEqual(rerolled.map((die) => [die.reason, die.thrownId]), [['reroll', 0]]);
+  assert.throws(() => roll(parts, { rollDice: (dice) => dice.map(() => 9) }), /for the die 5, which has 6 faces|die 5/);
+});
+
+test('when nothing is missing, rollDice is not called', () => {
+  roll(rewrite(partsOf('3d6', [3, 5, 6]), ['2d6']), { rollDice: NONE as never, random: NONE });
+});
+
+// What is wrong
+
+test('the error of a part says which part it is, and what is wrong in it', () => {
+  const parts = rewrite(partsOf('2d6+1d6', [1, 2, 3]), ['2d6', '3d']);
+  for (const go of [() => preview(parts), () => roll(parts), () => rollTotal(parts)]) {
+    assert.throws(go, (e) => {
+      assert.ok(e instanceof DiceError);
+      assert.equal(e.code, 'part');
+      assert.equal(e.message, 'Part 2: The die at position 1 needs its faces, such as d6.');
+      const { index, message } = (e.detail as { vars: { index: number; message: { code: string } } }).vars;
+      assert.deepEqual([index, message.code], [2, 'missingFaces']);
+      return true;
+    });
+  }
+  const failed = tryRoll(parts);
+  assert.ok(!failed.ok && failed.error.code === 'part');
+  assert.deepEqual(check(parts), failed);
+  for (const notation of ['auto', 'plain'] as const) {
+    const wrong = tryRoll([{ text: '3d' }], { notation });
+    assert.ok(!wrong.ok && wrong.notation === 'plain');
+  }
+  const extra = tryRoll([{ text: '2d6 to hit' }, { text: '1' }]);
+  assert.ok(!extra.ok && extra.error.text.startsWith('Part 1: '), 'free text would hide the parts that come after it');
+});
+
+test('redistribute is for a list, in a call, and is one of four', async () => {
+  const parts = partsOf('2d6', [1, 2]);
+  for (const go of [() => roll('2d6', { redistribute: 'all' }), () => tryRoll('2d6', { redistribute: 'all' }), () => check('2d6', { redistribute: 'none' })]) assert.throws(go, /^TypeError: `redistribute` only works with a list of parts/);
+  await assert.rejects(rollAsync('2d6', { redistribute: 'all' }), TypeError);
+  assert.throws(() => roll(parts, { redistribute: 'some' as Redistribute }), /^RangeError: redistribute must be "none", "samePart", "removed" or "all"; it is "some"\.$/);
+  assert.throws(() => createEngine({ redistribute: 'all' } as never), /redistribute/);
+});
+
+test('a list that edit did not make is refused, with the place of the part', () => {
+  const [good] = partsOf('2d6', [1, 2]);
+  const dice = good.dice as PartDie[];
+  const rolled = good.rolled as NonNullable<RollPart['rolled']>;
+  for (const [part, why] of [
+    [null, /^TypeError: The part at 1 must be an object with a text\.$/],
+    [{ op: '+' }, /must be an object with a text/],
+    [{ op: '*', text: '2' }, /has the op "\*"; it must be "\+" or "-"/],
+    [{ text: '2d6', dice: 3 }, /has dice that are not the ones edit gives/],
+    [{ text: '2d6', dice: [null] }, /has dice that are not the ones edit gives/],
+    [{ text: '2d6', dice: [{ ...dice[0], rolls: [] }] }, /has dice that/],
+    [{ text: '2d6', dice: [{ ...dice[0], rolls: 'a' }] }, /has dice that/],
+    [{ text: '2d6', dice: [{ ...dice[0], rolls: [1.5] }] }, /has dice that/],
+    [{ text: '2d6', dice: [{ ...dice[0], explosions: [3] }] }, /has dice that/],
+    [{ ...good, dice: [{ ...dice[0], rolls: [7] }] }, /has a "d6" that shows 7: it is not a die with that face\.$/],
+    [{ ...good, dice: [{ ...dice[0], die: 'x' }] }, /has a "x" that shows 1/],
+    [{ ...good, rolled: { ...rolled, draws: [2] } }, /has a rolled that is not the one edit gives/],
+    [{ ...good, rolled: { ...rolled, notation: 'auto' } }, /has a rolled that/],
+    [{ ...good, rolled: 3 }, /has a rolled that/],
+  ] as [RollPart, RegExp][]) {
+    assert.throws(() => preview([good, part]), why);
+    assert.throws(() => roll([good, part]), why);
+    assert.throws(() => tryRoll([good, part]), TypeError);
+    assert.throws(() => check([good, part]), TypeError);
+  }
+  for (const wrong of [3, null, {}, undefined]) {
+    assert.throws(() => roll(wrong as never), TypeError);
+    assert.throws(() => preview(wrong as never), /^TypeError: preview takes a list of parts/);
+  }
+});
+
+test('a die whose faces were changed is used as it is: the part is not the same any more', () => {
+  const parts = copy(partsOf('3d6', [1, 2, 3]));
+  (parts[0].dice as PartDie[])[0].rolls = [6];
+  assert.equal(roll(parts, { random: NONE }).breakdown, '[6, 2, 3]');
+  assert.equal(roll(rewrite(parts, ['3d6!']), { random: script(faces(6, 4)) }).breakdown, '[6!, 4, 2, 3]');
+});
+
+const code = (go: () => unknown): string => {
+  try {
+    go();
+  } catch (e) {
+    if (e instanceof DiceError) return e.code;
+    throw e;
+  }
+  return 'no error';
+};
+
+test('the limits are for a list as they are for a text, and are checked before the work', () => {
+  const limited = (limits: object): DiceEngine => createEngine({ limits });
+  assert.equal(code(() => limited({ length: 5 }).roll([{ text: '1+1' }, { text: '1+1' }])), 'tooLong');
+  assert.equal(code(() => limited({ length: 5 }).preview(Array.from({ length: 6 }, () => ({ text: '' })))), 'tooLong');
+  assert.equal(code(() => limited({ dice: 5 }).preview([{ text: '3d6' }, { text: '3d6' }])), 'tooManyDice');
+  assert.equal(code(() => limited({ dice: 5 }).preview([{ text: '999999999d6' }])), 'tooManyDice');
+  const big = edit(roll('200d6'));
+  assert.equal(code(() => limited({ steps: 100 }).preview(big)), 'tooManySteps');
+  assert.equal(code(() => limited({ steps: 100 }).preview([{ text: 'repeat(90, 1d6)' }, { text: 'repeat(91, 1d6)' }])), 'no error');
+});
+
+test('when the dice say how many times a function rolls, preview says that it does not know', () => {
+  const [known, varies] = preview([{ text: 'repeat(2, 2d6)' }, { text: 'repeat(1d4, 2d6)' }]);
+  assert.deepEqual([known.unknown, known.dice.length, varies.unknown], [false, 4, true]);
+  // When it rolls more times than the trial did, the dice that are over are new.
+  const parts = partsOf('repeat(1d4, 1d6)', [1, 2]);
+  for (let seed = 1; seed < 9; seed++) {
+    const outcome = roll(rewrite(parts, ['repeat(1d4, 1d6)*2']), { redistribute: 'none', random: random.seeded(seed), rollDice: (dice) => dice.map((die) => (die.sides === 4 ? 4 : null)) });
+    assert.ok(outcome.dice.length >= 2);
+  }
+  (parts[0].dice as PartDie[])[0].out = true;
+  const four = roll(parts, { rollDice: (dice) => dice.map(() => 4) });
+  assert.deepEqual([four.dice.length, four.dice[1].reused, four.dice[4].reused], [5, true, false]);
+  // One trial that divides by zero is not enough to give up.
+  const divided = preview([{ text: 'repeat(3, 1d6)/2d6>5' }]);
+  assert.deepEqual([divided[0].unknown, divided[0].dice.length], [false, 5]);
+});
+
+test('a part in functions, wrong in every trial, still says its dice', () => {
+  // The trial of a function cannot finish: each term counts once.
+  const engine = createEngine({ functions: { add: { broken: { args: { min: 1, max: 1 }, evaluate: (_args, ctx) => ctx.fail('no') } } } });
+  assert.equal(line(engine.preview([{ text: 'broken(2d6)' }])), 'n n');
+});
+
+test('a long list is quick to preview and to roll', () => {
+  const long = Array.from({ length: 300 }, (): RollPart => ({ text: '1d6' }));
+  const engine = createEngine({ limits: { length: 10000 } });
+  const parts = engine.edit(engine.roll(long));
+  assert.equal(parts.length, 300);
+  const start = performance.now();
+  for (const redistribute of MODES) assert.equal(engine.roll([...parts.slice(1), { text: '1d6' }], { redistribute }).dice.length, 300);
+  assert.ok(performance.now() - start < 3000);
+});
+
+test('a part with more terms than can be matched keeps the dice by the place of their term', () => {
+  // Dice of 2 000 terms, as a program could write them, and a text with 600: too many pairs to compare (Safeguard S19).
+  const dice = Array.from({ length: 2000 }, (_, i): PartDie => ({ id: i, die: 'd6', rolls: [(i % 6) + 1], explosions: [], thrownIds: [i], term: i, turn: 0 }));
+  const engine = createEngine({ limits: { length: 10000 } });
+  const start = performance.now();
+  const [part] = engine.preview([{ text: Array.from({ length: 600 }, () => '1d6').join('+'), dice }]);
+  assert.ok(performance.now() - start < 2000);
+  assert.ok(part.dice.slice(0, 600).every((die, i) => die.state === 'kept' && die.rolls[0] === (i % 6) + 1));
+  assert.equal(part.dice.length, 2000);
+});
+
+test('a saved formula of signs dice is kept too', () => {
+  const engine = createEngine({ resolve: () => ({ formula: '2go1r', notation: 'signs' }) });
+  const outcome = engine.roll('attack', { random: random.seeded(1) });
+  assert.deepEqual(engine.roll(engine.edit(outcome), { random: NONE }).value, outcome.value);
+});

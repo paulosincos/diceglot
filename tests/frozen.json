@@ -1,0 +1,12 @@
+{
+  "tests/fixtures/parity-diceroller-source.json": "8c821117e02e559b74190c5bb3578771292feba08e5ffa7f9b9e4d4fac4fe340",
+  "tests/fixtures/parity-diceroller.json": "ed21ae14fc972a707289310c68f030bffcb2edb458e2d414f9bd4b877a108193",
+  "tests/fixtures/parity-diceroller-more.json": "8f1d249e9941600e6463edbf810610503a3fa3c722b924f05034c729da428dab",
+  "tests/fixtures/obsidiandiceroller/recorded.json": "b70b580d06eaedb7dcdd51f1f8c27efea1f9616de8beb1ec5326387d8c992372",
+  "tests/fixtures/rpgdiceroller/recorded.json": "77220d182c3520ad243fde1e44b7833227201181deae240fc87029d95fee815b",
+  "tests/parity-diceroller-source.test.ts": "55fec63c1600bff44c0f9ec7e0df300de7edc2195e75721d16430ae584144135",
+  "tests/parity-diceroller.test.ts": "52f491460b45dce70481b86692e42bff65e69f32389b72105029c89eeba30624",
+  "tests/parity-diceroller-recorded.test.ts": "cb3b40cfd364d829f928a7c49a603bd3d03f9e6a7117bca938a809e2e07686cf",
+  "tests/parity-rpgdiceroller.test.ts": "03c9018023326e0672a963d9cc3b6311de5285bf06951a5dcdf55bb509634d83",
+  "tests/frozen.test.ts": "fb3a0576156a2112061923abf69e9fc39d19de3cb42cd2291713839d6f63bc6f"
+}

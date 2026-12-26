@@ -1,0 +1,31 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": [
+    "src/index.ts"
+  ],
+  "tsconfig": "tsconfig.json",
+  "readme": "README.md",
+  "projectDocuments": [
+    "docs/**/*.md"
+  ],
+  "name": "diceglot",
+  "includeVersion": true,
+  "categorizeByGroup": false,
+  "navigation": {
+    "includeCategories": true,
+    "includeGroups": false
+  },
+  "searchInComments": true,
+  "searchInDocuments": true,
+  "validation": {
+    "invalidLink": true,
+    "notExported": true
+  },
+  "treatWarningsAsErrors": true,
+  "githubPages": true,
+  "sourceLinkTemplate": "https://github.com/paulosincos/diceglot/blob/main/{path}#L{line}",
+  "navigationLinks": {
+    "GitHub": "https://github.com/paulosincos/diceglot",
+    "Playground": "https://paulosincos.github.io/diceglot/"
+  }
+}

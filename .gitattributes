@@ -1,0 +1,5 @@
+# Text files have LF on every system, also on Windows with core.autocrlf: tests read these files, and some compare their bytes.
+* text=auto eol=lf
+
+# In the repository with CRLF, as API Extractor writes it.
+/etc/diceglot.api.md -text

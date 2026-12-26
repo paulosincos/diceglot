@@ -1,0 +1,77 @@
+# Changelog
+
+## Unreleased
+
+## 2.2.3
+
+2026-12-26
+
+- Nothing changes in the package. This version was made to test how it is published.
+
+## 2.2.2
+
+2026-12-26
+
+- Nothing changes in the code. Some sentences of the docs are written in other words.
+- The recorded answers of the parity tests name their source in another way, and none of the answers changed (S11).
+
+## 2.2.1
+
+2026-12-26
+
+- Nothing changes in the package. This version was made to test how it is published.
+
+## 2.2.0
+
+2026-12-25
+
+- The parser of the Dice Roller notation, the steps of the dice (explosions, rerolls and `u`) and some small helpers were written again. Every formula rolls as before.
+- The English texts of 21 errors were written again, and say what to do more often. The codes and their values are the same. The recorded answers of the parity tests have the new texts, and nothing else in them changed (S11).
+- The license has one notice, and the credits name Dice Rolls as the inspiration.
+
+## 2.1.1
+
+2026-12-25
+
+- The README and the playground have the notation of Foundry VTT, from a package of its own: [diceglot-fvtt](https://github.com/paulosincos/diceglot-fvtt). Nothing changes in the package.
+
+## 2.1.0
+
+2026-12-24
+
+- **`bonus(n)` and `penalty(n)`:** a d100 with bonus or penalty dice, as in Call of Cthulhu, for a notation that has functions. The tens that were not used show as dropped.
+- **`ctx.throwDice`:** a function can throw dice of its own together, with any number on their faces, and drop some of them. A die thrown with a list of faces has them in `DieTrace.faces`.
+
+A program that has its own `bonus` or `penalty` in `functions.add` keeps it: yours goes over the one of the package.
+
+## 2.0.0
+
+2026-12-22
+
+The first stable version of diceglot: a dice engine that reads many notations and rolls them with one evaluator. It has no dependencies, it is an ES module with its TypeScript types, and it runs in Node, in a browser and in a Worker.
+
+The versions before this one were removed (D72). From here on, the package follows [semantic versioning](docs/versioning.md): no breaking change before the next major version.
+
+### Notations
+
+- **You import the notations you want**, and a program has only the ones it uses (D68). This package has `obsidiandiceroller`, the notation of Dice Roller, the Obsidian plugin (11.4.2), and `rpgdiceroller`, the one of RPG Dice Roller, the JavaScript library (5.5.4). Others are in packages of their own, and the [README](README.md#notations) says where.
+- **You can write your own** (D67, D70, D71). A notation is a name and a function that reads a text and makes a tree with `build`. The engine does the rest: the roll, the result, the limits, the saved formulas and the edits. See [the guide](docs/guides/writing-a-notation.md), which goes from the first line to the package on npm, and the [example](https://github.com/paulosincos/diceglot/tree/main/examples/my-notation) with its tests.
+- `'auto'` finds the notation of a formula by its look, and an error can say which other notation reads the formula.
+
+### Features
+
+- **Rolling.** `roll` throws a `DiceError` on a wrong formula, `tryRoll` gives `{ ok }` instead, `rollTotal` always gives a number, and `check` reads a formula without rolling it. `rollAsync` loads saved formulas and tables that arrive late.
+- **Results.** A total (or a list of totals), a line of text, the dice with their faces, every random number used, and a tree (`trace`) that says how each part was worked out, in plain JSON. Each result says which roll and which thrown dice it comes from (`rollId`, `thrownIds`).
+- **Editing a roll** (D61). `edit` gives a result as a list of parts. Change it and roll it again: the dice that fell stay, and only what is missing is rolled. `preview` says what happens to each die before that. See [Editing a roll](docs/guides/editing-a-roll.md).
+- **Dice from outside** (D59). With `rollDice`, an interface rolls 3D dice, or a person types the faces, and the engine does the rest. See [the guide](docs/guides/dice-from-outside.md).
+- **Configuration.** Layers (package, global, engine, call), `configure`, and `createEngine` for an engine of its own. Limits for formulas of people you do not trust, each with a ceiling.
+- **Random numbers.** `Math.random` by default, Web Crypto with `random.crypto()`, sources with a seed, a saved state and `fork`, and fixed sequences for tests.
+- **Names, tables, functions and modifiers** of your own.
+- **Errors.** Every failure has a code, its values and an English text, so a program can write its own.
+- **Tree-shaking.** A program that imports only a helper does not get the engine in its bundle.
+
+### Site and documentation
+
+- A [playground](https://paulosincos.github.io/diceglot/): write a formula, pick a notation, and see the result from the total down to each die. A roll can be edited, and shared with a link.
+- The [API reference](https://paulosincos.github.io/diceglot/api/), the getting started page, the guides and the page of each notation.
+- [docs/safeguards.md](docs/safeguards.md) lists every limit and why it is there, and [docs/decisions.md](docs/decisions.md) records the choices of design.

@@ -1,0 +1,73 @@
+{
+  "name": "diceglot",
+  "version": "2.2.3",
+  "description": "A dice engine for JavaScript and TypeScript: import the notations you want, such as Dice Roller and RPG Dice Roller, or write your own, with typed errors and registries for functions and modifiers.",
+  "keywords": [
+    "dice",
+    "dice-notation",
+    "dice-roller",
+    "parser",
+    "savage-worlds",
+    "rpg",
+    "ttrpg"
+  ],
+  "homepage": "https://github.com/paulosincos/diceglot#readme",
+  "bugs": "https://github.com/paulosincos/diceglot/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/paulosincos/diceglot.git"
+  },
+  "license": "MIT",
+  "author": "paulosincos",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "docs"
+  ],
+  "scripts": {
+    "check": "tsc --noEmit && tsc -p playground && tsc -p examples",
+    "lint": "eslint .",
+    "lint:package": "publint && attw --pack . --profile esm-only",
+    "build": "node build.mjs",
+    "test": "node --test \"tests/*.test.ts\"",
+    "test:coverage": "node scripts/coverage.mjs",
+    "playground:build": "node playground/build.mjs",
+    "playground:serve": "node playground/serve.mjs",
+    "playground:smoke": "node playground/smoke.mjs",
+    "docs:api": "node scripts/docs-api.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.6",
+    "@eslint/js": "^10.0.1",
+    "@microsoft/api-extractor": "7.61.1",
+    "@types/node": "^22.18.0",
+    "diceglot": "file:.",
+    "diceglot-fvtt": "https://codeload.github.com/paulosincos/diceglot-fvtt/tar.gz/b048f82a6b4f25b794c95c3a8f0b5b6ac755d02b",
+    "diceglot-narrative": "https://codeload.github.com/paulosincos/diceglot-narrative/tar.gz/059d62434216041de22fd1f716d040e9b97b399f",
+    "diceglot-roll20": "https://codeload.github.com/paulosincos/diceglot-roll20/tar.gz/a3cb1d30dd4f3f48458c2b92a85affe10ef6c537",
+    "esbuild": "0.28.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-tsdoc": "0.5.4",
+    "publint": "0.3.25",
+    "typedoc": "0.28.20",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.76.0"
+  },
+  "overrides": {
+    "eslint-plugin-tsdoc": {
+      "minimatch": "^11.0.20"
+    },
+    "semver": "^7.8.6"
+  }
+}
