@@ -108,6 +108,7 @@ Ideas for what comes next, in no order. They are directions, not promises or dat
 - **More notations.** Read the formulas of other dice rollers and virtual tabletops, next to the ones of today.
 - **Compiled formulas.** Read a formula once and roll it many times, without parsing and checking it again on every roll.
 - **A notation of its own.** A friendly notation, close to the syntax of mathematics, designed from the start for everything the other notations do. The other notations stay supported.
+- **More ways to explode.** Go on while the die repeats its first result: when a `1d6` starts with a 4, each new 4 brings one more die, and any other face ends it. And several chosen faces at once, such as 3 and 6, in the notations that take only one face or one comparison today (`!3`, `!>=5`).
 
 ## Credits and license
 
