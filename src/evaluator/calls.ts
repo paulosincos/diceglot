@@ -217,7 +217,7 @@ function functionContext(scope: Scope, thrown: Shown[], made: Die[], received: S
   };
   const dieOf = (faces: number | readonly number[], face: number, thrownId: number | null): Die => {
     const [min, max] = typeof faces === 'number' ? [1, faces] : [Math.min(...faces), Math.max(...faces)];
-    const die: Die = { id: 0, rolls: [], min, max, value: face, natural: face, kept: true, from: null, thrownIds: null, marks: '', good: false, bad: false };
+    const die: Die = { id: 0, rolls: [], min, max, value: face, natural: face, kept: true, counted: false, from: null, thrownIds: null, marks: '', good: false, bad: false };
     if (typeof faces !== 'number') die.faces = faces;
     if (run.tracking) {
       die.id = run.nextDie++;

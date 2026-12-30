@@ -7,6 +7,7 @@ import { MATH } from './math.ts';
 import { PERCENTILE } from './percentile.ts';
 import { SAVAGE } from './savage.ts';
 import type { RollFunction } from './types.ts';
+import { VAMPIRE } from './vampire.ts';
 
 /** `function` in the grammar: names joined by dots, such as `user.attack`. */
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/;
@@ -31,4 +32,4 @@ export function createRegistry(entries: Iterable<readonly [string, RollFunction]
 }
 
 /** The functions that come with the package. */
-export const BUILT_IN: ReadonlyMap<string, RollFunction> = /* @__PURE__ */ createRegistry(/* @__PURE__ */ MATH.concat(LISTS, SAVAGE, PERCENTILE));
+export const BUILT_IN: ReadonlyMap<string, RollFunction> = /* @__PURE__ */ createRegistry(/* @__PURE__ */ MATH.concat(LISTS, SAVAGE, PERCENTILE, VAMPIRE));

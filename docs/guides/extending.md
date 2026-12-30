@@ -70,6 +70,8 @@ A `FunctionArg` has:
 - `roll()`: rolls the argument and gives a `Rolled`. Every call is a new roll, so a function can roll an argument many times;
 - `integer(min, max)`: rolls it and checks that it is a whole number in a range, or fails the formula with a message.
 
+Each result of a `Rolled` has its `value` and its `dice`. A `RolledDie` has its faces (`min` and `max`), its `value`, the `natural` face, and two answers: `kept` is false for a die that a modifier dropped, and `counted` is true for a die of a count, as in `4d10>=6`, and false for a die of a sum. So a function can tell three successes from a total of 3. `counted` is the same for all the dice of the count: a success or not, and also one that was dropped, as in `4d10kh2>=6`. A function that counts by itself, as `hunger(4d10, 2d10)` does, does not change it.
+
 The `FunctionContext` (`ctx`) has:
 
 - `fail(message)`: fails the formula with a text or a `DiceMessage`. It never returns;
@@ -84,7 +86,7 @@ The `FunctionContext` (`ctx`) has:
 
 - A name looks like `attack` or `my.attack`, and must not read as a die: `d6`, `dF` and `d20x` are refused with an `Error` when the configuration is made ([S57](../safeguards.md#s57-an-extension-never-changes-how-a-working-formula-reads)).
 - `functions.add` puts yours over the functions of the package, and **replaces** one with the same name.
-- The functions of the package (`floor`, `ceil`, `round`, `abs`, `max`, `min`, `each`, `repeat`, `wild`, `bonus`, `penalty`) are always there unless you say otherwise.
+- The functions of the package (`floor`, `ceil`, `round`, `abs`, `max`, `min`, `each`, `repeat`, `wild`, `bonus`, `penalty`, `hunger`) are always there unless you say otherwise.
 - `functions.remove` takes names out of the layer below, and a name that is not there throws an `Error`.
 - `functions.builtIns: false` starts from no functions at all.
 

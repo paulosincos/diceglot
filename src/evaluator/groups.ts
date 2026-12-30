@@ -229,6 +229,7 @@ export function rollGroup(node: GroupNode, scope: Scope, level: number, traced: 
   const { total, dice, elements, highlight, parts, units } = only && pool ? groupOfPool(run, only, pool, rules) : groupOfElements(run, args, rules);
 
   if (!Number.isFinite(total)) throw new DiceError(message('notFinite'));
+  if (rules.counted) for (const die of dice) die.counted = true;
   // To the outside, the group is a single piece worth its total, and 0 if an outer group discards it.
   const whole: Unit = { value: total, kept: true, dice };
   const item: RolledItem = { value: numberValue(total), dice };

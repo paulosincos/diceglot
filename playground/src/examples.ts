@@ -29,6 +29,7 @@ export const EXAMPLES: readonly Example[] = [
   { label: 'Function', description: 'An attack and its damage, each with a label (Roll20)', formula: 'each({1d20+5[Attack], 2d6+3[Damage]})', notation: 'roll20', about: `${ROLL20}#functions` },
   { label: 'Savage Worlds', description: 'A Savage Worlds trait die and wild die, plus 2 (Roll20)', formula: 'wild(1d8!, 1d6!)+2', notation: 'roll20', about: `${ROLL20}#functions` },
   { label: 'Call of Cthulhu', description: 'A Call of Cthulhu test with one bonus die (Roll20)', formula: 'bonus(1)', notation: 'roll20', about: `${ROLL20}#functions` },
+  { label: 'Vampire', description: 'A Vampire test with four normal dice, two Hunger dice and a difficulty of 3 (Roll20)', formula: 'hunger(4d10>=6, 2d10>=6, 3)', notation: 'roll20', about: 'guides/what-the-engine-does.md#vampire-with-hunger' },
   { label: 'Name', description: 'Saved formulas used by name: attack and strength (Roll20)', formula: 'attack+strength', notation: 'roll20', names: 'attack = 1d20+5\nstrength = 3', about: 'index.md#names-and-labels' },
   { label: 'Table', description: 'Draw three rows from a table (Roll20)', formula: 'repeat(3, [[Loot]])', notation: 'roll20', tables: 'Loot\n10 gold\nA rusty sword\n1d6+1', about: `${ROLL20}#tables` },
   { label: 'Inline', description: 'An inline roll inside a formula (Roll20)', formula: '1d6+[[2d4]]', notation: 'roll20', about: `${ROLL20}#inline-rolls` },

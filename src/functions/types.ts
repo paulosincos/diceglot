@@ -99,6 +99,12 @@ export interface RolledDie {
   readonly natural: number;
   /** False when a modifier took the die out of the total. */
   readonly kept: boolean;
+  /**
+   * The die is of a count, and not of a sum: its dice have a target (`4d10>=6`), or their matches are counted, or a
+   * modifier of the program gives them points. It is the same for all the dice of the count: a success or not, and also
+   * one that is not `kept`. A function that counts by itself, as `hunger` does, does not change it.
+   */
+  readonly counted: boolean;
 }
 
 /**

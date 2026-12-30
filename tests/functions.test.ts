@@ -59,7 +59,7 @@ test('the registry refuses a name that reads as a die', () => {
 });
 
 test('the default registry has the built-in functions and no more', () => {
-  assert.deepEqual([...BUILT_IN.keys()].sort(), ['abs', 'bonus', 'ceil', 'each', 'floor', 'max', 'min', 'penalty', 'repeat', 'round', 'wild']);
+  assert.deepEqual([...BUILT_IN.keys()].sort(), ['abs', 'bonus', 'ceil', 'each', 'floor', 'hunger', 'max', 'min', 'penalty', 'repeat', 'round', 'wild']);
 });
 
 test('a formula uses the built-in functions when the request has no registry', () => {

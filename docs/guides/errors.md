@@ -179,6 +179,7 @@ Each code, the values it carries, and its English text, in groups. A value writt
 | `needsDice` | `name` | `<name>` needs dice rolled in the formula. |
 | `notParts` | `name` | `<name>` needs dice without a bonus: write the bonus after the function. |
 | `oneWildDie` | `name` | `<name>` takes exactly one wild die. |
+| `onlyD10` | `name` | `<name>` takes only d10. |
 | `functionResult` | `name` | The function `<name>` returned an invalid result. |
 | `functionFailed` | `name`, `message` | `<name>`: `<message>`. The function threw an exception. |
 | `text` | `text` | The text itself. A function or a modifier failed with a string. |
@@ -216,6 +217,9 @@ Each one comes from a limit ([Configuration](configuration.md#limits)).
 | --- | --- | --- |
 | `stuntPoints` | `points` | `<points>` Stunt Points. |
 | `criticalFailure` | | Critical failure. |
+| `criticalSuccess` | | Critical success. |
+| `messyCritical` | | Messy critical. |
+| `bestialFailure` | | Bestial failure. |
 
 ## See also
 

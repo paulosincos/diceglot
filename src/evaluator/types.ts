@@ -30,6 +30,7 @@ export interface Die extends RolledDie {
   value: number; // the contract only reads it; the evaluator changes it
   natural: number;
   kept: boolean;
+  counted: boolean;
   from: Die | null; // the die whose explosion made this one; null for a die of the formula
   thrownIds: number[] | null; // the thrown dice that its value is made of; null when nobody reads them
   faces?: readonly number[]; // the number on each face, of a die that a function threw with a list of them

@@ -74,6 +74,7 @@ These functions are in the configuration, for a notation that has no functions o
 | `each(x)` | The parts of `x`: a list. |
 | `wild(trait, wild)` | A test of Savage Worlds. |
 | `bonus(n)`, `penalty(n)` | A d100 with `n` bonus or penalty dice, as in Call of Cthulhu. |
+| `hunger(normal, hunger, difficulty)` | A test of Vampire, fifth edition. The difficulty can be left out. |
 
 ### The parts that each opens
 
@@ -103,6 +104,16 @@ These functions are in the configuration, for a notation that has no functions o
 - The tens that were not used show as dropped: `bonus(1)[70d, 40, 3]` is 43.
 - The highlight is the one of a `1d100`: `max` for 100 and `min` for 1.
 - With `average`, it is the real average: 34 for `bonus(1)`, and 67 for `penalty(1)`.
+
+### Vampire with hunger
+
+`hunger(4d10>=6, 2d10>=6)` is a test with four normal dice and two Hunger dice, and `hunger(4d10>=6, 2d10>=6, 3)` is the same with a difficulty of 3.
+
+- It takes only d10 (`onlyD10`), and each die of 6 or more is a success. `hunger(4d10, 2d10)` gives the same result, and the `>=6` marks the successes in the breakdown.
+- **Each pair of 10**, of any of the dice, is worth 4 successes and not 2, and is a critical. The roll has the note `criticalSuccess` and the highlight `max`, or the note `messyCritical` and the highlight `mixed` when one of the 10 of the roll is on a Hunger die.
+- **A failure with a 1 on a Hunger die** has the note `bestialFailure` and the highlight `min`. It fails with fewer successes than the difficulty. With no difficulty, only a roll with no success is known to fail.
+- One of the two can have no dice: `hunger(5d10, 0d10)`. A bonus goes outside: `hunger(4d10, 2d10)+1`. After a target it can also be inside, where it is one more success for the difficulty: `hunger(4d10>=6+1, 2d10>=6, 3)`.
+- There is no average (`noAverage`), as for any count of successes.
 
 ## Tables
 
