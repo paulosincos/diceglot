@@ -1,8 +1,8 @@
 /**
  * The contract between the evaluator and the functions called in a formula,
  * such as `max(1d8, 1d6)`. A function only sees the types below, never the
- * tree, so the parser can change without breaking it. The contract is internal
- * and carries no promise of stability until external functions exist.
+ * tree, so the parser can change without breaking it. The contract is part of
+ * the public API: a program adds functions of its own with these types.
  */
 import type { DiceMessage } from '../messages.ts';
 import type { Limits } from '../limits.ts';
@@ -63,7 +63,10 @@ export interface FunctionArg {
 export interface Rolled {
   /** One or more results. */
   items: RolledItem[];
-  /** The argument opened in parts, as in each(); null when it cannot be opened. */
+  /**
+   * The argument opened in parts, as in each(); null when it cannot be opened. The first die of a part is never an extra of
+   * an explosion, also when the notation sorts the dice.
+   */
   parts: RolledItem[] | null;
 }
 

@@ -501,18 +501,35 @@ test('wild is never a critical failure with an average, and has no highlight', (
   });
 });
 
-test('the critical failure counts natural ones of the trait dice, and more than half of them', () => {
+test('the critical failure counts natural ones, and not the ones of an explosion', () => {
   // The 1 after an explosion is no natural 1.
   assert.equal(rollFormula('wild(1d8!, 1d6!)', { random: script(faces(8, 8, 1), faces(6, 1)) }).highlight, null);
   // The same with `!!`, where a single die adds the explosions, and with `!p`, where the extra is worth 0.
   assert.equal(rollFormula('wild(1d8!!, 1d6!)', { random: script(faces(8, 8, 1), faces(6, 1)) }).highlight, null);
   assert.equal(rollFormula('wild(1d8!!, 1d6!!)', { random: script(faces(8, 1), faces(6, 1)) }).highlight, 'min');
   assert.equal(rollFormula('wild(1d8!p, 1d6!)', { random: script(faces(8, 8, 1), faces(6, 1)) }).highlight, null);
-  // One 1 among two trait dice is not more than half; two among three is.
-  assert.equal(rollFormula('wild(2d8!, 1d6!)', { random: script(faces(8, 1, 4), faces(6, 1)) }).highlight, null);
-  assert.equal(rollFormula('wild(3d8!, 1d6!)', { random: script(faces(8, 1, 1, 4), faces(6, 1)) }).highlight, 'min');
-  // The wild die needs a 1 too.
-  assert.equal(rollFormula('wild(1d8!, 1d6!)', { random: script(faces(8, 1), faces(6, 2)) }).highlight, null);
+});
+
+test('a critical failure is a 1 on the wild die, and on more than half of all the dice, the wild die included', () => {
+  /** How many trait dice need a 1, beside the wild die: the table of the guide. */
+  const needed = [1, 1, 2, 2, 3, 3];
+  needed.forEach((least, i) => {
+    const count = i + 1;
+    for (let ones = 0; ones <= count; ones++) {
+      const trait = faces(8, ...Array.from({ length: count }, (_, k) => (k < ones ? 1 : 5)));
+      const { highlight, notes } = rollFormula(`wild(${count}d8!, 1d6!)`, { random: script(trait, faces(6, 1)) });
+      const fails = ones >= least;
+      assert.equal(highlight, fails ? 'min' : null, `${ones} of ${count}`);
+      assert.deepEqual(notes.map((note) => note.code), fails ? ['criticalFailure'] : [], `${ones} of ${count}`);
+      // Without a 1 on the wild die it never fails, not even with a 1 on all the others.
+      assert.equal(rollFormula(`wild(${count}d8!, 1d6!)`, { random: script(trait, faces(6, 2)) }).highlight, null, `${ones} of ${count}, and no 1 on the wild die`);
+    }
+  });
+});
+
+test('wild says that it has too many results', () => {
+  assert.throws(() => rollFormula('wild(101d8, 1d6)', { random: () => 0 }), { message: english('tooManyResults', { max: 100 }) });
+  assert.equal(listOf(rollFormula('wild(100d8, 1d6)', { random: () => 0 }).value).length, 100);
 });
 
 test('the critical failure note shows once, even in several tests', () => {

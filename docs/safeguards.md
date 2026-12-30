@@ -28,8 +28,8 @@ Rules:
 - **Rule:** A list of results (`repeat`, `each`, a group that opens a list) has at most 100 results; more is `tooManyResults`. The function helpers keep their own copy of the number.
 - **Why:** Every operation on a list works on each result, so a long list multiplies the work of the rest of the formula.
 - **Evidence:** The limit is checked when a list is built, so no list is ever longer than 100 (2026-12-20).
-- **Where:** `src/limits.ts`, `src/evaluator/index.ts`, `src/evaluator/calls.ts`, `src/functions/lists.ts`
-- **Guarded by:** `tests/functions.test.ts` "a list is limited to 100 results"
+- **Where:** `src/limits.ts`, `src/evaluator/index.ts`, `src/evaluator/calls.ts`, `src/functions/lists.ts`, `src/functions/savage.ts`
+- **Guarded by:** `tests/functions.test.ts` "a list is limited to 100 results"; `tests/functions.test.ts` "wild says that it has too many results"
 - **Changing it:** Measure again the slowest formula with a list of the new size. A lower limit is a major version.
 - **Decisions:** from the start; D16 makes it configurable
 - **Status:** active
