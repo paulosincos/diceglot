@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Only for who works on the package: the tests of S24 count the work of a roll, and not its milliseconds, so they give the same answer on any computer.
+
 ## 2.2.3
 
 2026-12-26
