@@ -6,7 +6,7 @@ A **notation** is a way of writing a roll, such as `4d6kh3` ("roll four six-side
 | --- | --- | --- |
 | [Dice Roller (Obsidian)](diceroller.md) | `'obsidiandiceroller'` | The formulas of the Obsidian plugin Dice Roller (version 11.4.2). It has saved formulas and digit dice (`1d66%`). |
 | [RPG Dice Roller (JS)](rpgdiceroller.md) | `'rpgdiceroller'` | The formulas of the JavaScript library RPG Dice Roller (version 5.5.4), used by many bots and apps: groups, functions, penetrating dice, unique dice, a lowest and a highest value. |
-| [Basic](basic.md) | `'basic'` | Simple rolls only, such as `1d6+2`: dice and whole numbers, added and subtracted. Anything else is an error. |
+| [Basic](basic.md) | `'basic'` | Simple rolls only, such as `1d6+2` and `(1d6+2)*2`: dice, whole numbers, `+`, `-`, `*`, `/` and parentheses. Anything else is an error. |
 
 **Dice Roller and RPG Dice Roller are two projects**, with two notations. On this site, "Dice Roller" alone is always the Obsidian plugin.
 

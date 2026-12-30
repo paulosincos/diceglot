@@ -76,8 +76,8 @@ Rules:
 - **Rule:** A formula has at most 100 levels of expressions, signs included: the top expression is level 1, so 99 parentheses roll and 100 give `tooDeep`. 101 signs `-` also give `tooDeep`. The notations of the package count while they read, and the engine counts the levels of every tree that a notation gives, so the limit holds for a notation that does not count.
 - **Why:** Each level is a call of the reader and of the evaluator, so a deep formula could overflow the stack of JavaScript.
 - **Evidence:** The stack overflows between about 1 000 and 2 500 levels in Node 22 (measured 2026-12-20); a browser may have less.
-- **Where:** `src/limits.ts`, `src/check.ts`, `src/diceroller/parser.ts`, `src/rpgdiceroller/parser.ts`
-- **Guarded by:** `tests/limits.test.ts` "the limits of Dice Roller are those of the plain notation"; `tests/limits.test.ts` "long chains that stay under the limits do not overflow"; `tests/build.test.ts` "a notation that does not look at the depth has the limit all the same (Safeguard S6)"; `tests/build.test.ts` "the engine never finds a tree deeper than the notation did: at the limit, what a notation reads is taken"
+- **Where:** `src/limits.ts`, `src/check.ts`, `src/diceroller/parser.ts`, `src/rpgdiceroller/parser.ts`, `src/basic/parser.ts`
+- **Guarded by:** `tests/basic.test.ts` "Safeguard S6: 99 parentheses roll, and 100 are too deep, with no deep stack"; `tests/limits.test.ts` "the limits of Dice Roller are those of the plain notation"; `tests/limits.test.ts` "long chains that stay under the limits do not overflow"; `tests/build.test.ts` "a notation that does not look at the depth has the limit all the same (Safeguard S6)"; `tests/build.test.ts` "the engine never finds a tree deeper than the notation did: at the limit, what a notation reads is taken"
 - **Changing it:** Measure the stack again, in Node and in the browsers of the playground, with the product of this limit and S4. The engine must never count more levels than a notation of the package, or a formula that rolls would fail.
 - **Decisions:** from the start; D16 makes it lower-only; D70 makes the engine count too
 - **Status:** active

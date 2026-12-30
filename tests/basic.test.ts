@@ -1,6 +1,6 @@
 /**
- * The basic notation (docs/notations/basic.md, decision D78): dice and whole numbers, added and subtracted. What it
- * refuses matters as much as what it reads.
+ * The basic notation (docs/notations/basic.md, decision D78): the usual arithmetic, with dice in it. What it refuses
+ * matters as much as what it reads.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -30,6 +30,41 @@ test('it reads dice and whole numbers, added and subtracted', () => {
   assert.equal(rolled('d100', faces(100, 73)).total, 73);
 });
 
+test('it multiplies and divides, before it adds and subtracts', () => {
+  assert.equal(rolled('2+3*4').total, 14);
+  assert.equal(rolled('20-6/2*3').total, 11);
+  assert.equal(rolled('8/2/2').total, 2);
+  assert.equal(rolled('1d6 * 10 + 1d4', faces(6, 3), faces(4, 2)).text, '1d6 * 10 + 1d4 = [3] * 10 + [2] = 32');
+  assert.equal(rolled('-2*3+1').total, -5);
+});
+
+test('a division is not rounded, and one by zero is an error', () => {
+  assert.equal(rolled('7/2').total, 3.5);
+  assert.equal(rolled('1d6/2', faces(6, 3)).text, '1d6/2 = [3]/2 = 1.5');
+  assert.equal(rolled('1d6/2*2', faces(6, 3)).total, 3);
+  for (const formula of ['1/0', '1d6/(2-2)', '0*(1/0)']) assert.equal(wrong(formula), 'divZero', formula);
+});
+
+test('parentheses say what comes first, and take a sum with its sign', () => {
+  assert.equal(rolled('(1d6+2)*2', faces(6, 3)).text, '(1d6+2)*2 = ([3]+2)*2 = 10');
+  assert.equal(rolled('10-(3-2)').total, 9);
+  assert.equal(rolled('8/(2/2)').total, 8);
+  assert.equal(rolled('2*(-1d4 + 5)', faces(4, 3)).total, 4);
+  assert.equal(rolled('-(1d4+1)', faces(4, 3)).total, -4);
+  assert.equal(rolled(' ( ( 1d6 ) ) / ( 2 ) ', faces(6, 4)).total, 2);
+});
+
+test('Safeguard S6: 99 parentheses roll, and 100 are too deep, with no deep stack', () => {
+  const nested = (levels: number): string => `${'('.repeat(levels)}1${')'.repeat(levels)}`;
+  assert.equal(rolled(nested(99)).total, 1);
+  assert.equal(wrong(nested(100)), 'tooDeep');
+  const long = engine.with({ limits: { length: 10_000 } }).tryRoll('('.repeat(10_000));
+  assert.equal(long.ok ? null : long.error.code, 'tooDeep');
+  const shallow = engine.with({ limits: { depth: 2 } });
+  assert.equal(shallow.roll('(1)+(2)*(3)').total, 7);
+  assert.equal(shallow.tryRoll('((1))').ok, false);
+});
+
 test('the calculation goes from left to right, and a sign can be the first', () => {
   assert.equal(rolled('10-3-2').total, 5);
   assert.equal(rolled('10-3+2').total, 9);
@@ -38,13 +73,13 @@ test('the calculation goes from left to right, and a sign can be the first', () 
   assert.equal(rolled('- 2 + 5').total, 3);
 });
 
-test('spaces go around the signs and at the two ends, and stay in the text', () => {
+test('spaces go around the operators and at the two ends, and stay in the text', () => {
   assert.equal(rolled('  1d6  +\t2 ', faces(6, 4)).total, 6);
   assert.equal(rolled(' - 1d6 ', faces(6, 4)).total, -4);
   assert.deepEqual(['1 d6', '1d 6', '1d6 2', '1 2'].map(wrong), ['unexpected 3', 'missingFaces 2', 'unexpected 5', 'unexpected 3']);
 });
 
-test('what is not a sum of dice and whole numbers is an error that says where', () => {
+test('what is not arithmetic with dice is an error that says where', () => {
   const cases: [string, string][] = [
     ['', 'empty'],
     ['   ', 'empty'],
@@ -62,9 +97,29 @@ test('what is not a sum of dice and whole numbers is an error that says where', 
     ['4d6kh3', 'unexpected 4'],
     ['1d6!', 'unexpected 4'],
     ['5d6>=4', 'unexpected 4'],
-    ['2*3', 'unexpected 2'],
-    ['1d6/2', 'unexpected 4'],
-    ['(1d6)', 'unexpected 1'],
+    ['1d6*', 'endsEarly'],
+    ['(', 'endsEarly'],
+    ['(1d6', 'missingClose'],
+    ['(1d6+2', 'missingClose'],
+    ['(1d6 x', 'unexpected 6'],
+    ['()', 'unexpected 2'],
+    ['(1+)', 'unexpected 4'],
+    [')', 'unmatchedClose'],
+    ['1+)', 'unmatchedClose'],
+    ['1d6)', 'unmatchedClose'],
+    ['(1d)', 'missingFaces 3'],
+    ['2d*3', 'missingFaces 2'],
+    ['*2', 'unexpected 1'],
+    ['2**3', 'unexpected 3'],
+    ['2*-3', 'unexpected 3'],
+    ['2(3)', 'unexpected 2'],
+    ['(1)(2)', 'unexpected 4'],
+    ['(1+1)d6', 'unexpected 6'],
+    ['2x3', 'unexpected 2'],
+    ['2×3', 'unexpected 2'],
+    ['6÷2', 'unexpected 2'],
+    ['7%2', 'unexpected 2'],
+    ['2^3', 'unexpected 2'],
     ['1d(6)', 'unexpected 3'],
     ['1d6d6', 'unexpected 4'],
     ['1.5', 'unexpected 2'],
@@ -107,7 +162,7 @@ test('what it reads gives the same roll as in the two other notations of the pac
       for (const other of others) assert.deepEqual([other.total, other.breakdown, other.draws], [own.total, own.breakdown, own.draws], `${formula} ${other.notation} ${seed}`);
     }
   };
-  for (const formula of ['1d6+2', 'd20', '1d8 + 2d6 - 1', '-1d4+10', '10-3-2', '3d10-1d4+7']) same(formula, ['rpgdiceroller', 'obsidiandiceroller']);
+  for (const formula of ['1d6+2', 'd20', '1d8 + 2d6 - 1', '-1d4+10', '10-3-2', '3d10-1d4+7', '(1d6+2)*2', '1d6/2', '10/3', '((1d6+1)*2-3)/4 + 1d4', '-2*3', '-(1d6-3)*2']) same(formula, ['rpgdiceroller', 'obsidiandiceroller']);
   // What the page says that RPG Dice Roller refuses.
   for (const formula of ['2D6', '+1d6', '0d6', '02d6']) {
     same(formula, ['obsidiandiceroller']);
@@ -128,18 +183,32 @@ test('a roll can be edited: each part is read again, with its sign', () => {
   assert.deepEqual(parts.map(({ op, text }) => `${op}${text}`), ['+1d20', '-1d4', '+2']);
   const again = engine.roll([parts[0], parts[1], { op: '+', text: '5' }], { random: script() });
   assert.equal(again.total, 13);
+  const product = engine.edit(rolled('(1d6+2)*2 - 1d4/2', faces(6, 3), faces(4, 2)));
+  assert.deepEqual(product.map(({ op, text }) => `${op}${text}`), ['+(1d6+2)*2', '-1d4/2']);
+  assert.equal(engine.roll(product, { random: script() }).total, 9);
 });
 
-test('any text gives a result or a failure, and never an exception; a sum of terms always reads', () => {
+test('any text gives a result or a failure, and never an exception; what the grammar has always reads', () => {
   const next = random.seeded(78);
   const pick = <T>(list: readonly T[]): T => list[Math.floor(next.next() * list.length)];
-  const pieces = ['1', '20', '0', 'd', 'D', 'd6', '2d8', '+', '-', ' ', '\t', '*', '(', ')', 'kh1', '.', '%', 'F', '🎲', '−', '\n'];
+  const pieces = ['1', '20', '0', 'd', 'D', 'd6', '2d8', '+', '-', ' ', '\t', '*', '/', '(', ')', '(1d6+2)', 'kh1', '.', '%', 'F', '🎲', '−', '\n'];
+  // The grammar of the page in another way: every number or die is a V, and a sum in parentheses is a V too, from the inside out.
+  const reads = (formula: string): boolean => {
+    let left = formula.replace(/\d*d0*[1-9]\d*|\d+/gi, 'V');
+    for (let before = ''; before !== left; ) {
+      before = left;
+      left = left.replace(/\(\s*([+-]\s*)?V(\s*[-+*/]\s*V)*\s*\)/, 'V');
+    }
+    return /^\s*([+-]\s*)?V(\s*[-+*/]\s*V)*\s*$/.test(left);
+  };
   let read = 0;
   for (let i = 0; i < 5000; i++) {
-    const formula = Array.from({ length: 1 + Math.floor(next.next() * 6) }, () => pick(pieces)).join('');
-    const { ok } = engine.tryRoll(formula, { random: () => 0.5 });
-    // The grammar of the page, as one expression.
-    assert.equal(ok, /^\s*([+-]\s*)?(\d*d0*[1-9]\d*|\d+)(\s*[+-]\s*(\d*d0*[1-9]\d*|\d+))*\s*$/i.test(formula), JSON.stringify(formula));
+    const formula = Array.from({ length: 1 + Math.floor(next.next() * 7) }, () => pick(pieces)).join('');
+    const { ok } = engine.check(formula);
+    assert.equal(ok, reads(formula), JSON.stringify(formula));
+    const result = engine.tryRoll(formula, { random: () => 0.5 });
+    // What reads also rolls, but for a division by zero.
+    assert.equal(result.ok || result.error.code === 'divZero', ok, JSON.stringify(formula));
     if (ok) read++;
   }
   assert.ok(read > 300, `only ${read} formulas were right`);
@@ -149,4 +218,5 @@ test('a chain as long as the limit lets it reads with no deep stack', () => {
   assert.equal(engine.roll(`1${'+1'.repeat(499)}`).total, 500);
   const long = engine.with({ limits: { length: 10_000 } });
   assert.equal(long.roll(`1${'-1'.repeat(4999)}`).total, -4998);
+  assert.equal(long.roll(`1${'*1'.repeat(4999)}`).total, 1);
 });

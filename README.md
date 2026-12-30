@@ -60,7 +60,7 @@ New to the package? [Getting started](docs/getting-started.md) goes step by step
 | --- | --- |
 | [Dice Roller](docs/notations/diceroller.md), the Obsidian plugin (11.4.2) | `obsidiandiceroller`, in this package |
 | [RPG Dice Roller](docs/notations/rpgdiceroller.md), the JavaScript library (5.5.4) | `rpgdiceroller`, in this package |
-| [Basic](docs/notations/basic.md): dice and whole numbers, added and subtracted, such as `1d6+2` | `basic`, in this package |
+| [Basic](docs/notations/basic.md): the usual arithmetic with dice in it, such as `1d6+2` and `(1d6+2)*2` | `basic`, in this package |
 | Roll20 | `roll20`, in another package: [diceglot-roll20](https://github.com/paulosincos/diceglot-roll20) |
 | Foundry VTT | `fvtt`, in another package: [diceglot-fvtt](https://github.com/paulosincos/diceglot-fvtt) |
 | Narrative dice, of Genesys and Star Wars | `narrative`, in another package: [diceglot-narrative](https://github.com/paulosincos/diceglot-narrative) |

@@ -4,13 +4,15 @@ One page for players: the formulas you will use most, side by side. Each row say
 
 ## Basic
 
-Dice and whole numbers, added and subtracted, and nothing else. Full page: [Basic](notations/basic.md).
+The usual arithmetic with dice in it, and nothing else. Full page: [Basic](notations/basic.md).
 
 | Formula | What it does | Try it |
 | --- | --- | --- |
 | `2d6+3` | two d6 plus 3 | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=MmQ2KzM&n=basic) |
 | `d6` | a single d6 | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=ZDY&n=basic) |
 | `1d8 + 2d6 - 1` | dice of more than one kind, and a penalty | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=MWQ4ICsgMmQ2IC0gMQ&n=basic) |
+| `(1d6+2)*2` | a d6 plus 2, doubled | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=KDFkNisyKSoy&n=basic) |
+| `1d6/2` | half of a d6, not rounded | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=MWQ2LzI&n=basic) |
 | `d100` | a number from 1 to 100 | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=ZDEwMA&n=basic) |
 
 ## Dice Roller (Obsidian)
