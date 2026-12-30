@@ -20,6 +20,9 @@ export type AsyncRollOptions = RollOptions & {
 };
 
 // @public
+export const basic: Notation;
+
+// @public
 export interface Build {
     binary(given: Partial<Span> & {
         op: Operator;

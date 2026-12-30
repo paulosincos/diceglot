@@ -6,6 +6,7 @@ A **notation** is a way of writing a roll, such as `4d6kh3` ("roll four six-side
 | --- | --- | --- |
 | [Dice Roller (Obsidian)](diceroller.md) | `'obsidiandiceroller'` | The formulas of the Obsidian plugin Dice Roller (version 11.4.2). It has saved formulas and digit dice (`1d66%`). |
 | [RPG Dice Roller (JS)](rpgdiceroller.md) | `'rpgdiceroller'` | The formulas of the JavaScript library RPG Dice Roller (version 5.5.4), used by many bots and apps: groups, functions, penetrating dice, unique dice, a lowest and a highest value. |
+| [Basic](basic.md) | `'basic'` | Simple rolls only, such as `1d6+2`: dice and whole numbers, added and subtracted. Anything else is an error. |
 
 **Dice Roller and RPG Dice Roller are two projects**, with two notations. On this site, "Dice Roller" alone is always the Obsidian plugin.
 
@@ -15,9 +16,9 @@ Short on time? The [cheat sheet](../cheatsheet.md) has the most used formulas of
 
 ## Choosing a notation
 
-A program that uses diceglot imports the notations it wants and gives them to the `notation` option, as in `createEngine({ notation: [rpgdiceroller, obsidiandiceroller] })`; the [configuration guide](../guides/configuration.md#notations) says how. The first one reads, and a call can ask for another by its name. With `'auto'` before them, diceglot asks each notation whether it knows the formula by its look, as dice with letters of their own do, and else the first one reads it. The two of the package look alike, so `'auto'` never chooses between them.
+A program that uses diceglot imports the notations it wants and gives them to the `notation` option, as in `createEngine({ notation: [rpgdiceroller, obsidiandiceroller] })`; the [configuration guide](../guides/configuration.md#notations) says how. The first one reads, and a call can ask for another by its name. With `'auto'` before them, diceglot asks each notation whether it knows the formula by its look, as dice with letters of their own do, and else the first one reads it. The ones of the package look alike, so `'auto'` never chooses between them.
 
-If a formula is wrong in one notation but right in another, the error says so, and the program can offer to read it in the other one. A notation says whether it may be offered: Dice Roller may, and RPG Dice Roller may not.
+If a formula is wrong in one notation but right in another, the error says so, and the program can offer to read it in the other one. A notation says whether it may be offered: Dice Roller may, and RPG Dice Roller and Basic may not.
 
 A word on **extensions**: where a page says "extension", the feature is not in the plugin or the library the notation comes from, and diceglot adds it. An extension never changes what a formula that already works means there.
 

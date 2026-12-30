@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { createEngine, DEFAULT_LIMITS, DiceError, isName, obsidiandiceroller, random, rpgdiceroller } from '../src/index.ts';
+import { basic, createEngine, DEFAULT_LIMITS, DiceError, isName, obsidiandiceroller, random, rpgdiceroller } from '../src/index.ts';
 import { fvtt, isNarrative, narrative as narrativeDice, roll20 } from './external.ts';
 import type { Outcome, PartPreview, Redistribute, RollPart } from './all.ts';
 import { answerWith } from '../playground/src/answer.ts';
@@ -18,7 +18,7 @@ import type { EditStep, Row } from '../playground/src/edit.ts';
 import { decodeHash, DEFAULT_STATE, encodeHash } from '../playground/src/state.ts';
 import type { Source, State } from '../playground/src/state.ts';
 
-const notations = { roll20, obsidiandiceroller, rpgdiceroller, fvtt, narrative: narrativeDice };
+const notations = { roll20, obsidiandiceroller, rpgdiceroller, basic, fvtt, narrative: narrativeDice };
 const tools = { createEngine, DiceError, isName, isNarrative, notations, random };
 const answer = answerWith(tools);
 const page = { version: '1', defaults: DEFAULT_LIMITS };

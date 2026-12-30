@@ -2,13 +2,14 @@
 import type { DiceRollerNotation, Notation } from 'diceglot';
 import type { State } from './state.ts';
 
-export type NotationName = 'roll20' | 'obsidiandiceroller' | 'rpgdiceroller' | 'fvtt' | 'narrative';
+export type NotationName = 'roll20' | 'obsidiandiceroller' | 'rpgdiceroller' | 'basic' | 'fvtt' | 'narrative';
 
 /** The package each one is imported from: three are of packages outside this repository. With Auto, the first reads what no other knows by its look. */
 export const PACKAGES: Readonly<Record<NotationName, string>> = {
   roll20: 'diceglot-roll20',
   obsidiandiceroller: 'diceglot',
   rpgdiceroller: 'diceglot',
+  basic: 'diceglot',
   fvtt: 'diceglot-fvtt',
   narrative: 'diceglot-narrative',
 };

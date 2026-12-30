@@ -26,6 +26,7 @@ const ONE_DIE: Words = {
 const WORDS: Record<NotationName, Words> = {
   roll20: ONE_DIE,
   rpgdiceroller: ONE_DIE,
+  basic: ONE_DIE,
   fvtt: ONE_DIE,
   // Here one critical die is not enough, so there is no `mixed`.
   obsidiandiceroller: {

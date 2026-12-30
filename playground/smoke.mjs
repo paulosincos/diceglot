@@ -191,7 +191,7 @@ await step('each example rolls without an error, and together they cover every n
     used.add(await page.inputValue('#notation'));
     expect((await page.locator('#example-note a').count()) === 1, `no link "about this" for "${label}"`);
   }
-  expect(['auto', 'roll20', 'obsidiandiceroller', 'rpgdiceroller', 'fvtt', 'narrative'].every((value) => used.has(value)), `only ${[...used].join(', ')}`);
+  expect(['auto', 'roll20', 'obsidiandiceroller', 'rpgdiceroller', 'basic', 'fvtt', 'narrative'].every((value) => used.has(value)), `only ${[...used].join(', ')}`);
 });
 
 await step('1dS in Roll20 offers "Try with Dice Roller (Obsidian)", and the button rolls', async () => {

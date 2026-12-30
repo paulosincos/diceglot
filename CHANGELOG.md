@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`basic`:** a third notation in the package, for simple rolls only: dice and whole numbers, added and subtracted, such as `1d6+2` and `1d8 + 2d6 - 1`. Anything else is an error that says where. [Its page](docs/notations/basic.md) has all of it, and the playground and the command line example have it too.
 - `hunger(4d10, 2d10)` is a test of Vampire, fifth edition, with normal dice and Hunger dice, and a third argument is the difficulty. It counts the pairs of 10, and says when the test is a critical, a messy critical or a bestial failure. The [functions](docs/guides/what-the-engine-does.md#vampire-with-hunger) explain it, and the playground has an example.
 - For who writes a function: a `RolledDie` has `counted`, true for a die of a count, as in `4d10>=6`, and false for a die of a sum.
 - New message codes: `onlyD10`, `criticalSuccess`, `messyCritical` and `bestialFailure`.

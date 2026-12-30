@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_LIMITS, isName, obsidiandiceroller, random, rpgdiceroller } from '../src/index.ts';
+import { basic, DEFAULT_LIMITS, isName, obsidiandiceroller, random, rpgdiceroller } from '../src/index.ts';
 import { fvtt, isNarrative, narrative, roll20 } from './external.ts';
 import { codeFor } from '../playground/src/code.ts';
 import { parseNames, parseTables, tableSource, toRollOptions } from '../playground/src/config.ts';
@@ -16,7 +16,7 @@ import type { Clock, State } from '../playground/src/state.ts';
 
 const page = { version: '1.0.0-beta.1+abc', defaults: DEFAULT_LIMITS };
 const state = (change: Partial<State> = {}): State => ({ ...DEFAULT_STATE, dicerollerDefaults: {}, limits: {}, ...change });
-const tools = { isName, isNarrative, notations: { roll20, obsidiandiceroller, rpgdiceroller, fvtt, narrative }, seeded: random.seeded, sequence: random.sequence };
+const tools = { isName, isNarrative, notations: { roll20, obsidiandiceroller, rpgdiceroller, basic, fvtt, narrative }, seeded: random.seeded, sequence: random.sequence };
 
 test('base64url keeps any text, and refuses what is not base64url', () => {
   for (const text of ['', 'a', '4d6kh3', 'ação — 🎲', '<img src=x onerror=alert(1)>', 'x'.repeat(100_000)]) assert.equal(fromBase64Url(toBase64Url(text)), text);

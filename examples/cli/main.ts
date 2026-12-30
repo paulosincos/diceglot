@@ -13,7 +13,7 @@ const HELP = `Usage: node examples/cli/main.ts [--] <formula...> [options]
 Rolls a formula with the built package (run \`npm run build\` first).
 
 Options:
-  --notation <name>   auto, obsidiandiceroller or rpgdiceroller
+  --notation <name>   auto, obsidiandiceroller, rpgdiceroller or basic
                       (default: obsidiandiceroller)
   --seed <seed>       a whole number or a text; the same seed gives the same roll
   --algorithm <name>  xoshiro128**, sfc32 or mulberry32 (default: xoshiro128**)
@@ -31,7 +31,7 @@ A formula that starts with "-" needs "--" before it:
   node examples/cli/main.ts --trace -- '-1d4+2'
 `;
 
-const NOTATIONS = ['auto', 'obsidiandiceroller', 'rpgdiceroller'];
+const NOTATIONS = ['auto', 'obsidiandiceroller', 'rpgdiceroller', 'basic'];
 const ALGORITHMS = ['xoshiro128**', 'sfc32', 'mulberry32'];
 
 /** A usage mistake: one line on stderr and the exit code 2. */
@@ -96,8 +96,8 @@ try {
 }
 
 // Every notation of the package, so an error can suggest another one; `--notation` chooses the one that reads.
-const { obsidiandiceroller, rpgdiceroller } = dice;
-const engine: DiceEngine = dice.createEngine({ notation: [obsidiandiceroller, rpgdiceroller] }).with({
+const { basic, obsidiandiceroller, rpgdiceroller } = dice;
+const engine: DiceEngine = dice.createEngine({ notation: [obsidiandiceroller, rpgdiceroller, basic] }).with({
   notation: values.notation ?? 'obsidiandiceroller',
   random: source,
   average: values.average === true,

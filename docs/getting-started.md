@@ -93,7 +93,7 @@ else console.log(result.error.text); // Something is missing at the end of the f
 
 ## 5. Choose the notation
 
-diceglot comes with two notations: `obsidiandiceroller` (the Obsidian plugin Dice Roller) and `rpgdiceroller` (the JavaScript library RPG Dice Roller). [Other packages](https://github.com/paulosincos/diceglot#notations) have more, and you can [write your own](guides/writing-a-notation.md). You import the ones you want. Give one to `configure`, or a list: the first one reads, and a call can ask for another by its name:
+diceglot comes with three notations: `obsidiandiceroller` (the Obsidian plugin Dice Roller), `rpgdiceroller` (the JavaScript library RPG Dice Roller) and `basic` (simple rolls only, such as `1d6+2`). [Other packages](https://github.com/paulosincos/diceglot#notations) have more, and you can [write your own](guides/writing-a-notation.md). You import the ones you want. Give one to `configure`, or a list: the first one reads, and a call can ask for another by its name:
 
 ```js
 import { configure, obsidiandiceroller, random, roll, rpgdiceroller } from 'diceglot';

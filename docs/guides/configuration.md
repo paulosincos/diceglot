@@ -138,7 +138,7 @@ engine.roll('2d6').notation; // → 'rpgdiceroller'
 engine.roll('2d6', { notation: 'obsidiandiceroller' }).notation; // → 'obsidiandiceroller'
 ```
 
-A roll with no notation is a `TypeError`. A result has the name of its notation as a text, so it is still plain JSON. The notations of the package are `obsidiandiceroller` and `rpgdiceroller`; see [which one to choose](../notations/index.md), and [Write a notation](writing-a-notation.md) for one of your own.
+A roll with no notation is a `TypeError`. A result has the name of its notation as a text, so it is still plain JSON. The notations of the package are `obsidiandiceroller`, `rpgdiceroller` and `basic`; see [which one to choose](../notations/index.md), and [Write a notation](writing-a-notation.md) for one of your own.
 
 A notation may have options of its own. In the one of Dice Roller, a die may leave out its count or its faces, and `with` says what they are then: whole numbers from 1 to 1 000 000 000 ([S63](../safeguards.md#s63-the-defaults-of-the-dice-roller-notation-are-whole-numbers-from-1-to-1-000-000-000)), 1 die and 100 faces when you say nothing.
 

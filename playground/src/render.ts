@@ -39,6 +39,7 @@ export const NOTATION_NAMES: Record<NotationChoice, string> = {
   roll20: 'Roll20',
   obsidiandiceroller: 'Dice Roller (Obsidian)',
   rpgdiceroller: 'RPG Dice Roller (JS)',
+  basic: 'Basic',
   fvtt: 'Foundry VTT',
   narrative: 'Narrative',
 };

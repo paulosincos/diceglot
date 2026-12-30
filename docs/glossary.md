@@ -26,7 +26,7 @@ The words of dice formulas and of the package, in one or two sentences each. A w
 - **List of results:** A formula that gives many results, as `repeat(3, 1d6)` does. See [lists of results](guides/what-the-engine-does.md#lists-of-results).
 - **Modifier:** A short code after a **die** or a **group** that changes what happens, such as `kh3`, `!` or `>=8`. See [steps on the dice](guides/what-the-engine-does.md#steps-on-the-dice).
 - **Name:** A word in a formula that stands for a saved formula or a number that the program gives, such as `attack` in `attack+2`. See [names and labels](notations/index.md#names-and-labels).
-- **Notation:** A way of writing a roll, such as [Dice Roller](notations/diceroller.md) or [RPG Dice Roller](notations/rpgdiceroller.md). See [choosing a notation](notations/index.md#choosing-a-notation).
+- **Notation:** A way of writing a roll, such as [Dice Roller](notations/diceroller.md), [RPG Dice Roller](notations/rpgdiceroller.md) or [Basic](notations/basic.md). See [choosing a notation](notations/index.md#choosing-a-notation).
 - **Outcome:** What a roll gives back: the total, the text, the breakdown and the highlight, or an error. See the [results guide](guides/results.md).
 - **Part:** One term of the sum of a formula, with its sign, its text and the dice that fell for it. `edit` gives the parts of a roll, to change it and keep its dice. See [editing a roll](guides/editing-a-roll.md).
 - **Random source:** The function or object that gives the random numbers. It can be `Math.random`, a **seed**, or a list of fixed numbers for tests. See the [random guide](guides/random.md).

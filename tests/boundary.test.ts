@@ -120,12 +120,12 @@ test('the notations of the package are the same group, with the same limits (D67
       .filter((path) => groupOf(path) === 'notation')
       .map((path) => dirname(path)),
   );
-  assert.deepEqual([...folders].sort(), ['diceroller', 'rpgdiceroller']);
+  assert.deepEqual([...folders].sort(), ['basic', 'diceroller', 'rpgdiceroller']);
   // The evaluator knows no game and reads no notation: it only gets the tree of the dice of symbols.
   assert.equal(groupOf('evaluator/symbols.ts'), 'evaluator');
 });
 
-const NOTATIONS = ['obsidiandiceroller', 'rpgdiceroller'];
+const NOTATIONS = ['basic', 'obsidiandiceroller', 'rpgdiceroller'];
 
 /** The names of notations that a source writes as a text, outside its comments. */
 function notationsIn(source: string): string[] {

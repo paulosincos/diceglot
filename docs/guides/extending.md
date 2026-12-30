@@ -2,7 +2,7 @@
 
 A formula can use **functions** (`double(2d6)`) and **modifiers** (`5d6skip6`) of your own. You give them in the configuration, by name, and the notation reads them like the ones that come with it.
 
-**The notation has to take them.** The two of the package do not: they read what the plugin and the library read, and RPG Dice Roller has functions of its own. A notation of another package may take them (its page says so), and so may [one that you write](writing-a-notation.md). In the examples below, `myNotation` is the [example notation](https://github.com/paulosincos/diceglot/tree/main/examples/my-notation) of that guide.
+**The notation has to take them.** The ones of the package do not: Dice Roller and RPG Dice Roller read what the plugin and the library read, RPG Dice Roller has functions of its own, and Basic has none. A notation of another package may take them (its page says so), and so may [one that you write](writing-a-notation.md). In the examples below, `myNotation` is the [example notation](https://github.com/paulosincos/diceglot/tree/main/examples/my-notation) of that guide.
 
 ## In short
 

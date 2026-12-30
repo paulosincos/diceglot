@@ -24,7 +24,7 @@ Options (`--help` lists them):
 
 | Option | What it does |
 | --- | --- |
-| `--notation <name>` | `auto`, `obsidiandiceroller` (the Obsidian plugin, the default) or `rpgdiceroller` (the JavaScript library). |
+| `--notation <name>` | `auto`, `obsidiandiceroller` (the Obsidian plugin, the default), `rpgdiceroller` (the JavaScript library) or `basic` (dice and whole numbers only). |
 | `--seed <seed>` | A whole number or a text. The same seed gives the same roll. Without it, each run is different. |
 | `--algorithm <name>` | `xoshiro128**` (the default), `sfc32` or `mulberry32`. |
 | `--average` | Give the average of the formula, without rolling. |
