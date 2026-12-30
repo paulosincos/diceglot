@@ -48,6 +48,13 @@ test('a target counts each die it looked at, a success or not', () => {
   assert.deepEqual(counted('2d10>=6+1d10', 3, 7, 5), [true, true, false]);
 });
 
+test('a die that is dropped is still of the count, and a function that counts by itself does not change its dice', () => {
+  assert.deepEqual(counted('4d10kh2>=6', 7, 8, 9, 2), [true, true, true, true]);
+  assert.deepEqual(seen[0].dice.map((die) => die.kept), [false, true, true, false]);
+  assert.deepEqual(counted('hunger(2d10, 1d10)', 7, 2, 8), [false, false, false]);
+  assert.deepEqual(counted('hunger(2d10>=6, 1d10)', 7, 2, 8), [true, true, false]);
+});
+
 test('the matches that are counted, and the points of a modifier, are not a sum either', () => {
   assert.deepEqual(counted('2d10mt', 3, 3), [true, true]);
   assert.deepEqual(counted('2d10points', 3, 7), [true, true]);

@@ -3,7 +3,7 @@
 ## Unreleased
 
 - `hunger(4d10, 2d10)` is a test of Vampire, fifth edition, with normal dice and Hunger dice, and a third argument is the difficulty. It counts the pairs of 10, and says when the test is a critical, a messy critical or a bestial failure. The [functions](docs/guides/what-the-engine-does.md#vampire-with-hunger) explain it, and the playground has an example.
-- For who writes a function: a `RolledDie` has `counted`, true when the value of the result counts the die and does not add it up, as in `4d10>=6`.
+- For who writes a function: a `RolledDie` has `counted`, true for a die of a count, as in `4d10>=6`, and false for a die of a sum.
 - New message codes: `onlyD10`, `criticalSuccess`, `messyCritical` and `bestialFailure`.
 - Only for who works on the package: the tests of S24 count the work of a roll, and not its milliseconds, so they give the same answer on any computer.
 
