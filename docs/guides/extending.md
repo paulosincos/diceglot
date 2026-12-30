@@ -70,6 +70,8 @@ A `FunctionArg` has:
 - `roll()`: rolls the argument and gives a `Rolled`. Every call is a new roll, so a function can roll an argument many times;
 - `integer(min, max)`: rolls it and checks that it is a whole number in a range, or fails the formula with a message.
 
+Each result of a `Rolled` has its `value` and its `dice`. A `RolledDie` has its faces (`min` and `max`), its `value`, the `natural` face, and two answers: `kept` is false for a die that a modifier dropped, and `counted` is true when the value of the result counts the die and does not add it up, as in `4d10>=6`. So a function can tell three successes from a total of 3.
+
 The `FunctionContext` (`ctx`) has:
 
 - `fail(message)`: fails the formula with a text or a `DiceMessage`. It never returns;

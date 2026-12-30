@@ -59,9 +59,27 @@ test('a target in an argument marks the dice', () => {
   // What is written counts: another target, or something added to the successes.
   assert.deepEqual(said('hunger(2d10>=8, 1d10>=8)', 7, 8, 9), [2, null, []]);
   assert.deepEqual(said('hunger(2d10>=6+1, 1d10)', 7, 2, 3), [2, null, []]);
+  // Also when the successes are as many as the faces add up to.
+  for (let face = 1; face <= 10; face++) assert.deepEqual(said('hunger(1d10>=6+1, 1d10)', face, 5), [face >= 6 ? 2 : 1, null, []], `${face}`);
+  assert.deepEqual(said('hunger(2d10>=1, 1d10)', 1, 1, 5), [2, null, []]);
+});
+
+test('the difficulty is read before the dice are thrown', async () => {
+  const thrown: number[] = [];
+  const rollDice = (dice: readonly unknown[]) => {
+    thrown.push(dice.length);
+    return dice.map(() => 7);
+  };
+  const wrong = await engine.tryRollAsync('hunger(4d10, 2d10, 0)', { rollDice });
+  assert.ok(!wrong.ok && wrong.error.code === 'argInteger');
+  assert.deepEqual(thrown, []);
+  const right = await engine.rollAsync('hunger(4d10, 2d10, 3)', { rollDice });
+  assert.deepEqual([right.total, right.breakdown, thrown], [6, 'hunger([7, 7, 7, 7], [7, 7], 3)', [4, 2]]);
 });
 
 test('with a target or with none, the successes are the same', () => {
+  // A die that explodes with penetration is worth 1 less than its face.
+  assert.deepEqual(said('hunger(1d10!p, 1d10)', 10, 6, 2), said('hunger(1d10!p10>=6, 1d10)', 10, 6, 2));
   for (let a = 1; a <= 10; a++) for (let b = 1; b <= 10; b++) for (let c = 1; c <= 10; c++) assert.deepEqual(said('hunger(2d10, 1d10)', a, b, c), said('hunger(2d10>=6, 1d10>=6)', a, b, c));
 });
 

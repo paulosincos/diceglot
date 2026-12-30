@@ -898,6 +898,7 @@ export interface Rolled {
 
 // @public
 export interface RolledDie {
+    readonly counted: boolean;
     readonly kept: boolean;
     readonly max: number;
     readonly min: number;

@@ -29,10 +29,9 @@ function poolOf(arg: FunctionArg, ctx: FunctionContext): HungerPool {
     if (part.dice.length === 0 && value !== 0) ctx.fail(message('needsDice', { name: NAME }));
     if (part.dice.some((die) => die.min !== 1 || die.max !== 10)) ctx.fail(message('onlyD10', { name: NAME }));
     const dice = part.dice.filter((die) => die.kept);
-    pool.dice.push(...dice);
-    // Dice with a target are worth how many reached it. That is less than they add up to, as no target of this game takes a 1.
-    const added = dice.reduce((sum, die) => sum + die.value, 0) === value;
-    pool.successes += added ? dice.filter((die) => die.natural >= SUCCESS).length : value;
+    for (const die of dice) pool.dice.push(die);
+    // With a target in the argument, its value is already the successes.
+    pool.successes += part.dice.some((die) => die.counted) ? value : dice.filter((die) => die.value >= SUCCESS).length;
   }
   return pool;
 }
@@ -42,12 +41,12 @@ const hunger: RollFunction = {
   evaluate([normalArg, hungerArg, difficultyArg]: FunctionArg[], ctx: FunctionContext) {
     // As for any count of successes.
     if (ctx.average) ctx.fail(message('noAverage'));
+    // With no difficulty, only a test with no success is sure to fail. It is read first, so a wrong one is found before the dice are thrown.
+    const difficulty = (difficultyArg as FunctionArg | undefined)?.integer(1, HARDEST) ?? 1;
     const normal = poolOf(normalArg, ctx);
     const hungry = poolOf(hungerArg, ctx);
     const dice = [...normal.dice, ...hungry.dice];
     if (dice.length === 0) ctx.fail(message('needsDice', { name: NAME }));
-    // With no difficulty, only a test with no success is sure to fail.
-    const difficulty = (difficultyArg as FunctionArg | undefined)?.integer(1, HARDEST) ?? 1;
 
     // Each pair of 10 is worth four successes, and not two.
     const pairs = Math.floor(showing(dice, 10) / 2);

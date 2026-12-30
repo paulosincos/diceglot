@@ -99,6 +99,11 @@ export interface RolledDie {
   readonly natural: number;
   /** False when a modifier took the die out of the total. */
   readonly kept: boolean;
+  /**
+   * The value of the result counts the die, and does not add it up: a target looked at it (`4d10>=6`), whether it is a
+   * success or not, or the matches were counted, or a modifier of the program gave it points.
+   */
+  readonly counted: boolean;
 }
 
 /**

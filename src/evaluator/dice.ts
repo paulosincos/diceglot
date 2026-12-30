@@ -117,7 +117,7 @@ function contextOf(node: DiceNode, scope: Scope, quantity: number, min: number, 
     max,
     newDie: (from, value = 0) => {
       // Safeguard S30 (docs/safeguards.md): a die is listed for the result, and keeps its faces, only when the detail asks for the dice.
-      const die: Die = { id: run.nextDie++, rolls: [], min, max, value, natural: value, kept: true, from, thrownIds: run.tracking || run.outside ? [] : null, marks: '', good: false, bad: false };
+      const die: Die = { id: run.nextDie++, rolls: [], min, max, value, natural: value, kept: true, counted: false, from, thrownIds: run.tracking || run.outside ? [] : null, marks: '', good: false, bad: false };
       if (run.tracking) run.dice.push(die);
       return die;
     },
@@ -356,6 +356,7 @@ export function rollDice(node: DiceNode, scope: Scope, level: number, traced: bo
   const state: DiceState = { dice, shown: null, score: null, match: null, late: null };
   applySteps(ctx, state);
   if (!run.average) markCritical(node, state.dice, drawing);
+  if (state.score !== null || state.match?.gives === 'matches') for (const die of state.dice) die.counted = true;
   // A written count or `mt` wins over the score of an external modifier, because it comes later in the steps.
   const scored = state.score !== null && !counting;
   scope.terms.push({ dice: state.dice, plain: !counting && !scored && node.critical.extremes });
