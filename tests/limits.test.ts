@@ -112,6 +112,47 @@ function timed<T>(work: () => T): { value: T; ms: number } {
   return { value, ms: Number(process.hrtime.bigint() - start) / 1e6 };
 }
 
+/** The methods that go over a whole array. A copy with `...`, a `for...of` and a `new Set` use its iterator. */
+const WHOLE = ['concat', 'every', 'filter', 'find', 'findIndex', 'findLast', 'flat', 'flatMap', 'forEach', 'includes', 'indexOf', 'join', 'lastIndexOf', 'map', 'reduce', 'slice', 'some', 'sort', 'splice'] as const;
+
+/** How many items of arrays `work` goes over: the same number on every computer, which a time is not. */
+function itemsRead(work: () => void): number {
+  type Method = (this: unknown[], ...args: unknown[]) => unknown;
+  const methods = Array.prototype as unknown as Record<string, Method>;
+  const iterator = Object.getPrototypeOf([][Symbol.iterator]()) as { next: () => unknown };
+  const { next } = iterator;
+  const own = WHOLE.map((name) => [name, methods[name]] as const);
+  const set = (name: string, value: Method): unknown => Object.defineProperty(methods, name, { value, writable: true, enumerable: false, configurable: true });
+  let read = 0;
+  try {
+    iterator.next = function (this: unknown) {
+      read++;
+      return Reflect.apply(next, this, []);
+    };
+    for (const [name, method] of own) {
+      set(name, function (...args) {
+        read += this.length;
+        return Reflect.apply(method, this, args);
+      });
+    }
+    work();
+  } finally {
+    iterator.next = next;
+    for (const [name, method] of own) set(name, method);
+  }
+  return read;
+}
+
+/** How many times more items `make(4 * size)` goes over than `make(size)`: about 4 when the work is linear, and about 16 when it is quadratic. */
+function growth(make: (size: number) => string, size: number, limits: DiceConfig['limits']): number {
+  const [small, large] = [make(size), make(4 * size)].map((formula) =>
+    itemsRead(() => {
+      assert.equal(inside(formula, { limits }).code, undefined);
+    }),
+  );
+  return large / small;
+}
+
 test('steps: a long chain inside two repeats stops with tooManySteps in under 2 seconds', () => {
   const formula = `repeat(100, max(repeat(100, ${chain(200)})))`;
   assert.ok(formula.length < DEFAULT_LIMITS.length, `${formula.length} characters`);
@@ -287,17 +328,18 @@ test('a chain of 4 990 terms of dice keeps the order of the draws, and the dice 
   };
   const formula = chain(1999, '50d6');
   const limits = { dice: 100_000, length: 10_000, output: 1_000_000 };
-  const { value, ms } = timed(() => inside(formula, { limits, random: source }));
-  assert.equal(value.code, undefined);
+  assert.equal(inside(formula, { limits, random: source }).code, undefined);
   assert.equal(draws.length, 1999 * 50);
-  // Measured on 2026-12-20 in Node 22: 1 400 ms in 0.1.1 (a copy of the dice at each operator), and about 100 ms now. The ceiling is half of what 0.1.1 took.
-  assert.ok(ms < 700, `${ms} ms`);
 });
 
-test('a group of 100 000 dice that keeps half of them is fast: the keep and drop is not quadratic', () => {
-  const { value, ms } = timed(() => inside('{100000d6}kh50000', { limits: { dice: 100_000, output: 1_000_000, steps: 1_000_000 } }));
-  assert.equal(value.code, undefined);
-  assert.ok(ms < 2000, `${ms} ms`);
+test('a chain of operators is not quadratic: four times the terms go over about four times the items', () => {
+  const times = growth((terms) => chain(terms, '50d6'), 250, { dice: 100_000, length: 10_000, output: 1_000_000 });
+  assert.ok(times < 5, `${times.toFixed(1)} times the items`);
+});
+
+test('the keep and drop of a group is not quadratic: four times the dice go over about four times the items', () => {
+  const times = growth((dice) => `{${dice}d6}kh${dice / 2}`, 2_500, { dice: 100_000, output: 1_000_000, steps: 1_000_000 });
+  assert.ok(times < 5, `${times.toFixed(1)} times the items`);
 });
 
 test('an overflow of the stack inside a callback of the program reaches the caller as it is, and one inside the package is tooDeep', () => {

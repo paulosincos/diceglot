@@ -291,11 +291,11 @@ Rules:
 - **Kind:** performance
 - **Rule:** A chain of operators puts its dice and its terms into one array each, with `push`, and copies only when a side is a list; keep and drop in a group uses a `Set`, not `includes` for each unit; a count of the Dice Roller notation whose targets are all plain numbers makes its conditions once, and not for each die; a saved formula finds its place in the breakdown once for each text, not at each use; a group collects its units with a loop. The result and the order of the draws do not change.
 - **Why:** A copy of the dice at each operator makes a chain of n terms cost n squared, and with the ceilings of `dice` and `length` it was a second or more.
-- **Evidence:** `50d6+50d6+...` with 1 999 terms and `limits` of `dice` 100 000, `length` 10 000 and `output` 1 000 000: 1 400 ms in the first engine (with the limits raised by hand) and about 100 ms now; `{100000d6}kh50000`: 1 300 ms before and about 170 ms now (2026-12-20, Node 22).
+- **Evidence:** `50d6+50d6+...` with 1 999 terms and `limits` of `dice` 100 000, `length` 10 000 and `output` 1 000 000: 1 400 ms in the first engine (with the limits raised by hand) and about 100 ms now; `{100000d6}kh50000`: 1 300 ms before and about 170 ms now (2026-12-20, Node 22). With four times the terms or the dice, a roll goes over 4.0 times the items of arrays; with the copy at each operator put back it is 14.8 times, and with the `includes` 15.7 (2026-12-30).
 - **Where:** `src/evaluator/index.ts`, `src/evaluator/groups.ts`, `src/evaluator/steps.ts`, `src/evaluator/saved.ts`
-- **Guarded by:** `tests/limits.test.ts` "a chain of 4 990 terms of dice keeps the order of the draws, and the dice of a term in the same array"; `tests/limits.test.ts` "a group of 100 000 dice that keeps half of them is fast: the keep and drop is not quadratic"; `tests/limits-config.test.ts` "{100000d6}kh50000 rolls in under 2 seconds with dice and output raised"
-- **Changing it:** Measure the two formulas above again. The ceiling of the first test is half of what the first engine took, so a copy at each operator makes it fail.
-- **Decisions:** D46
+- **Guarded by:** `tests/limits.test.ts` "a chain of 4 990 terms of dice keeps the order of the draws, and the dice of a term in the same array"; `tests/limits.test.ts` "a chain of operators is not quadratic: four times the terms go over about four times the items"; `tests/limits.test.ts` "the keep and drop of a group is not quadratic: four times the dice go over about four times the items"; `tests/limits-config.test.ts` "{100000d6}kh50000 rolls in under 2 seconds with dice and output raised"
+- **Changing it:** Measure the two formulas above again. The two tests called "not quadratic" count the items that the methods and the iterator of the arrays go over, and not milliseconds, so they give the same answer on every computer. They do not see a loop with an index: put the old code back, and see that they fail, when the work moves to one.
+- **Decisions:** D46, D75
 - **Status:** active
 
 ### S25. Each text is read once in a roll, and never between rolls
