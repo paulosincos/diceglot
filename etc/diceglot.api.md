@@ -486,11 +486,13 @@ export interface MessageVars {
     };
     averageSymbols: Record<string, never>;
     averageTable: Record<string, never>;
+    bestialFailure: Record<string, never>;
     conditionNumber: {
         condition: string;
     };
     conditionsRegular: Record<string, never>;
     criticalFailure: Record<string, never>;
+    criticalSuccess: Record<string, never>;
     divZero: Record<string, never>;
     empty: Record<string, never>;
     endsEarly: Record<string, never>;
@@ -517,6 +519,7 @@ export interface MessageVars {
         a: number;
         b: number;
     };
+    messyCritical: Record<string, never>;
     missing: {
         close: string;
     };
@@ -542,6 +545,9 @@ export interface MessageVars {
         name: string;
     };
     oneWildDie: {
+        name: string;
+    };
+    onlyD10: {
         name: string;
     };
     part: {

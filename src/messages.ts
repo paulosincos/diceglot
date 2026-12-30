@@ -109,6 +109,8 @@ export interface MessageVars {
   oneWildDie: { name: string };
   /** A function that needs dice got a formula with no dice. */
   needsDice: { name: string };
+  /** A function that takes only d10 got another die. */
+  onlyD10: { name: string };
   /** A function failed with a text. `name` is the function and `message` is the text. */
   functionFailed: { name: string; message: string };
   /** A function returned something the engine cannot use. */
@@ -133,6 +135,12 @@ export interface MessageVars {
   stuntPoints: { points: number };
   /** The note of a roll that fails critically. */
   criticalFailure: Record<string, never>;
+  /** The note of a roll that succeeds critically. */
+  criticalSuccess: Record<string, never>;
+  /** The note of a critical success with a 10 on a Hunger die. */
+  messyCritical: Record<string, never>;
+  /** The note of a failure with a 1 on a Hunger die. */
+  bestialFailure: Record<string, never>;
 }
 
 // Safeguard S45 (docs/safeguards.md): a `MessageCode` of the first version never leaves; a new one may be added (docs/versioning.md).
@@ -202,6 +210,7 @@ const TEXTS: { [C in MessageCode]: string } = {
   notParts: '{name} needs dice without a bonus: write the bonus after the function.',
   oneWildDie: '{name} takes exactly one wild die.',
   needsDice: '{name} needs dice rolled in the formula.',
+  onlyD10: '{name} takes only d10.',
   functionFailed: '{name}: {message}',
   functionResult: 'The function {name} returned an invalid result.',
   modifierGroup: '{name} only works on dice, not on a group.',
@@ -214,6 +223,9 @@ const TEXTS: { [C in MessageCode]: string } = {
   text: '{text}',
   stuntPoints: '{points} Stunt Points',
   criticalFailure: 'Critical failure',
+  criticalSuccess: 'Critical success',
+  messyCritical: 'Messy critical',
+  bestialFailure: 'Bestial failure',
 };
 
 /**

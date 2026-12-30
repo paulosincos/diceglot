@@ -126,6 +126,11 @@
       "branches": 96.4,
       "functions": 100
     },
+    "src/functions/vampire.ts": {
+      "lines": 100,
+      "branches": 97.3,
+      "functions": 100
+    },
     "src/types.ts": {
       "lines": 100,
       "branches": 100,

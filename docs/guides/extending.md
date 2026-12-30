@@ -84,7 +84,7 @@ The `FunctionContext` (`ctx`) has:
 
 - A name looks like `attack` or `my.attack`, and must not read as a die: `d6`, `dF` and `d20x` are refused with an `Error` when the configuration is made ([S57](../safeguards.md#s57-an-extension-never-changes-how-a-working-formula-reads)).
 - `functions.add` puts yours over the functions of the package, and **replaces** one with the same name.
-- The functions of the package (`floor`, `ceil`, `round`, `abs`, `max`, `min`, `each`, `repeat`, `wild`, `bonus`, `penalty`) are always there unless you say otherwise.
+- The functions of the package (`floor`, `ceil`, `round`, `abs`, `max`, `min`, `each`, `repeat`, `wild`, `bonus`, `penalty`, `hunger`) are always there unless you say otherwise.
 - `functions.remove` takes names out of the layer below, and a name that is not there throws an `Error`.
 - `functions.builtIns: false` starts from no functions at all.
 
