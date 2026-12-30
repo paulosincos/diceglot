@@ -30,8 +30,9 @@ function poolOf(arg: FunctionArg, ctx: FunctionContext): HungerPool {
     if (part.dice.some((die) => die.min !== 1 || die.max !== 10)) ctx.fail(message('onlyD10', { name: NAME }));
     const dice = part.dice.filter((die) => die.kept);
     for (const die of dice) pool.dice.push(die);
-    // With a target in the argument, its value is already the successes.
-    pool.successes += part.dice.some((die) => die.counted) ? value : dice.filter((die) => die.value >= SUCCESS).length;
+    // With a target in the argument, its value is already the successes. Without one, dice that are subtracted take theirs away, as with it.
+    const successes = dice.filter((die) => die.value >= SUCCESS).length;
+    pool.successes += part.dice.some((die) => die.counted) ? value : value < 0 ? -successes : successes;
   }
   return pool;
 }

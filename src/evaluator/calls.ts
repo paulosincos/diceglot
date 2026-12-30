@@ -22,11 +22,22 @@ import { fixedTotal, numberValue, numeric, spendSteps, uniqueDice } from './valu
 
 type CallNode = Extract<FormulaNode, { type: 'call' }>;
 
+/** The parts of an argument, each with a die that was written before the extras of its explosions: a notation may sort the dice. */
+function partsOf(ev: Evaluated, items: RolledItem[]): RolledItem[] | null {
+  const parts = opened(ev, items);
+  if (parts === null) return null;
+  return parts.map((part) => {
+    const dice = part.dice as readonly Die[];
+    const at = dice.findIndex((die) => die.from === null);
+    return at <= 0 ? part : { ...part, dice: [dice[at], ...dice.slice(0, at), ...dice.slice(at + 1)] };
+  });
+}
+
 /**
  * The argument opened in parts, for `each` and `wild`. The rules are in `docs/guides/what-the-engine-does.md`, under "The parts that each opens".
  * `items` are the results of `ev` with the label of the argument.
  */
-function partsOf(ev: Evaluated, items: RolledItem[]): RolledItem[] | null {
+function opened(ev: Evaluated, items: RolledItem[]): RolledItem[] | null {
   if (items.length >= 2) return items;
   if (ev.elements) return ev.elements;
   const pool = ev.pool;
@@ -44,7 +55,7 @@ function partsOf(ev: Evaluated, items: RolledItem[]): RolledItem[] | null {
   return [...chains.values()]
     .filter((chain) => chain.some((die) => die.kept))
     .map((chain) => ({
-      value: numberValue(chain.reduce((sum, die) => (die.kept ? sum + die.value : sum), 0)),
+      value: numberValue(chain.reduce((sum, die) => (die.kept ? sum + (die.minus ? -die.value : die.value) : sum), 0)),
       dice: chain,
     }));
 }
@@ -217,7 +228,7 @@ function functionContext(scope: Scope, thrown: Shown[], made: Die[], received: S
   };
   const dieOf = (faces: number | readonly number[], face: number, thrownId: number | null): Die => {
     const [min, max] = typeof faces === 'number' ? [1, faces] : [Math.min(...faces), Math.max(...faces)];
-    const die: Die = { id: 0, rolls: [], min, max, value: face, natural: face, kept: true, counted: false, from: null, thrownIds: null, marks: '', good: false, bad: false };
+    const die: Die = { id: 0, rolls: [], min, max, value: face, natural: face, kept: true, counted: false, minus: false, from: null, thrownIds: null, marks: '', good: false, bad: false };
     if (typeof faces !== 'number') die.faces = faces;
     if (run.tracking) {
       die.id = run.nextDie++;
