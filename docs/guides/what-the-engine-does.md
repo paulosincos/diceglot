@@ -84,7 +84,7 @@ These functions are in the configuration, for a notation that has no functions o
 | --- | --- |
 | a list | its results |
 | a group of many expressions, with no count | each expression that was kept |
-| dice, alone or in a group, with no bonus | each die that was kept. A die and the extra ones of its explosion are one part. |
+| dice, alone or in a group, with no bonus | each die that was kept. A die and the extra ones of its explosion are one part. In a notation that subtracts dice, as in `(1-3)d6`, their parts are below zero. |
 | a value with no dice of its own | the value |
 | dice with a bonus, `each(3d6+2)` | the error `notParts`: write `each(3d6)+2` |
 
@@ -93,8 +93,24 @@ These functions are in the configuration, for a notation that has no functions o
 `wild(3d8, 1d6)`, with dice that explode, is an attack of three dice and a wild die.
 
 - Each die of the first argument is an attack, and the second is a single die (`oneWildDie`). Of all of them, the lowest leaves, and there is one result for each attack.
-- It is a **critical failure** when more than half of the dice of the first argument, and the wild die too, show a natural 1. The results have the highlight of a failure, and the roll has the note `criticalFailure`.
 - A bonus goes outside: `wild(1d8, 1d6)+2`.
+
+It is a **critical failure** when the two are true:
+
+1. the wild die shows a natural 1;
+2. more than half of **all the dice**, the wild die included, show a natural 1. Exactly half is not enough.
+
+| Dice of the first argument | All the dice | A 1 is needed on |
+| --- | --- | --- |
+| 1 | 2 | the wild die and the other one |
+| 2 | 3 | the wild die and 1 more |
+| 3 | 4 | the wild die and 2 more |
+| 4 | 5 | the wild die and 2 more |
+
+- With a 1 and a 5 on the `2d8` of `wild(2d8, 1d6)`, and a 1 on the wild die, two of three dice show a 1: it is a critical failure. With a 1 on the two d8 and a 4 on the wild die, it is not.
+- A natural 1 is the face of the die as it was rolled. The extra dice of an explosion are not in the count.
+- The whole test fails: all the results have the highlight `min`, and the roll has the note `criticalFailure`. The totals are the same.
+- An average is never a critical failure.
 
 ### Call of Cthulhu with bonus and penalty
 
