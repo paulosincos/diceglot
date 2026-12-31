@@ -37,7 +37,7 @@ jobs:
       # The API reference builds with no TypeDoc warning (S44).
       - run: npm run docs:api
       - run: npm run test:coverage
-      # The playground builds inside its size budget (S38), and the CLI example gives the exact output.
+      # The playground builds with nothing in it twice and inside its size budget (S38), and the CLI example gives the exact output.
       - run: npm run playground:build -- site/next
       - name: Smoke test of the CLI
         run: |
