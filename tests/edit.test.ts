@@ -7,7 +7,7 @@ import test from 'node:test';
 
 import { check, createEngine, DiceError, edit, plain, preview, random, roll, rollAsync, rollTotal, tryRoll, tryRollAsync } from './all.ts';
 import type { DiceEngine, DieRequest, Notation, Outcome, PartDie, PartPreview, Redistribute, RollOptions, RollPart } from './all.ts';
-import { faces, script } from './helpers.ts';
+import { faces, script, unnamed } from './helpers.ts';
 import { createEngine as engineOfPackage } from '../src/index.ts';
 
 const MODES: readonly Redistribute[] = ['none', 'samePart', 'removed', 'all'];
@@ -413,6 +413,53 @@ test('when a part stops being the same, the dice that waited for its numbers are
 test('a new explosion of a number that changed takes no number of an old die', () => {
   // With 4, the 4 explodes too. The dice of before stay, and only its explosion is thrown.
   assert.deepEqual(withNumber('3d6!>(n)', 5, 4, faces(6, 6, 1, 4, 3)), { source: 'd6:6= d6:1= d6:4= d6:1? d6:3=', program: 'd6:6= d6:1= d6:4= d6:2? d6:3=', asked: [[6]] });
+});
+
+test('when a number changed, an old die keeps its number, with rollDice and without it', () => {
+  const both = (formula: string, before: RollOptions, after: RollOptions, shown: readonly number[], { face = 4, ...shared }: RollOptions & { face?: number } = {}): [string, DieRequest[]] => {
+    // Every new die shows `face`.
+    const now = (): number => (face - 0.5) / 6;
+    const parts = copy(edit(roll(formula, { ...shared, ...before, random: random.sequence([...shown]) })));
+    const source = roll(parts, { ...shared, ...after, random: now });
+    const asked: DieRequest[] = [];
+    const program = roll(parts, { ...shared, ...after, random: now, rollDice: (dice) => (asked.push(...dice), dice.map(() => null)) });
+    assert.deepEqual(unnamed(program), unnamed(source));
+    const ids = source.dice.flatMap((die) => die.thrownIds);
+    assert.equal(new Set(ids).size, ids.length);
+    return [source.dice.map((die) => `${die.reused ? die.rolls.join('>') : '?'}:${die.thrownIds.join('+')}`).join(' '), asked];
+  };
+  const n = (value: number): RollOptions => ({ resolve: () => value });
+
+  // The 4 and the 3 explode now, and each explosion is a new die.
+  const [explosions, asked] = both('3d6!>(n)', n(5), n(3), [0.9, 0.1, 0.5, 0.4], { face: 1 });
+  assert.equal(explosions, '6:0 1:1 4:2 ?:4 3:3 ?:5');
+  assert.deepEqual(asked.map((die) => [die.reason, die.thrownId, die.from]), [['explosion', 4, 2], ['explosion', 5, 3]]);
+  // The 5 does not explode any more: the die that its explosion made is the second one.
+  assert.equal(both('3d6!>(n)', n(5), n(6), faces(6, 5, 1, 3, 4))[0], '5:0 1:1 3:2');
+  // More dice and fewer. The two dice that show 3 are the second one and the one of the explosion.
+  assert.equal(both('(n)d6!', n(2), n(3), faces(6, 6, 3, 3))[0], '6:0 ?:3 3:2 3:1');
+  assert.equal(both('(n)d6!', n(2), n(1), faces(6, 6, 3, 3))[0], '6:0 3:1');
+
+  // A die that is thrown again keeps its number. When its second throw is now a die of its own, that one has a new number.
+  assert.equal(both('(n)d6r1', n(2), n(3), faces(6, 1, 5, 5))[0], '?:0 5:1 5:2');
+  assert.equal(both('3d6r<(n)', n(1), n(2), faces(6, 2, 5, 4))[0], '?:0 5:1 4:2');
+  assert.equal(both('3d6r<(n)', n(2), n(1), faces(6, 2, 5, 4, 3))[0], '2:0 5:3 4:1');
+  // As many dice as before, and all of them old, but not one for each die of before.
+  assert.equal(both('3d6r<(n)', n(3), n(1), faces(6, 5, 6, 3, 4))[0], '5:0 6:1 3:2');
+  assert.equal(both('3d6r<(n)', n(3), n(1), faces(6, 5, 3, 4, 6))[0], '5:0 3:1 4:3');
+  // A die that waits for a throw of now is asked for with the number it had.
+  assert.deepEqual(both('1d6r<(n)', n(1), n(2), faces(6, 2))[1].map((die) => [die.reason, die.thrownId]), [['reroll', 0]]);
+
+  // An explosion that a reroll took away is in no result, and takes the number of no other die: here, the one that shows 1.
+  assert.equal(both('2d6!!r1*(n)d6', n(1), n(2), faces(6, 6, 1, 4, 1, 2, 3))[0], '6>1>4:0 1>2:2 3:3 ?:4');
+  assert.equal(both('(n)d6!!', n(2), n(3), faces(6, 6, 2, 2))[0], '?:0+3 2:2 2:1');
+
+  // Here the rerolls come after every die was thrown.
+  const obsidian: RollOptions = { notation: 'obsidiandiceroller' };
+  assert.equal(both('3d6r=1*n', n(1), n(2), faces(6, 1, 5, 2, 5), obsidian)[0], '1>5:0 5:1 2:2');
+  assert.equal(both('(n)d66%', n(2), n(3), faces(6, 5, 2, 2, 5), obsidian)[0], '52:0+1 25:2+3 ?:4+5');
+  // Dice of two types: what was taken before the number changed stays.
+  assert.equal(both('1d8*2d6*(n)d6', n(1), n(2), [0.9, ...faces(6, 1, 2, 3)])[0], '8:0 1:1 2:2 ?:4 ?:5');
 });
 
 test('a table gives the same row, and is picked again when its cell changed or its part did', () => {

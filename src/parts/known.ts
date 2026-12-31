@@ -4,7 +4,8 @@
  *
  * A part that did not change is not answered die by die: it gets the random numbers it had, in the order it had them, so it
  * gives the same again whatever it has inside, with its saved formulas, tables and functions. A number that changed may
- * make it roll other dice, so the type of each die is compared when it takes its number.
+ * make it roll other dice, so the type of each die is compared when it takes its number. The number of the thrown die goes
+ * by the face: a random number does not say which die had it, because a reroll may come after all the dice.
  *
  * Safeguard S66 (docs/safeguards.md): a face goes to a die of the same type, and only once.
  */
@@ -32,6 +33,18 @@ interface Part {
    * null when nobody can tell whose each number is.
    */
   readonly types: readonly (string | null)[] | null;
+  /** The thrown dice it had, when it did not change: the ones of the formula, and the ones that explosions made. */
+  readonly old: { readonly thrown: Faces; readonly made: Faces };
+}
+
+/** The numbers of the thrown dice that showed each face of each type; the first one is the last of its list. */
+type Faces = ReadonlyMap<string, number[]>;
+
+/** A die that took a random number of its part, by the first face it showed. */
+interface Shown {
+  readonly part: Part;
+  readonly made: boolean;
+  readonly face: string;
 }
 
 /** A term of dice in the roll. */
@@ -49,6 +62,8 @@ function firstOf(node: FormulaNode): FormulaNode {
   return first;
 }
 
+const NONE: Part['old'] = /* @__PURE__ */ Object.freeze({ thrown: new Map(), made: new Map() });
+
 /** Whose the numbers of a part that did not change are, for `Part.types`. */
 function typesOf({ dice, rolled }: Arranged['read']): Part['types'] {
   const { draws, faces, tables } = rolled as NonNullable<typeof rolled>;
@@ -62,13 +77,40 @@ function typesOf({ dice, rolled }: Arranged['read']): Part['types'] {
   return [dice.every((die) => die.thrownIds.length === 0) ? null : type];
 }
 
+const typeOfRequest = ({ faces, min, max }: DieRequest): string => (faces ? listType(faces as readonly number[]) : rangeType(min, max));
+
+/** A face of a type, for `Faces`. */
+const faceKey = (type: string, face: number): string => `${type} ${face}`;
+
+/** The thrown dice of a part that did not change, by the faces they showed, for `Part.old`. */
+function oldDice({ dice }: Arranged['read'], notations: readonly Notation[]): Part['old'] {
+  const thrown = new Map<string, number[]>();
+  const made = new Map<string, number[]>();
+  const add = (faces: Map<string, number[]>, type: string, face: number, id: number | undefined): void => {
+    if (id === undefined) return;
+    const key = faceKey(type, face);
+    const ids = faces.get(key);
+    if (ids) ids.push(id);
+    else faces.set(key, [id]);
+  };
+  for (const { die: type, rolls, thrownIds, explosions } of dice) {
+    const digits = digitsOf(type)?.filter((digit) => digit > 1);
+    if (digits) positionsOf(type, rolls[0], notations)?.forEach((digit, i) => add(thrown, rangeType(1, digits[i]), digit, thrownIds[i]));
+    // An explosion that a reroll took away is one of these faces: the result does not have its number.
+    else for (const face of rolls) add(thrown, type, face, thrownIds[0]);
+    for (const one of explosions) for (const face of one.rolls) add(made, type, face, one.thrownIds[0]);
+  }
+  for (const faces of [thrown, made]) faces.forEach((ids) => ids.reverse());
+  return { thrown, made };
+}
+
 /** Can `die` take the next number of the part? It has to be of the type of the die that had it. Without `die`, the number is for no thrown die. */
 function fits({ at, types, moved }: Part, die: DieRequest | undefined): boolean {
   if (!moved || !types) return true;
   const type = types[at % types.length];
   if (!die) return type === null;
   // A part with dice of symbols has no `types`, so the faces are numbers.
-  return type === (die.faces ? listType(die.faces as readonly number[]) : rangeType(die.min, die.max));
+  return type === typeOfRequest(die);
 }
 
 export class Known {
@@ -89,6 +131,10 @@ export class Known {
   private readonly taken = new Set<number>();
   /** For each part that did not change, the number that each of its thrown dice has in the result. */
   private readonly kept = new Map<Part, Map<number, number>>();
+  /** The dice that took a random number of a part that did not change, by their number in this roll. */
+  private readonly shown = new Map<number, Shown>();
+  /** The numbers of `kept` that a die got by its face. */
+  private readonly given = new Set<number>();
   private next = 0;
   /** The thrown die that the next random number is for. */
   private taker: number | null = null;
@@ -99,7 +145,7 @@ export class Known {
     this.notations = notations;
     this.parts = arranged.map((one): Part => {
       const { read, turns, whole } = one;
-      const part: Part = { arranged: one, at: 0, owed: new Map(), broken: false, moved: false, types: whole ? typesOf(read) : null };
+      const part: Part = { arranged: one, at: 0, owed: new Map(), broken: false, moved: false, types: whole ? typesOf(read) : null, old: whole ? oldDice(read, notations) : NONE };
       read.written.terms.forEach(({ node }, i) => this.places.set(node, { part, turns: whole ? [] : turns[i], turn: 0 }));
       for (const node of read.nodes) this.entries.set(firstOf(node), part);
       const ids = flat([...(read.rolled?.thrown ?? []), ...flat(read.dice.map((die) => [die.thrownIds, ...die.explosions.map((other) => other.thrownIds)]))]);
@@ -156,8 +202,12 @@ export class Known {
     if (!part.broken) {
       const { draws } = part.arranged.read.rolled as NonNullable<Arranged['read']['rolled']>;
       if (part.at < draws.length && fits(part, die)) {
-        if (die) owed.delete(die.thrownId);
-        return draws[part.at++];
+        const draw = draws[part.at++];
+        if (die) {
+          owed.delete(die.thrownId);
+          this.show(part, die, draw);
+        }
+        return draw;
       }
       part.broken = true;
     }
@@ -166,6 +216,36 @@ export class Known {
     owed.clear();
     for (const { thrownId } of lost) this.throwNow(thrownId);
     return lost;
+  }
+
+  /**
+   * The die took `draw`, a random number of its part. A die of the formula gets its number at once, so the numbers are
+   * the same with `rollDice`, which asks for its explosions by it. A die of an explosion waits until it is in the result,
+   * because a reroll may take it away.
+   */
+  private show(part: Part, die: DieRequest, draw: number): void {
+    const { thrownId, reason, faces, min, sides } = die;
+    if (reason === 'reroll') return;
+    const position = Math.floor(draw * sides);
+    this.shown.set(thrownId, { part, made: reason === 'explosion', face: faceKey(typeOfRequest(die), faces ? (faces[position] as number) : min + position) });
+    if (reason === 'throw') this.numberOf(thrownId);
+  }
+
+  /** The number of the first thrown die of the part that showed this face and whose number is free. */
+  private byFace({ part, made, face }: Shown): number | undefined {
+    const { old } = part;
+    const again = this.kept.get(part);
+    for (const faces of made ? [old.made, old.thrown] : [old.thrown, old.made]) {
+      const ids = faces.get(face) ?? [];
+      // A number that was given is never free again, so each one leaves the list.
+      for (let id = ids.pop(); id !== undefined; id = ids.pop()) {
+        const number = again?.get(id);
+        if (number === undefined || this.given.has(number)) continue;
+        this.given.add(number);
+        return number;
+      }
+    }
+    return undefined;
   }
 
   /** The die has a face of now. It gets its number at once, so the numbers are the same with `rollDice` and without it. */
@@ -234,10 +314,17 @@ export class Known {
     return before;
   }
 
-  /** The number that a thrown die of this roll has in the result. A die that is new gets the next one, after all the ones of before. */
+  /**
+   * The number that a thrown die of this roll has in the result. A die that is new gets the next one, after all the ones of
+   * before, and so does an old one when no number is left for its face: the second throw of a die that is now a die of its own.
+   */
   numberOf(thrownId: number): number {
     let number = this.numbers.get(thrownId);
-    if (number === undefined) this.numbers.set(thrownId, (number = this.next++));
+    if (number === undefined) {
+      const shown = this.shown.get(thrownId);
+      number = (shown && this.byFace(shown)) ?? this.next++;
+      this.numbers.set(thrownId, number);
+    }
     return number;
   }
 
@@ -249,7 +336,7 @@ export class Known {
       const { whole, read } = part.arranged;
       const thrown = read.rolled?.thrown ?? [];
       const isOld = (die: DieTrace): boolean => !die.thrownIds.some((id) => this.fresh.has(id));
-      const same = whole && !part.broken && thrown.length === own.length && own.every(isOld);
+      const same = whole && !part.broken && !part.moved && thrown.length === own.length && own.every(isOld);
       const again = this.kept.get(part);
       own.forEach((die, k) => {
         // A die with one face is not thrown: it is as old as its part.
