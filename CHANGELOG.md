@@ -9,6 +9,7 @@
 - Fixed: `wild` with more dice than the limit of results says so (`tooManyResults`), and not that the function is wrong.
 - Fixed, only for a notation of your own: with `sorts: 'dice'`, the 1 of an explosion could count as a natural 1 in `wild`; and with `negativeCount: 'subtract'`, `each`, `wild` and `hunger` lost the sign of the dice that are subtracted.
 - The README has the notations of two Discord bots, each one from a package of its own: [diceglot-avrae](https://github.com/paulosincos/diceglot-avrae) and [diceglot-rollem](https://github.com/paulosincos/diceglot-rollem). Nothing changes in the package.
+- Only for who works on the package: the playground has a looser ceiling of size, 300 kB, and its build fails when a file is in it twice (S38, D80).
 - New message codes: `onlyD10`, `criticalSuccess`, `messyCritical` and `bestialFailure`.
 - Only for who works on the package: the tests of S24 count the work of a roll, and not its milliseconds, so they give the same answer on any computer.
 

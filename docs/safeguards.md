@@ -454,16 +454,16 @@ Rules:
 - **Decisions:** D42
 - **Status:** active
 
-### S38. The JavaScript of the playground fits in 200 kB
+### S38. Nothing is in the JavaScript of the playground twice, and it fits in 300 kB
 
 - **Kind:** performance
-- **Rule:** The JavaScript of the page and of the Worker, minified, is at most 200 000 bytes together (each distinct file once). `playground/build.mjs` fails above that. The page and the Worker are ES modules and share one copy of the package through `splitting`.
-- **Why:** The playground is the first thing a person sees of the package, and it is loaded over any connection. The package alone is about 125 kB minified, so two copies of it do not fit.
-- **Evidence:** Measured on 2026-12-22, with the package that edits a roll (D61). The real page: with `splitting`, 148 901 bytes; with one copy of the package in each file, 275 100 bytes, over the budget. The small page below: (1) 250 580 bytes; (2) 125 600 bytes; (3) without `check`, 135 950 bytes. The budget was 150 kB until then (D53), from a first measure on 2026-12-21, with a page that imports what the whole screen needs (`check`, `DEFAULT_LIMITS`, `MAX_LIMITS`, `isName`, `isNarrative`, `random`, `nodeText`, `formatNumber`) and a Worker with `createEngine`: (1) one copy of the package in each file: 181 227 bytes, over the budget; (2) `splitting` with module Workers: 90 965 bytes, one shared chunk of 90 682 bytes; (3) a page without the engine: 181 186 bytes, because the package is one flat module and each file that imports a name from it keeps the engine (the unused exports are not removed). Only the second option fitted in 150 kB. The first skeleton of the page was 93 317 bytes.
-- **Where:** `playground/build.mjs`
-- **Guarded by:** `playground/build.mjs` "over the budget of ${BUDGET_BYTES} bytes (S38)"; `tests/examples.test.ts` "Safeguard S38: the build of the playground has a budget of 200 kB of JavaScript, and fails above it"
-- **Changing it:** Only by a decision of its own that names S38 and D62. Measure again the three options above; do not take features out of the screen to fit.
-- **Decisions:** D42, D53, D62
+- **Rule:** No source file is in the JavaScript of the page and of the Worker more than once, not even from another folder: they are ES modules, and share the package and the notations through `splitting`. All of the JavaScript, minified, is at most 300 000 bytes. `playground/build.mjs` fails when one of the two is not so, and prints the bytes of each package.
+- **Why:** The playground is the first thing a person sees of the package, and it is loaded over any connection. It is a demonstration, so a notation more is worth its bytes, and the same code twice never is. The ceiling is loose for that, and is there for what the first rule does not see, such as a page that grows with no copy in it. A second copy of the package, about 136 kB, does not fit in it.
+- **Evidence:** Measured on 2026-12-30 (D80). The real page, with six notations: with `splitting`, 198 718 bytes, of which 136 071 are the package and 2 to 12 kB each notation of another package; with one copy in each file, 359 952 bytes, and the first rule names each file that is there twice. With two notations more, about 220 kB and 402 kB. A small page that imports what the whole screen needs (`check`, `DEFAULT_LIMITS`, `MAX_LIMITS`, `isName`, `random`, `nodeText`, `formatNumber`), and a Worker with `createEngine`: (1) one copy of the package in each file, 231 217 bytes; (2) `splitting` with module Workers, 115 902 bytes; (3) one copy in each file, without `check` in the page, 125 373 bytes. The ceiling was 150 kB (D53) and then 200 kB (D62), and each time a small addition reached it.
+- **Where:** `playground/build.mjs`, `playground/weight.ts`
+- **Guarded by:** `playground/build.mjs` "has these files twice (S38)"; `playground/build.mjs` "over the budget of ${BUDGET_BYTES} bytes (S38)"; `tests/examples.test.ts` "Safeguard S38: a file that the page and the Worker do not share is found"; `tests/examples.test.ts` "Safeguard S38: the build of the playground has a budget of 300 kB of JavaScript, and fails above it"
+- **Changing it:** Only by a decision of its own that names S38 and D80. Look for waste in the list of the build first. The ceiling stays below the size of the page with two copies of the package.
+- **Decisions:** D42, D53, D62, D80
 - **Status:** active
 
 ### S39. The playground makes no request outside its own folder

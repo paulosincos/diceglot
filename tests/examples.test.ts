@@ -11,6 +11,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { weigh } from '../playground/weight.ts';
 
 const ROOT = new URL('../', import.meta.url);
 const read = (path: string): string => readFileSync(new URL(path, ROOT), 'utf8');
@@ -121,18 +123,36 @@ function stripLinks(html: string): string {
   return html.replace(/\shref="[^"]*"/g, '');
 }
 
-test('Safeguard S38: the build of the playground has a budget of 200 kB of JavaScript, and fails above it', () => {
-  const build = read('playground/build.mjs');
-  assert.match(build, /const BUDGET_BYTES = 200_000;/);
-  assert.ok(build.includes('is ${total} bytes, over the budget of ${BUDGET_BYTES} bytes (S38)'));
-  assert.ok(build.includes('if (total > BUDGET_BYTES)'));
-  assert.ok(build.includes('process.exit(1)'));
+test('Safeguard S38: the build of the playground has a budget of 300 kB of JavaScript, and fails above it', () => {
+  const script = read('playground/build.mjs');
+  assert.match(script, /const BUDGET_BYTES = 300_000;/);
+  assert.ok(script.includes('is ${total} bytes, over the budget of ${BUDGET_BYTES} bytes (S38)'));
+  assert.ok(script.includes('if (total > BUDGET_BYTES)'));
+  assert.ok(script.includes('process.exit(1)'));
+  assert.ok(script.includes('if (repeated.length > 0)'));
+  assert.ok(script.includes('  splitting: true,\n'));
+});
+
+test('Safeguard S38: a file that the page and the Worker do not share is found', () => {
+  const file = (inputs: Record<string, number>): { inputs: Record<string, { bytesInOutput: number }> } => ({ inputs: Object.fromEntries(Object.entries(inputs).map(([name, bytesInOutput]) => [name, { bytesInOutput }])) });
+  const shared = weigh({ outputs: {
+    'main.js': file({ 'playground/src/main.ts': 30, 'dist/index.js': 0 }),
+    'worker.js': file({ 'playground/src/worker.ts': 1 }),
+    'chunk.js': file({ 'dist/index.js': 100, 'node_modules/diceglot-fvtt/src/parser.ts': 8, 'node_modules/diceglot-fvtt/src/functions.ts': 2 }),
+  } });
+  assert.deepEqual(shared, { parts: [['diceglot', 100], ['page', 31], ['diceglot-fvtt', 10]], repeated: [] });
+  const twice = weigh({ outputs: { 'main.js': file({ 'playground/src/main.ts': 30, 'dist/index.js': 100 }), 'worker.js': file({ 'dist/index.js': 90 }) } });
+  assert.deepEqual(twice, { parts: [['diceglot', 190], ['page', 30]], repeated: ['dist/index.js'] });
+  // The same package from two folders is there twice too, and counts as itself.
+  const nested = 'node_modules/diceglot-fvtt/node_modules/diceglot/dist/index.js';
+  const folders = weigh({ outputs: { 'chunk.js': file({ 'dist/index.js': 100, [nested]: 90 }) } });
+  assert.deepEqual(folders, { parts: [['diceglot', 190]], repeated: ['dist/index.js', nested] });
 });
 
 test('Safeguard S55: the playground bundle uses dist/ through an alias, and the paths to src/ are only for the types', () => {
-  const build = read('playground/build.mjs');
-  assert.match(build, /alias: \{ diceglot: dist, 'diceglot-roll20': source\('diceglot-roll20'\), 'diceglot-fvtt': source\('diceglot-fvtt'\), 'diceglot-narrative': source\('diceglot-narrative'\) \}/);
-  assert.match(build, /const dist = join\(root, 'dist', 'index\.js'\)/);
+  const script = read('playground/build.mjs');
+  assert.match(script, /alias: \{ diceglot: dist, 'diceglot-roll20': source\('diceglot-roll20'\), 'diceglot-fvtt': source\('diceglot-fvtt'\), 'diceglot-narrative': source\('diceglot-narrative'\) \}/);
+  assert.match(script, /const dist = join\(root, 'dist', 'index\.js'\)/);
   const config = JSON.parse(read('playground/tsconfig.json').replace(/^\/\/.*$/gm, '')) as { compilerOptions: { paths: Record<string, string[]>; noEmit: boolean } };
   const external = (name: string): string[] => [`../node_modules/${name}/src/index.ts`];
   assert.deepEqual(config.compilerOptions.paths, { diceglot: ['../src/index.ts'], 'diceglot-roll20': external('diceglot-roll20'), 'diceglot-fvtt': external('diceglot-fvtt'), 'diceglot-narrative': external('diceglot-narrative') });
@@ -156,8 +176,14 @@ test('Safeguard S39: the page and its files ask for nothing outside their own fo
 test('the playground builds inside the budget, and the files it makes ask for nothing outside', needsDist, () => {
   const out = mkdtempSync(join(tmpdir(), 'diceglot-playground-'));
   try {
-    const run = spawnSync(process.execPath, ['playground/build.mjs', out], { cwd: new URL('.', ROOT), encoding: 'utf8' });
+    // From another folder, because the build does not depend on where it is run.
+    const run = spawnSync(process.execPath, [fileURLToPath(new URL('playground/build.mjs', ROOT)), out], { cwd: tmpdir(), encoding: 'utf8' });
     assert.equal(run.status, 0, run.stderr + run.stdout);
+    // Safeguard S38: the list of sizes has the page, the package and each notation of another package, by its name.
+    const external = [...read('playground/build.mjs').matchAll(/'(diceglot-\w+)': source/g)].map((match) => match[1]);
+    const listed = [...run.stdout.trimEnd().split('\n')[1].matchAll(/([\w-]+) (\d+)/g)].map((match) => match[1]);
+    assert.deepEqual([...listed].sort(), ['diceglot', ...external, 'page'].sort());
+    assert.equal(listed[0], 'diceglot', 'the package is the biggest part');
     const files = readdirSync(out);
     assert.ok(files.includes('index.html') && files.includes('main.js') && files.includes('worker.js') && files.includes('style.css'));
     // The page asks for its files with the build in the query, so a browser does not mix two versions.
@@ -174,7 +200,7 @@ test('the playground builds inside the budget, and the files it makes ask for no
       const checked = file.endsWith('.html') ? stripLinks(text) : text;
       assert.doesNotMatch(checked, /https?:\/\//, file);
     }
-    assert.ok(total <= 200_000, `the JavaScript is ${total} bytes`);
+    assert.ok(total <= 300_000, `the JavaScript is ${total} bytes`);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
