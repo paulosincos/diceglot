@@ -17,7 +17,7 @@ export interface MessageVars {
   empty: Record<string, never>;
   /** A `)` that closes nothing. */
   unmatchedClose: Record<string, never>;
-  /** A character the notation does not expect, at `pos` (0-based). */
+  /** A character the notation does not expect, at `pos`. In every message, `pos` counts from 1. */
   unexpected: { char: string; pos: number };
   /** The formula stops where something more is needed, such as `2d6+`. */
   endsEarly: Record<string, never>;
