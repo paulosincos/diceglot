@@ -63,6 +63,8 @@ New to the package? [Getting started](docs/getting-started.md) goes step by step
 | [Basic](docs/notations/basic.md): the usual arithmetic with dice in it, such as `1d6+2` and `(1d6+2)*2` | `basic`, in this package |
 | Roll20 | `roll20`, in another package: [diceglot-roll20](https://github.com/paulosincos/diceglot-roll20) |
 | Foundry VTT | `fvtt`, in another package: [diceglot-fvtt](https://github.com/paulosincos/diceglot-fvtt) |
+| Avrae, the Discord bot | `avrae`, in another package: [diceglot-avrae](https://github.com/paulosincos/diceglot-avrae) |
+| Rollem, the Discord bot | `rollem`, in another package: [diceglot-rollem](https://github.com/paulosincos/diceglot-rollem) |
 | Narrative dice, of Genesys and Star Wars | `narrative`, in another package: [diceglot-narrative](https://github.com/paulosincos/diceglot-narrative) |
 | Yours | [Write a notation](docs/guides/writing-a-notation.md): how to create one, test it, publish it and import it |
 
