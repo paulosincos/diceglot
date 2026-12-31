@@ -18,6 +18,7 @@ import { DiceError } from '../errors.ts';
 import { formatNumber } from '../format.ts';
 import type { TableCell } from '../types.ts';
 import { lookupTable, pickCell, resolveName } from './host.ts';
+import { drawOther } from './outside.ts';
 import { rollSaved } from './saved.ts';
 import { nodeValue } from './result.ts';
 import { branch, formulaTrace, tableTrace, textIndex } from './trace.ts';
@@ -129,7 +130,7 @@ export function rollTable(node: TableNode, scope: Scope, alone: boolean, level: 
   // Picking the row is one die.
   // Safeguard S1 (docs/safeguards.md): a table drawn counts as a die.
   if (++run.rolled > run.limits.dice) throw new DiceError(message('tooManyDice', { max: run.limits.dice }));
-  const cell = pickCell(run, source, node.name, node.column);
+  const cell = pickCell(run, source, node.name, node.column, () => drawOther(run));
   if ('error' in cell) throw new DiceError(textMessage(cell.error));
   run.outside?.saw('table', node.name, cell.text);
   // The text of the cell is read first, then the one of the formula in it.

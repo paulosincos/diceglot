@@ -4,10 +4,11 @@
  * and the faces say how many random numbers each part took, so each part gets its own piece of `draws`.
  */
 import type { Formula, FormulaNode, Symbols } from '../ast.ts';
+import type { ReadFormula } from '../evaluator/index.ts';
 import type { Notation } from '../notation.ts';
 import { nodeText, traceChildren } from '../trace.ts';
 import type { DieTrace, Outcome, PartDie, RollPart, TraceNode } from '../types.ts';
-import { flat, listType, positionsOf, rangeType, sumOf, writtenIn } from './terms.ts';
+import { flat, listType, positionsOf, rangeType, sumOf, typesIn, writtenIn } from './terms.ts';
 import type { WrittenTerm } from './terms.ts';
 
 type Op = '+' | '-';
@@ -20,6 +21,9 @@ interface Head {
   readonly die: DieTrace;
   readonly explosions: readonly DieTrace[];
 }
+
+/** The types of the dice of a formula, by where each term starts. */
+type Types = ReadonlyMap<number, string>;
 
 /** What fell under a node of the trace. */
 interface Fallen {
@@ -46,9 +50,11 @@ const digitsIn = (text: string): string | null => /^[^%]*d(\d+)%/i.exec(text.rep
 
 /**
  * The dice that fell under `root`, a node of the trace of `outcome`. `terms` are the terms written there. Safeguard S22
- * (docs/safeguards.md): a list of what is left, not recursion.
+ * (docs/safeguards.md): a list of what is left, not recursion. `types` are the types of the dice of the formula, and
+ * `typesOf` gives the ones of a saved formula or a cell. Without them, a die outside `terms` has the type of its ends,
+ * and a `d[1,3,5]` looks like a `d5`.
  */
-export function fallenIn(outcome: Outcome, root: TraceNode, terms: readonly WrittenTerm[]): Fallen {
+export function fallenIn(outcome: Outcome, root: TraceNode, terms: readonly WrittenTerm[], types?: Types, typesOf?: (text: string, notation: string) => Types): Fallen {
   const places = new Map(terms.map(({ node }, i) => [node.start, i]));
   const turns = new Map<number, number>();
   const heads: Head[] = [];
@@ -58,10 +64,11 @@ export function fallenIn(outcome: Outcome, root: TraceNode, terms: readonly Writ
   let draws = 0;
   let block = false;
   // `text`: the text of the node, when it is the one of a saved formula or of a cell and not the formula.
-  const todo: { node: TraceNode; text: string | null }[] = [{ node: root, text: null }];
+  const todo: { node: TraceNode; text: string | null; types: Types | undefined }[] = [{ node: root, text: null, types }];
   for (let next = todo.pop(); next !== undefined; next = todo.pop()) {
     const { node, text } = next;
     let inside = text;
+    let typesInside = next.types;
     if (node.kind === 'omitted') throw refuse('its trace left nodes out, because the roll was too big (see limits.traceNodes).');
     if (node.kind === 'dice') {
       const term = text === null ? (places.get(node.start) ?? null) : null;
@@ -81,7 +88,8 @@ export function fallenIn(outcome: Outcome, root: TraceNode, terms: readonly Writ
         }
         const own: DieTrace[] = [];
         explosions.set(die.id, own);
-        heads.push({ term, turn, type: term !== null ? terms[term].type : digits === null ? rangeType(die.min, die.max) : `d${digits}%`, die, explosions: own });
+        const type = term !== null ? terms[term].type : next.types?.get(node.start);
+        heads.push({ term, turn, type: type ?? (digits === null ? rangeType(die.min, die.max) : `d${digits}%`), die, explosions: own });
       }
     } else if (node.kind === 'call') {
       for (const { name, value, formula } of node.names ?? []) names.push([name, value ?? (formula === null ? '' : outcome.texts[formula])]);
@@ -105,7 +113,8 @@ export function fallenIn(outcome: Outcome, root: TraceNode, terms: readonly Writ
       block = true;
       if (node.formula) inside = outcome.texts[node.formula.text];
     }
-    for (const child of traceChildren(node).reverse()) todo.push({ node: child, text: inside });
+    if ((node.kind === 'name' || node.kind === 'table') && node.formula) typesInside = typesOf?.(outcome.texts[node.formula.text], node.formula.notation);
+    for (const child of traceChildren(node).reverse()) todo.push({ node: child, text: inside, types: typesInside });
   }
   return { heads: heads.sort((a, b) => byId(a.die, b.die)), dice: dice.sort(byId), draws, names, tables, block };
 }
@@ -217,8 +226,8 @@ function checkOutcome(outcome: unknown): asserts outcome is Outcome & { trace: T
   if (!trace) throw refuse("it has no trace. Roll with detail: 'full'.");
 }
 
-/** The parts of `outcome`. `read` reads its formula with the notation that read it, one of `notations`. */
-export function partsOf(outcome: Outcome, notations: readonly Notation[], read: (outcome: Outcome) => Formula): RollPart[] {
+/** The parts of `outcome`. `read` reads its formula with the notation that read it, one of `notations`, and `readSaved` a formula that it used. */
+export function partsOf(outcome: Outcome, notations: readonly Notation[], read: (outcome: Outcome) => Formula, readSaved: ReadFormula): RollPart[] {
   checkOutcome(outcome);
   const { formula, notation, rollId, draws } = outcome;
   const tree = read(outcome);
@@ -240,10 +249,27 @@ export function partsOf(outcome: Outcome, notations: readonly Notation[], read: 
   if (traces.length !== nodes.length) throw refuse('its trace does not have the shape of its formula. Was it rolled with other functions or modifiers, or was its trace too big?');
   let free = 0;
   for (const die of outcome.dice) for (const id of die.thrownIds) free = Math.max(free, id + 1);
+  const types = typesIn(node);
+  // A saved formula may be used many times: its types are taken once.
+  const saved = new Map<string, Types>();
+  const typesOf = (text: string, notation: string): Types => {
+    const key = `${notation} ${text}`;
+    let found = saved.get(key);
+    if (!found) {
+      try {
+        found = typesIn(readSaved(text, notation).node);
+      } catch {
+        // This engine may not have what read it. The ends of the dice are enough for everything else.
+        found = new Map();
+      }
+      saved.set(key, found);
+    }
+    return found;
+  };
   let at = 0;
   const parts = textsOf(formula, tree, nodes).map(({ op, text }, i): RollPart => {
     const { terms } = writtenIn(nodes[i], formula);
-    const fallen = fallenIn(outcome, traces[i], terms);
+    const fallen = fallenIn(outcome, traces[i], terms, types, typesOf);
     const dice = fallen.heads.map((head) => partDie(head, notations));
     const own = draws.slice(at, at + fallen.draws);
     at += fallen.draws;

@@ -141,13 +141,15 @@ roll(parts).breakdown; // → '[3, 6]'
 A list of parts goes wherever a formula goes: `roll`, `tryRoll`, `rollTotal`, `rollAsync`, `tryRollAsync` and `check`. The result is an `Outcome` like any other. It can be [replayed](random.md#recording-and-replaying) with `draws`, and edited again.
 
 - **`reused`**, in each die of `outcome.dice`, is true when the die was made only of old throws, so a table can see that the roll was edited.
-- **An old die keeps its number in `thrownIds`**, and a new one gets a number that no die of the first roll had.
+- **An old die keeps its number in `thrownIds`**, and a new one gets a number that no die of the first roll had. When a number of your program changed, [the face says which old die it is](#names-tables-and-calculated-dice).
 - **With [`rollDice`](dice-from-outside.md)**, your program is asked only for the dice that are missing.
 - **The notation** is the one that read the first roll, unless the call has another.
 
 ## Names, tables and calculated dice
 
-A part that did not change gives exactly the same again, with its saved formulas, its tables, its `(1d4)d6` and what your own functions rolled. If a saved formula or a table is not what it was, its dice are rolled again.
+A part that did not change gives exactly the same again, with its saved formulas, its tables, its `(1d4)d6` and what your own functions rolled. If a saved formula or a table is not what it was, its dice are rolled again. If a number is not what it was, the new one is used, and the dice stay while they are of the same type: with another `n`, `(n)d6` keeps its dice, and `1d(n)` is rolled again.
+
+A number that changed may also change which dice explode or are thrown again, so the faces of before may be on other dice. Then each die takes, in `thrownIds`, the number of the first old die of its part that has the same type, showed the same face, and still has its number free. When there is none, it takes a new number, and `reused` is still true: when a die that showed 1 and then 5 is not thrown again any more, the 5 may be the next die, and one number cannot be of two dice.
 
 When the text of that part changes, those dice are rolled again, and they do not go to another place. The dice that are written in the text are kept as usual.
 

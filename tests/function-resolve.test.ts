@@ -103,6 +103,25 @@ test('an edit keeps the dice while the name is the same, and rolls them when it 
   }
 });
 
+test('an edit keeps the dice of a function when a number that it asked for changed, while they are of the same type (Safeguard S66)', () => {
+  // It throws two d6 and a number of others, and adds `x`.
+  const own: RollFunction = {
+    args: { min: 0, max: null },
+    evaluate: (_, ctx) => {
+      const x = ctx.resolve('x') as number;
+      const dice = ctx.throwDice([6, 6, ...Array.from({ length: x - 1 }, () => 6)]);
+      return { items: [{ value: { kind: 'number', value: x + dice.reduce((sum, die) => sum + die.value, 0) }, dice }] };
+    },
+  };
+  const parts = engineOf(own).edit(rollOwn(own, { resolve: () => 1, random: script(faces(6, 5, 2)) }));
+  const more = engineOf(own).roll(parts, { resolve: () => 2, random: script(faces(6, 4)) });
+  assert.equal(more.total, 2 + 5 + 2 + 4);
+  assert.deepEqual(more.dice.map((die) => [die.value, die.reused, die.thrownIds]), [[5, true, [0]], [2, true, [1]], [4, false, [2]]]);
+  const asked: number[] = [];
+  const outside = engineOf(own).roll(parts, { resolve: () => 2, rollDice: (dice) => (asked.push(...dice.map((die) => die.sides)), dice.map(() => 4)) });
+  assert.deepEqual([outside.total, asked], [13, [6]]);
+});
+
 test('a function reads a saved formula by itself, and two seeds that are the same give the same', () => {
   const own: RollFunction = { args: { min: 1, max: 1 }, evaluate: ([, ], ctx) => Number((ctx.resolve('attack') as { formula: string }).formula.length) + ctx.rollDie(20) };
   assert.equal(rollOwn(own, { random: random.seeded(4) }).total, rollOwn(own, { random: random.seeded(4) }).total);

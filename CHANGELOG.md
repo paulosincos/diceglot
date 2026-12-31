@@ -6,6 +6,16 @@
 - For who writes a notation in another package: its errors can have codes of its own, such as `'pool/tooFew'`, with their types (D86). The [guide](docs/guides/writing-a-notation.md#a-code-of-your-own) says how.
 - `message()` with a code that the package does not have, which the types already refuse, throws a `TypeError` that says so. Before, the error was an internal one.
 
+## 2.5.1
+
+2026-12-31
+
+- Fixed: when a roll is edited, a number of the program that changed does not give a face to a die of another type (S66). Before, when `n` went from 6 to 20, a `1d(n)`, or a function that throws a die of `n` faces, turned the 6 of the d6 into a 19 of a d20 with `reused: true`. Now the d20 is a new throw. The dice of a `(n)d6` still stay.
+- Fixed: when a saved formula or a table changed, a die beside it in the same part, as in `attack*1d6`, is a new throw with `reused: false`, and `rollDice` is asked for it. Before, the engine rolled it and said that it was an old one.
+- Fixed: when a saved formula is now a number, the dice it had go to no other die of the part (S66). Before, when `attack` went from `2d6` to 3, the `1d6` of `attack*1d6` got a face of the `2d6` with `reused: true`. Now it is a new throw.
+- Fixed: when a roll is edited and a number of the program changed, an old die keeps its number in `thrownIds`, and the numbers are the same with `rollDice` and without it. Before, the old dice of that part got new numbers. The [guide](docs/guides/editing-a-roll.md#names-tables-and-calculated-dice) says which number a die has when the faces are now on other dice.
+- Fixed: in the parts that `edit` gives, a die of a saved formula with a list of faces has its own type, `d[1,3,5]`, and not the one of a `d5`.
+
 ## 2.5.0
 
 2026-12-31

@@ -5,7 +5,8 @@
  * - after any change, in each of the four modes, the roll does what `preview` said, no die is used twice, a die only goes
  *   where the mode lets it, and the program is asked only for the dice that are missing;
  * - `rollAsync`, a `rollDice` that answers null and a replay of `draws` give the same roll;
- * - the result of an edited roll can be edited again.
+ * - the result of an edited roll can be edited again;
+ * - when a number of the program changed, an old die shows a face that fell on a die of its type, and keeps its number.
  *
  * `FUZZ_COUNT` and `FUZZ_SEED` in the environment make a bigger run, with other formulas.
  */
@@ -249,6 +250,96 @@ for (const redistribute of MODES) {
     assert.ok(edits > 1200, `only ${edits} edits rolled, ${failed} failed`);
   });
 }
+
+// A number that changed
+
+const CHOOSING: DiceConfig = {
+  notation: 'plain',
+  table: () => ({ pick: (next) => ({ text: ['1', '2d6', '1d4!'][Math.floor(next() * 3)] }) }),
+  functions: {
+    add: {
+      thrown: { args: { min: 2, max: 2 }, evaluate: ([count, sides], ctx) => ({ items: [{ value: { kind: 'number', value: 1 }, dice: ctx.throwDice(Array.from({ length: count.integer(0, 9) }, () => sides.integer(1, 9))) }] }) },
+      either: { args: { min: 3, max: 3 }, evaluate: ([n, a, b]) => (n.number().value > 3 ? a : b).roll() },
+    },
+  },
+};
+const PIECES = ['1d6', '2d6!', '2d4r1', '3d6!!', '(n)d6', '(n)d6!', '1d(n)', '(m)d(n)', '2d(m)!', 'thrown(n, 6)', 'thrown(2, m)', 'either(n, 2d6, 1d4)', 'either(m, [[t]], 1d6)', '[[t]]', 'six', 'odd', 'n', '4d6>(m)', '3d6!>(n)', '(1d6)d6', '3d6r<(n)', '(n)d6!!r1', 'late', '(n)d6*late'];
+
+/** The thrown dice of a part, each with its number and the faces it showed. The die of a `!!` is told apart from its explosions. */
+const thrownIn = ({ dice = [] }: RollPart): { id: number; type: string; rolls: number[] }[] => dice.flatMap((die) => [die, ...die.explosions].flatMap(({ rolls, thrownIds }) => thrownIds.map((id) => ({ id, type: die.die, rolls }))));
+
+/** Checks the numbers of the dice of a part that was rolled again: an old number is on a die with a face of the old die, and an old die has a new number only when no old one is left for it. */
+function checkNumbers(before: RollPart, after: RollPart, reused: ReadonlySet<number>, why: string): number {
+  const old = new Map(thrownIn(before).map((die) => [die.id, die]));
+  const now = thrownIn(after);
+  const used = new Set(now.map((die) => die.id));
+  let left = 0;
+  for (const { id, type, rolls } of now) {
+    const own = old.get(id);
+    if (own) {
+      assert.ok(own.type === type && own.rolls.includes(rolls[0]), `the die ${id} showed ${own.rolls.join()} on a ${own.type}, and not ${rolls[0]} on a ${type}: ${why}`);
+    } else if (reused.has(id)) {
+      left++;
+      for (const one of old.values()) assert.ok(used.has(one.id) || one.type !== type || !one.rolls.includes(rolls[0]), `the old die ${one.id} lost its number to ${id}: ${why}`);
+    }
+  }
+  return left;
+}
+
+test('when a number changed, an old die shows a face that fell on a die of its type (Safeguard S66)', async () => {
+  const next = numbers(Number(process.env.FUZZ_SEED ?? 20261222));
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)];
+  const engine = createEngine(CHOOSING);
+  const seen = { rolled: 0, kept: 0, made: 0, numbers: 0, left: 0 };
+  for (let i = Number(process.env.FUZZ_COUNT ?? 3000); i > 0; i--) {
+    const formula = Array.from({ length: 1 + Math.floor(next() * 4) }, () => pick(PIECES)).reduce((text, piece) => text + pick(['*', '*', '+']) + piece);
+    const at = (n: number, m: number): DiceConfig => ({
+      resolve: (name) => (name === 'n' ? n : name === 'm' ? m : name === 'six' ? { formula: '2d6', notation: 'plain' } : name === 'odd' ? { formula: '2d[1,3,5]', notation: 'obsidiandiceroller' } : name === 'late' ? { formula: '3d6r=1', notation: 'obsidiandiceroller' } : undefined),
+    });
+    const seed = Math.floor(next() * 1e9);
+    const [before, after] = [at(1 + Math.floor(next() * 7), 2 + Math.floor(next() * 6)), at(1 + Math.floor(next() * 7), 2 + Math.floor(next() * 6))];
+    const first = engine.tryRoll(formula, { ...before, random: numbers(seed) });
+    if (!first.ok) continue;
+    const parts = copy(engine.edit(first));
+    const why = `${formula}, seed ${seed}`;
+    let taken = 0;
+    const source = numbers(seed + 1);
+    const got = engine.tryRoll(parts, { ...after, random: () => (taken++, source()) });
+    const asked: DieRequest[] = [];
+    const outside = engine.tryRoll(parts, { ...after, random: numbers(seed + 1), rollDice: (dice) => (asked.push(...dice), dice.map(() => null)) });
+    assert.deepEqual(unnamed(outside), unnamed(got), `with rollDice: ${why}`);
+    const { resolve } = after;
+    const late = await engine.tryRollAsync(parts, { random: numbers(seed + 1), resolve: (name, context) => Promise.resolve(resolve?.(name, context) as Resolved | undefined) });
+    assert.deepEqual(unnamed(late), unnamed(got), `rollAsync: ${why}`);
+    if (!got.ok) continue;
+    seen.rolled++;
+    const fell = first.dice.flatMap((die) => die.rolls.map((face) => `${die.min} ${die.max} ${face}`));
+    const ids = got.dice.flatMap((die) => die.thrownIds);
+    assert.equal(new Set(ids).size, ids.length, `no die is used twice: ${why}`);
+    const reused = new Set(got.dice.filter((die) => die.reused).flatMap((die) => die.thrownIds));
+    engine.edit(got).forEach((part, at) => (seen.left += checkNumbers(parts[at], part, reused, why)));
+    seen.numbers += reused.size;
+    let old = 0;
+    for (const die of got.dice) {
+      if (!die.reused || die.thrownIds.length === 0) continue;
+      for (const face of die.rolls) {
+        const place = fell.indexOf(`${die.min} ${die.max} ${face}`);
+        assert.ok(place >= 0, `a d${die.max} that shows ${face} did not fall: ${why}`);
+        fell.splice(place, 1);
+        old++;
+      }
+    }
+    seen.kept += old;
+    seen.made += asked.length;
+    const faces = got.dice.reduce((sum, die) => sum + (die.thrownIds.length > 0 ? die.rolls.length : 0), 0);
+    assert.ok(asked.length <= faces && old + asked.length <= faces, `it asks for a die that it has: ${why}`);
+    assert.ok(taken >= asked.length, `each new die has a number of now: ${why}`);
+    const replay = engine.roll(got.formula, { ...after, random: random.sequence(got.draws) });
+    assert.equal(replay.text, got.text, `replay: ${why}`);
+  }
+  // Only the second throw of an old die may be an old die with a new number.
+  assert.ok(seen.rolled > 1000 && seen.kept > 3000 && seen.made > 3000 && seen.left < seen.numbers / 20, JSON.stringify(seen));
+});
 
 test('the changes of the fuzz cover every state', () => {
   assert.ok(tally.kept > 5000 && tally.moved > 1000 && tally.made > 3000 && tally.discarded > 1000 && tally.unknown > 100, JSON.stringify(tally));

@@ -280,7 +280,7 @@ function functionContext(scope: Scope, thrown: Shown[], { made, received, names 
       if (value !== null && !Number.isFinite(value)) throw new DiceError(message('notFinite'));
       const formula = typeof found === 'object' && 'formula' in found ? found.formula : null;
       // Safeguard S66 (docs/safeguards.md): an edit has to know when a name is not what it was, also when it had nothing.
-      run.outside?.saw('name', name, value ?? formula ?? '', true);
+      run.outside?.saw('name', name, value ?? formula ?? '');
       if (names && !names.has(name)) names.set(name, { name, value, formula: formula === null ? null : textIndex(run, formula) });
       return found;
     },
