@@ -1,6 +1,6 @@
 {
   "name": "diceglot",
-  "version": "2.2.3",
+  "version": "2.3.0",
   "description": "A dice engine for JavaScript and TypeScript: import the notations you want, such as Dice Roller and RPG Dice Roller, or write your own, with typed errors and registries for functions and modifiers.",
   "keywords": [
     "dice",
