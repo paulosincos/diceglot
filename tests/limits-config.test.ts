@@ -6,9 +6,9 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createEngine } from './all.ts';
+import { createEngine, random } from './all.ts';
 import type { DiceConfig, DiceMessage, RollFunction } from './all.ts';
-import { english } from './helpers.ts';
+import { english, itemsOf } from './helpers.ts';
 
 const chain = (terms: number, term = '1'): string => Array(terms).fill(term).join('+');
 const zero = (): number => 0.5;
@@ -138,11 +138,14 @@ test('one chain of 4990 terms rolls alone, in a group, in repeat and in a table 
   worked('[[T]]', { limits, table });
 });
 
-test('{100000d6}kh50000 rolls in under 2 seconds with dice and output raised', () => {
-  const started = Date.now();
-  const result = createEngine({ limits: { dice: 100_000, output: 1_000_000 } }).tryRoll('{100000d6}kh50000');
-  assert.ok(Date.now() - started < 2000);
-  assert.ok(result.ok, JSON.stringify(result).slice(0, 200));
+test('{100000d6}kh50000 rolls with dice and output raised, and goes over fewer than 100 items for each die', () => {
+  const dice = 100_000;
+  const items = itemsOf(() => {
+    const result = createEngine({ random: random.seeded(1), limits: { dice, output: 1_000_000 } }).tryRoll(`{${dice}d6}kh${dice / 2}`);
+    assert.ok(result.ok, JSON.stringify(result).slice(0, 200));
+  });
+  // 39 for each die, with any number of dice. The work is counted, and not timed: beside other tests, the same work takes four times as long.
+  assert.ok(items < 100 * dice, `${(items / dice).toFixed(1)} items for each die`);
 });
 
 test("'auto' refuses a formula of 1 000 000 characters at once, and reads signs and plain formulas by their look", () => {

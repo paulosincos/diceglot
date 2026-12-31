@@ -17,6 +17,7 @@ import { addCallSnippets, render } from '../src/evaluator/breakdown.ts';
 import type { Scope, Snippet } from '../src/evaluator/types.ts';
 import { ALL, check, tryRoll } from './all.ts';
 import type { Outcome } from './all.ts';
+import { itemsOf } from './helpers.ts';
 import { DEFAULT_LIMITS } from '../src/limits.ts';
 import { isNameStart } from '../src/reader.ts';
 import { readCounts, readMain, readersOf } from '../src/readers.ts';
@@ -110,46 +111,6 @@ function timed<T>(work: () => T): { value: T; ms: number } {
   const start = process.hrtime.bigint();
   const value = work();
   return { value, ms: Number(process.hrtime.bigint() - start) / 1e6 };
-}
-
-/** The methods that go over a whole array. A copy with `...`, a `for...of` and a `new Set` use its iterator. */
-const WHOLE = ['concat', 'every', 'filter', 'find', 'findIndex', 'findLast', 'flat', 'flatMap', 'forEach', 'includes', 'indexOf', 'join', 'lastIndexOf', 'map', 'reduce', 'slice', 'some', 'sort', 'splice'] as const;
-
-/**
- * How many items of arrays `work` goes over, and how many it adds with `push`: the same number on every computer, which
- * a time is not. With `push`, a copy that a loop with an index makes is counted too.
- */
-function itemsOf(work: () => void): number {
-  type Method = (this: unknown[], ...args: unknown[]) => unknown;
-  const methods = Array.prototype as unknown as Record<string, Method>;
-  const iterator = Object.getPrototypeOf([][Symbol.iterator]()) as { next: () => unknown };
-  const { next } = iterator;
-  const own = WHOLE.map((name) => [name, methods[name]] as const);
-  const set = (name: string, value: Method): unknown => Object.defineProperty(methods, name, { value, writable: true, enumerable: false, configurable: true });
-  const { push } = methods;
-  let items = 0;
-  try {
-    iterator.next = function (this: unknown) {
-      items++;
-      return Reflect.apply(next, this, []);
-    };
-    for (const [name, method] of own) {
-      set(name, function (...args) {
-        items += this.length;
-        return Reflect.apply(method, this, args);
-      });
-    }
-    set('push', function (...args) {
-      items += args.length;
-      return Reflect.apply(push, this, args);
-    });
-    work();
-  } finally {
-    set('push', push);
-    iterator.next = next;
-    for (const [name, method] of own) set(name, method);
-  }
-  return items;
 }
 
 /** How many times more items `make(4 * size)` goes over than `make(size)`: about 4 when the work is linear, and about 16 when it is quadratic. */
