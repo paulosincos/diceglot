@@ -107,7 +107,8 @@ Each node is made with a function of `build`, and never by hand:
 - Every node says where it was written: `start` and `end`, offsets in the text you got. The breakdown is made with them.
 - Only what is special has to be said. `build.dice({ faces: 6, start, end })` is one die of six faces, with nothing done to it.
 - A calculated count, as in `(1d4 - 3)d6`, can have a fraction or be below zero. `rounding` and `negativeCount` say what your notation does with it: when you say nothing, it is rounded, and rolls nothing from zero down.
-- The steps happen in the order of the list: `explode`, `reroll`, `unique`, `keep`, `drop`, `count`, `match`, `clamp`, `sort` and `custom`. The type `StepInput` says what each one takes.
+- The steps happen in the order of the list: `explode`, `reroll`, `unique`, `keep`, `drop`, `count`, `match`, `clamp`, `sort` and `custom`. The type `StepInput` says what each one takes. In a group, a `count` is always the last.
+- In a notation where an explosion or a reroll can come after a `keep` or a `drop`, give it `among: 'kept'`. Without it, a die that is already out explodes too, and the new die counts in the total.
 - A step acts on dice that were all thrown. In `draw`, `explode` and `rerolls` act while each die is thrown, before the next one, with the same fields. It changes which random number goes to which die.
 - A node has one place in the tree. To use a piece twice, make it twice.
 

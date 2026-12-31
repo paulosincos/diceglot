@@ -41,7 +41,7 @@ function dice(count: number, sides: number, ...steps: Step[]): DiceNode {
 }
 
 const clamp = (low: number | null, high: number | null): Step => ({ type: 'clamp', low, high });
-const explode = (merge: boolean, penetrate: boolean, ...targets: Target[]): Step => ({ type: 'explode', merge, times: 1000, targets, penetrate });
+const explode = (merge: boolean, penetrate: boolean, ...targets: Target[]): Step => ({ type: 'explode', among: 'all', merge, times: 1000, targets, penetrate });
 const different = (times: number, ...targets: Target[]): Step => ({ type: 'uniqueInTurn', times, targets });
 /** `kh2`, `kl1`, `dh1`, `dl3`, with the ties of RPG Dice Roller: the dice in ascending order, and a cut in the list. */
 const pick = (text: string): Step => ({ type: text[0] === 'k' ? 'keep' : 'drop', which: text[1] === 'h' ? 'high' : 'low', count: Number(text.slice(2)), ties: text[1] === 'h' ? 'last' : 'first', skipLone: false, among: 'all' });

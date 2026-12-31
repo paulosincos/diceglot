@@ -77,6 +77,8 @@ export interface Snippet {
   start: number;
   end: number;
   text: (room: number) => string;
+  /** Puts the dice in order, only in this text. Absent when the text is not a list of dice. */
+  sort?: (order: 'asc' | 'desc') => void;
 }
 
 /**

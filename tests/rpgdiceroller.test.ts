@@ -40,6 +40,22 @@ test('the modifiers run in the order of the library, and not in the written one'
   assert.equal(roll('3d6kh1max4', 6, 6, 5, 1).total, 4);
 });
 
+test('s after a group puts the dice of each expression in order, and not the expressions', () => {
+  const four = (formula: string): string => roll(formula, 6, 3, 5, 1, 6).breakdown;
+  const six = (formula: string): string => roll(formula, 6, 3, 5, 1, 6, 2, 4).breakdown;
+  assert.equal(four('{4d6}s'), '{[1, 3, 5, 6]}');
+  assert.equal(four('{4d6}sa'), '{[1, 3, 5, 6]}');
+  assert.equal(four('{4d6}sd'), '{[6, 5, 3, 1]}');
+  assert.equal(six('{4d6 + 2d6}sd'), '{[6, 5, 3, 1] + [4, 2]}');
+  assert.equal(six('{2d6, 4d6}s'), '{[3, 5], [1, 2, 4, 6]}');
+  // The order of the group wins over the one of a die, and the marks go with the dice.
+  assert.equal(four('{4d6sa}sd'), '{[6, 5, 3, 1]}');
+  assert.equal(four('{4d6}kh3sd'), '{[6, 5, 3, 1d]}');
+  assert.equal(six('{4d6}sd + 2d6'), '{[6, 5, 3, 1]} + [2, 4]');
+  // Only the text changes: the dice of the result stay as they fell.
+  assert.deepEqual(roll('{4d6}sd', 6, 3, 5, 1, 6).dice.map((die) => die.value), [3, 5, 1, 6]);
+});
+
 test('a modifier that is written again takes the place of the first, and kh and kl both act', () => {
   assert.equal(roll('4d6kh1kh3', 6, 1, 2, 3, 4).total, 9);
   // Each one drops what it does not keep.

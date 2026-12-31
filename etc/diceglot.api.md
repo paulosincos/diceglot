@@ -1040,10 +1040,17 @@ export type Step =
     type: 'clamp';
     low: number | null;
     high: number | null;
-} | ({
+}
+/**
+* `among`: with `'kept'`, only the dice that are kept explode, or are drawn again. With `'all'`, so do the ones that
+* are already out, and the new die of an explosion counts in the total.
+*/
+| ({
     type: 'explode';
+    among: 'kept' | 'all';
 } & Explode) | ({
     type: 'reroll';
+    among: 'kept' | 'all';
 } & Reroll)
 /** A die that repeats a value is drawn again. It goes over all the dice, in rounds. */
 | {
@@ -1102,7 +1109,7 @@ export type Step =
     count: number;
     target: Target | null;
 }
-/** `sorts`: the dice themselves, for the steps after it, or only the text of the breakdown. */
+/** `sorts`: the dice themselves, for the steps after it, or only the text of the breakdown. After a group, it is always the text. */
 | {
     type: 'sort';
     order: 'asc' | 'desc';
@@ -1117,13 +1124,18 @@ export type StepInput =
     low?: number | null;
     high?: number | null;
 }
-/** On the largest face, or on a target. `times` is 1 when absent, and `merge` and `penetrate` are false. */
+/**
+* On the largest face, or on a target. `times` is 1 when absent, and `merge` and `penetrate` are false. `among` is `'all'`:
+* say `'kept'` when the step can come after a `keep` or a `drop`.
+*/
 | ({
     type: 'explode';
+    among?: 'kept' | 'all';
 } & Partial<Explode>)
-/** On the smallest face, or on a target. `times` is 1 when absent. */
+/** On the smallest face, or on a target. `times` is 1 when absent, and `among` is `'all'`, as in `explode`. */
 | ({
     type: 'reroll';
+    among?: 'kept' | 'all';
 } & Partial<Reroll>) | {
     type: 'unique';
 } | {

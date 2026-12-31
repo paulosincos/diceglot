@@ -38,7 +38,7 @@ You do not need to program to read the first part of this page. The part about [
 - **Without a comparison**, `!` acts on the highest face, `r` on the lowest, `cs` marks the highest and `cf` the lowest.
 - **`u`** rolls a die again while its value came out before in the same term. `uo` does it only once. With a comparison, only the values that meet it have to be different.
 - **An explosion, a reroll or a `u`** acts at most 1000 times on a die ([S67](../safeguards.md)).
-- **Groups**, `{...}`, take `k`, `d`, a target and `s`. With one expression, they act on its dice: `{4d6+2d8}kh3`. With more, they act on the total of each one. A group cannot have another group inside.
+- **Groups**, `{...}`, take `k`, `d`, a target and `s`. With one expression, they act on its dice: `{4d6+2d8}kh3`. With more, they act on the total of each one. `s` puts the dice of each expression in order in the breakdown. A group cannot have another group inside.
 - **Functions:** `abs`, `ceil`, `cos`, `exp`, `floor`, `log`, `round`, `sign`, `sin`, `sqrt` and `tan` take one argument, and `max`, `min` and `pow` take two. They are in lower case, and the parenthesis comes right after the name.
 - **Calculations** use `+`, `-`, `*`, `/`, `%` and `^` or `**` for the power. The remainder has the sign of the second number, and not of the first: `-7%3` is 2.
 - **Comments and labels:** `[...]` and `/*...*/` are labels, and they stay in the breakdown. `#` and `//` start a comment that goes to the end of the line. The one at the end of the formula is the `comment` of the result.
@@ -80,7 +80,7 @@ Each one has a test in `differences`, in the same file:
 | `1000d6` | error: at most 999 dice | the [limit](index.md#limits) of the configuration |
 | `1d1!` | error: a die of one face cannot explode | explodes 1000 times |
 
-Also different, with no test of their own: the breakdown is the one of diceglot, and huge numbers and remainders of fractions can differ in the last digits.
+Also different, with no test of their own: the breakdown is the one of diceglot, where the expressions of `{2d6, 1d8}s` stay as they were written and only their dice are sorted, and huge numbers and remainders of fractions can differ in the last digits.
 
 ### Extensions
 

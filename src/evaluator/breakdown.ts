@@ -8,6 +8,7 @@ import { formatNumber } from '../format.ts';
 import { message } from '../messages.ts';
 import type { FormulaNode, Span } from '../ast.ts';
 import { DiceError } from '../errors.ts';
+import { ranked } from './steps.ts';
 import type { Die, Scope, Snippet } from './types.ts';
 
 /**
@@ -65,11 +66,15 @@ const listOf = (dice: readonly Shown[]): string => `[${dice.map((die) => `${form
 
 /** The dice of a term as `[3, 5d]`, or the text the faces give for themselves (`d66%`, `dS`). */
 export function addDiceSnippet(scope: Scope, node: Span, dice: readonly Die[], negative: boolean, shownText: string | null): void {
-  scope.snippets.push({
-    start: node.start,
-    end: node.end,
-    text: () => (negative ? '-' : '') + (shownText ?? listOf(dice)),
-  });
+  let shown = dice;
+  const snippet: Snippet = { start: node.start, end: node.end, text: () => (negative ? '-' : '') + (shownText ?? listOf(shown)) };
+  if (shownText === null) snippet.sort = (order) => void (shown = ranked(dice, order));
+  scope.snippets.push(snippet);
+}
+
+/** `{4d6 + 2d8}sd`: puts in order the dice of each term of the group. `from` is how many snippets there were before it. */
+export function sortDice(scope: Scope, from: number, order: 'asc' | 'desc'): void {
+  for (let i = from; i < scope.snippets.length; i++) scope.snippets[i].sort?.(order);
 }
 
 /** The text from `start` to `end` leaves the breakdown: the modifiers of a group. */

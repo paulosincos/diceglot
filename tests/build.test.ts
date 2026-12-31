@@ -67,8 +67,10 @@ test('build fills in what was left out', () => {
 
   const steps: [StepInput, Step][] = [
     [{ type: 'clamp' }, { type: 'clamp', low: null, high: null }],
-    [{ type: 'explode' }, { type: 'explode', merge: false, penetrate: false, times: 1, targets: [] }],
-    [{ type: 'reroll' }, { type: 'reroll', times: 1, targets: [] }],
+    [{ type: 'explode' }, { type: 'explode', among: 'all', merge: false, penetrate: false, times: 1, targets: [] }],
+    [{ type: 'reroll' }, { type: 'reroll', among: 'all', times: 1, targets: [] }],
+    [{ type: 'explode', among: 'kept' }, { type: 'explode', among: 'kept', merge: false, penetrate: false, times: 1, targets: [] }],
+    [{ type: 'reroll', among: 'kept' }, { type: 'reroll', among: 'kept', times: 1, targets: [] }],
     [{ type: 'uniqueInTurn' }, { type: 'uniqueInTurn', times: 1, targets: [] }],
     [{ type: 'unique' }, { type: 'unique' }],
     [{ type: 'keep', which: 'high' }, { type: 'keep', which: 'high', count: 1, ties: 'first', skipLone: false, among: 'kept' }],
@@ -115,6 +117,8 @@ test('build refuses what the engine could not roll, with a TypeError that says w
     ['a sort of no order', step({ type: 'sort' }), /order must be "asc" or "desc"/],
     ['a tie of nobody', step({ type: 'keep', which: 'high', ties: 'none' }), /ties must be/],
     ['a keep among nobody', step({ type: 'keep', which: 'high', among: true }), /among must be .* it is true/],
+    ['an explosion among nobody', step({ type: 'explode', among: 'none' }), /step "explode": among must be/],
+    ['a reroll among nobody', step({ type: 'reroll', among: false }), /step "reroll": among must be .* it is false/],
     ['both of nothing', step({ type: 'count', successes: [], onBoth: false }), /onBoth must be "both" or "failure" or "success"/],
     ['targets rolled never', step({ type: 'count', successes: [], rollTargets: 'never' }), /rollTargets must be/],
     ['a count of nothing', step({ type: 'count', successes: [], counts: 'all' }), /counts must be/],
