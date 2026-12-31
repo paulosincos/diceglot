@@ -41,6 +41,8 @@ export const NOTATION_NAMES: Record<NotationChoice, string> = {
   rpgdiceroller: 'RPG Dice Roller (JS)',
   basic: 'Basic',
   fvtt: 'Foundry VTT',
+  avrae: 'Avrae',
+  rollem: 'Rollem',
   narrative: 'Narrative',
 };
 

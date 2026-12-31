@@ -8,13 +8,15 @@
 import { basic, createEngine, DEFAULT_LIMITS, isName, MAX_LIMITS, obsidiandiceroller, random, rpgdiceroller } from 'diceglot';
 import { isNarrative, narrative } from 'diceglot-narrative';
 import { roll20 } from 'diceglot-roll20';
+import { rollem } from 'diceglot-rollem';
+import { avrae } from 'diceglot-avrae';
 import { fvtt } from 'diceglot-fvtt';
 import type { Limits, Outcome, SeededAlgorithm } from 'diceglot';
 import type { NotationChoice } from './state.ts';
 import { ROLL_TIMEOUT_MS, withTimeout } from './timeout.ts';
 import type { Timed } from './timeout.ts';
 import type { Request, Response } from './protocol.ts';
-import { codeFor } from './code.ts';
+import { codeFor, installFor } from './code.ts';
 import { parseNames, parseTables } from './config.ts';
 import type { LineError } from './config.ts';
 import { partsOf, stepOf } from './edit.ts';
@@ -191,7 +193,7 @@ function showLineErrors(): void {
 }
 
 /** Reads what is typed, with every notation of the page. */
-const reader = createEngine({ notation: [roll20, obsidiandiceroller, rpgdiceroller, basic, fvtt, narrative] });
+const reader = createEngine({ notation: [roll20, obsidiandiceroller, rpgdiceroller, basic, fvtt, avrae, rollem, narrative] });
 
 function updateReading(): void {
   const state = readState();
@@ -260,7 +262,8 @@ const code = lazySection(byId<HTMLDetailsElement>('code-section'), byId('code-bo
     return;
   }
   const { first: { state, source }, steps, outcome } = current;
-  renderCode(body, codeFor({ state, source, steps, text: outcome.text, names: parseNames(state.names, state.notation, tools).names, tables: parseTables(state.tables).tables }));
+  const written = codeFor({ state, source, steps, text: outcome.text, names: parseNames(state.names, state.notation, tools).names, tables: parseTables(state.tables).tables });
+  renderCode(body, `// ${installFor(state, __VERSION__)}\n${written}`);
 });
 
 const editing = lazySection(byId<HTMLDetailsElement>('edit-section'), byId('edit-body'), (body) => {

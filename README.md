@@ -1,6 +1,6 @@
 # diceglot
 
-A polyglot dice engine. It reads a basic notation for simple rolls, the notations of Dice Roller (the Obsidian plugin) and RPG Dice Roller (the JavaScript library), of Roll20, of Foundry VTT and of the narrative dice of Genesys and Star Wars with packages of their own, and the one that you write. You import the ones you want, and one evaluator rolls them all. It has no dependencies, and it runs in Node, in a browser and in a Worker.
+A polyglot dice engine. It reads a basic notation for simple rolls, the notations of Dice Roller (the Obsidian plugin) and RPG Dice Roller (the JavaScript library), of Roll20, of Foundry VTT, of the Discord bots Avrae and Rollem, and of the narrative dice of Genesys and Star Wars with packages of their own, and the one that you write. You import the ones you want, and one evaluator rolls them all. It has no dependencies, and it runs in Node, in a browser and in a Worker.
 
 - Try it in the [playground](https://paulosincos.github.io/diceglot/): write a formula, pick a notation, and see the result from the total down to how each part was rolled.
 - Read the [documentation and the API reference](https://paulosincos.github.io/diceglot/api/).
@@ -117,4 +117,4 @@ Ideas for what comes next, in no order. They are directions, not promises or dat
 
 Made for [Flex Dice Roller](https://github.com/paulosincos/flex-dice-roller), an Obsidian plugin. The idea of it came from [Dice Rolls](https://github.com/perezamadorluisenrique-gif/dice-rolls) by Siulved54. It is under the [MIT license](https://github.com/paulosincos/diceglot/blob/main/LICENSE).
 
-diceglot is an independent project. It is not affiliated with, endorsed by or sponsored by Roll20 or Foundry Gaming LLC, or by the owners of Genesys, Star Wars, Dice Roller or RPG Dice Roller. These names are trademarks of their respective owners, and are used only to say which notations can be read, here or with another package.
+diceglot is an independent project. It is not affiliated with, endorsed by or sponsored by Roll20 or Foundry Gaming LLC, or by the owners of Avrae, Rollem, Genesys, Star Wars, Dice Roller or RPG Dice Roller. These names are trademarks of their respective owners, and are used only to say which notations can be read, here or with another package.

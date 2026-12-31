@@ -4,7 +4,7 @@
 // literal of `JSON.stringify`, so it can never end the string, a comment or the code around it.
 import type { Resolved } from 'diceglot';
 import type { EditStep } from './edit.ts';
-import { NAMES, PACKAGES } from './notations.ts';
+import { PACKAGES, READ_BY_AUTO } from './notations.ts';
 import type { NotationName } from './notations.ts';
 import { isDraws } from './state.ts';
 import type { Source, State } from './state.ts';
@@ -50,8 +50,14 @@ function editCode({ out, list, redistribute, source }: EditStep, algorithm: stri
   ];
 }
 
-/** The notations the code needs: with Auto, any of them may read. */
-const used = ({ notation }: State): readonly NotationName[] => (notation === 'auto' ? NAMES : [notation]);
+/** The notations the code needs. With Auto, the saved formulas are of the same ones (see `parseNames`). */
+const used = ({ notation }: State): readonly NotationName[] => (notation === 'auto' ? READ_BY_AUTO : [notation]);
+
+/** The command that installs what the code imports. A pre-release of diceglot has its own tag on npm (`next`). */
+export function installFor(state: State, version: string): string {
+  const packages = new Set(['diceglot', ...used(state).map((name) => PACKAGES[name])]);
+  return ['npm install', ...packages].join(' ').replace(/ diceglot(?= |$)/, version.includes('-') ? ' diceglot@next' : '$&');
+}
 
 /** The imports, one line for each package. */
 function importsOf(state: State): string[] {

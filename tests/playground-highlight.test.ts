@@ -5,9 +5,9 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createEngine, obsidiandiceroller, random } from '../src/index.ts';
+import { createEngine, obsidiandiceroller, random, rpgdiceroller } from '../src/index.ts';
 import type { Highlight, Outcome } from '../src/index.ts';
-import { narrative, roll20 } from './external.ts';
+import { fvtt, narrative, roll20, rollem } from './external.ts';
 import { highlightHelp, highlightWord } from '../playground/src/highlight.ts';
 
 const engine = createEngine({ notation: [roll20, obsidiandiceroller, narrative] });
@@ -19,7 +19,7 @@ function faces(formula: string, notation: string, ...values: number[]): Outcome 
 }
 
 const HIGHLIGHTS: readonly Highlight[] = ['max', 'min', 'mixed'];
-const NOTATIONS: readonly string[] = ['roll20', 'obsidiandiceroller', 'rpgdiceroller', 'basic', 'fvtt', 'narrative'];
+const NOTATIONS: readonly string[] = ['roll20', 'obsidiandiceroller', 'rpgdiceroller', 'basic', 'fvtt', 'avrae', 'rollem', 'narrative'];
 
 test('no badge and no explanation says "max", "min", "highest total" or "lowest total"', () => {
   for (const notation of NOTATIONS) {
@@ -51,6 +51,20 @@ test('a die with cs is a critical success on another face, and the explanation s
   assert.equal(highlightWord(ten.highlight, ten.notation), 'die: critical success');
   assert.match(highlightHelp(ten) ?? '', /or meets its cs target/);
   assert.equal(highlightHelp(faces('1d20cs10', 'roll20', 20)), null);
+});
+
+test('a notation where no target makes a die critical does not speak of one', () => {
+  const help = (notation: string): string => highlightHelp({ value: { kind: 'number', value: 1 }, highlight: 'mixed', notation }) ?? '';
+  for (const notation of ['basic', 'fvtt', 'avrae']) assert.doesNotMatch(help(notation), /target/);
+  assert.match(help('rollem'), /its c target/);
+  for (const notation of ['roll20', 'rpgdiceroller']) assert.match(help(notation), /its cs target.*its cf target/);
+  // The words say what the engine does with an 8 that a target takes, and that is not the highest face.
+  const reads = createEngine({ notation: [roll20, rpgdiceroller, fvtt, rollem] });
+  const eight = (notation: string, formula: string): Highlight => reads.roll(formula, { notation, rollDice: (dice) => dice.map(() => 8) }).highlight;
+  assert.equal(eight('fvtt', '1d10cs>=8'), null);
+  assert.equal(eight('roll20', '1d10cs>=8'), 'max');
+  assert.equal(eight('rpgdiceroller', '1d10cs>=8'), 'max');
+  assert.equal(eight('rollem', '1d10c8'), 'max');
 });
 
 test('in a list, the explanation covers the badges of the items, even when the whole list has no highlight', () => {

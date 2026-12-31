@@ -62,7 +62,7 @@ const { metafile } = await build({
   minify: true,
   target: 'es2022',
   legalComments: 'none',
-  alias: { diceglot: dist, 'diceglot-roll20': source('diceglot-roll20'), 'diceglot-fvtt': source('diceglot-fvtt'), 'diceglot-narrative': source('diceglot-narrative') },
+  alias: { diceglot: dist, 'diceglot-roll20': source('diceglot-roll20'), 'diceglot-fvtt': source('diceglot-fvtt'), 'diceglot-avrae': source('diceglot-avrae'), 'diceglot-rollem': source('diceglot-rollem'), 'diceglot-narrative': source('diceglot-narrative') },
   define: {
     __VERSION__: JSON.stringify(version),
     __COMMIT__: JSON.stringify(commit),
