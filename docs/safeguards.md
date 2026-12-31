@@ -124,10 +124,10 @@ Rules:
 - **Rule:** A roll uses the same random numbers, in the same order, for the same formula. Reading one more or one less changes the result of every saved seed.
 - **Why:** Seeds are a contract: the same seed and the same major version give the same result (D8).
 - **Evidence:** 2 000 rolls of random formulas, recorded from the engine that diceglot started from with how many random numbers each one took, are the same (2026-12-22).
-- **Where:** `src/evaluator/outside.ts`
-- **Guarded by:** `tests/parity-diceroller-recorded.test.ts` "every recorded roll is the same"; `tests/roll-dice-fuzz.test.ts` "a rollDice that always answers null gives the roll with no rollDice, in both modes, in thousands of formulas"
+- **Where:** `src/evaluator/outside.ts`, `src/build.ts`
+- **Guarded by:** `tests/parity-diceroller-recorded.test.ts` "every recorded roll is the same"; `tests/roll-dice-fuzz.test.ts` "a rollDice that always answers null gives the roll with no rollDice, in both modes, in thousands of formulas"; `tests/steps-in-order.test.ts` "with `among: kept`, a die that is out does not explode, and is not rolled again"
 - **Changing it:** It cannot be loosened inside a major version. A change that moves the draws needs a decision of its own and a major version.
-- **Decisions:** D8, D44, D69
+- **Decisions:** D8, D44, D69, D84
 - **Status:** active
 
 ### S11. The files of the parity tests are frozen

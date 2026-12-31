@@ -147,6 +147,9 @@ function matchStep(ctx: DiceContext, state: DiceState, step: StepOf<'match'>, al
   for (const die of alive) if (same.has(die.value)) die.marks += 'm';
 }
 
+/** Whether an `explode` or a `reroll` looks at this die. */
+const looksAt = ({ among }: StepOf<'explode' | 'reroll'>, die: Die): boolean => among === 'all' || die.kept;
+
 /**
  * With dice from outside, asks for all the throws of an `explode` or a `reroll`, a round at a time. Not when a target is
  * rolled: it is rolled again for each check, so each die has to wait for the ones before it, and is asked for alone.
@@ -159,7 +162,7 @@ function throwAhead(ctx: DiceContext, state: DiceState, step: StepOf<'explode' |
     if (value.type !== 'number') return;
     conds.push({ op, value: value.value });
   }
-  const chains = state.dice.map((die) => {
+  const chains = state.dice.filter((die) => looksAt(step, die)).map((die) => {
     let left = step.times;
     const after = (face: number): Next => (left > 0 && some(conds, face) ? (left--, reason) : null);
     // One step only explodes, or only rerolls: the die that a reroll throws is the same to the end, so `thrownId` stays.
@@ -205,7 +208,7 @@ function explodeStep(ctx: DiceContext, state: DiceState, step: StepOf<'explode'>
   const dice: Die[] = [];
   for (const die of state.dice) {
     const family = [die];
-    whileMet(ctx, step, ctx.max, die.value, () => (step.merge ? grow(ctx, die, less) : addChild(ctx, family, less)));
+    if (looksAt(step, die)) whileMet(ctx, step, ctx.max, die.value, () => (step.merge ? grow(ctx, die, less) : addChild(ctx, family, less)));
     family.forEach((member) => dice.push(member));
   }
   state.dice = dice;
@@ -213,7 +216,7 @@ function explodeStep(ctx: DiceContext, state: DiceState, step: StepOf<'explode'>
 
 function rerollStep(ctx: DiceContext, state: DiceState, step: StepOf<'reroll'>): void {
   throwAhead(ctx, state, step, ctx.min, 'reroll');
-  for (const die of state.dice) whileMet(ctx, step, ctx.min, die.value, () => drawAgain(ctx, die, 'r'));
+  for (const die of state.dice) if (looksAt(step, die)) whileMet(ctx, step, ctx.min, die.value, () => drawAgain(ctx, die, 'r'));
 }
 
 /** Draws again each die that has the value of one before it. Was there any? */

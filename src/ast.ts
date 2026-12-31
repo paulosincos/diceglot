@@ -96,8 +96,12 @@ export interface Reroll {
 export type Step =
   /** A die below `low` is worth `low`, and one above `high` is worth `high`; null is no bound. The steps after it see the new value. */
   | { type: 'clamp'; low: number | null; high: number | null }
-  | ({ type: 'explode' } & Explode)
-  | ({ type: 'reroll' } & Reroll)
+  /**
+   * `among`: with `'kept'`, only the dice that are kept explode, or are drawn again. With `'all'`, so do the ones that
+   * are already out, and the new die of an explosion counts in the total.
+   */
+  | ({ type: 'explode'; among: 'kept' | 'all' } & Explode)
+  | ({ type: 'reroll'; among: 'kept' | 'all' } & Reroll)
   /** A die that repeats a value is drawn again. It goes over all the dice, in rounds. */
   | { type: 'unique' }
   /**
@@ -124,7 +128,7 @@ export type Step =
   | { type: 'count'; successes: readonly Target[]; failures: readonly Target[]; onBoth: 'both' | 'failure' | 'success'; rollTargets: 'once' | 'perDie'; counts: 'dice' | 'total' }
   /** Marks the values that appear `count` times or more. `gives`: the total is still the sum (`m`), or it is how many values repeat (`mt`). */
   | { type: 'match'; gives: 'sum' | 'matches'; count: number; target: Target | null }
-  /** `sorts`: the dice themselves, for the steps after it, or only the text of the breakdown. */
+  /** `sorts`: the dice themselves, for the steps after it, or only the text of the breakdown. After a group, it is always the text. */
   | { type: 'sort'; order: 'asc' | 'desc'; sorts: 'dice' | 'breakdown' };
 
 /**

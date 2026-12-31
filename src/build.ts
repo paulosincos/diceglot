@@ -20,10 +20,13 @@ import type { DiceModifier } from './modifiers/types.ts';
 export type StepInput =
   /** `low` and `high` are the bounds, and null (or nothing) is no bound. */
   | { type: 'clamp'; low?: number | null; high?: number | null }
-  /** On the largest face, or on a target. `times` is 1 when absent, and `merge` and `penetrate` are false. */
-  | ({ type: 'explode' } & Partial<Explode>)
-  /** On the smallest face, or on a target. `times` is 1 when absent. */
-  | ({ type: 'reroll' } & Partial<Reroll>)
+  /**
+   * On the largest face, or on a target. `times` is 1 when absent, and `merge` and `penetrate` are false. `among` is `'all'`:
+   * say `'kept'` when the step can come after a `keep` or a `drop`.
+   */
+  | ({ type: 'explode'; among?: 'kept' | 'all' } & Partial<Explode>)
+  /** On the smallest face, or on a target. `times` is 1 when absent, and `among` is `'all'`, as in `explode`. */
+  | ({ type: 'reroll'; among?: 'kept' | 'all' } & Partial<Reroll>)
   | { type: 'unique' }
   | { type: 'uniqueInTurn'; times?: number; targets?: readonly Target[] }
   /** `count` is 1 when absent; `ties` is `'first'`, `skipLone` is false and `among` is `'kept'`. */
@@ -141,6 +144,11 @@ function rerollOf({ times = 1, targets = [] }: Partial<Reroll>, where: string, e
   return { times, targets };
 }
 
+function amongOf(among: 'kept' | 'all', where: string): 'kept' | 'all' {
+  checkChoice(among, where, 'among', ['kept', 'all']);
+  return among;
+}
+
 /** Safeguard S69 (docs/safeguards.md): what a modifier of the program says it takes holds in every notation. */
 function customOf({ name, modifier, number = null, target = null }: Extract<StepInput, { type: 'custom' }>, where: string, ofGroup: boolean): Step {
   if (typeof modifier?.apply !== 'function') wrong(where, 'it has no modifier');
@@ -163,11 +171,13 @@ function stepOf(given: StepInput, ofGroup: boolean): Step {
       if (high !== null) checkNumber(high, where, 'high');
       return { type: 'clamp', low, high };
     }
+    // Safeguard S10 (docs/safeguards.md): `among` is `'all'` when it is left out, because `'kept'` would move the draws of a notation that says nothing.
     case 'explode':
-      return { type: 'explode', ...explodeOf(given, where) };
+      return { type: 'explode', among: amongOf(given.among ?? 'all', where), ...explodeOf(given, where) };
     case 'reroll':
+      return { type: 'reroll', among: amongOf(given.among ?? 'all', where), ...rerollOf(given, where) };
     case 'uniqueInTurn':
-      return { type: given.type, ...rerollOf(given, where) };
+      return { type: 'uniqueInTurn', ...rerollOf(given, where) };
     case 'unique':
       return { type: 'unique' };
     case 'keep':
@@ -175,9 +185,8 @@ function stepOf(given: StepInput, ofGroup: boolean): Step {
       const { type, which, count = 1, ties = 'first', skipLone = false, among = 'kept' } = given;
       checkChoice(which, where, 'which', ['high', 'low']);
       checkChoice(ties, where, 'ties', ['first', 'last']);
-      checkChoice(among, where, 'among', ['kept', 'all']);
       checkWhole(count, where, 'count');
-      return { type, which, count, ties, skipLone, among };
+      return { type, which, count, ties, skipLone, among: amongOf(among, where) };
     }
     case 'custom':
       return customOf(given, where, ofGroup);
