@@ -26,6 +26,8 @@ export function keepHostError(run: Run, error: unknown): void {
  * or a modifier that catches it cannot make the roll go on.
  */
 export function stopForLoad(run: Run, what: string): DiceError {
+  // `rollAsync` waits for what is missing and rolls again, so nobody reads this text (Safeguard S70, docs/safeguards.md).
+  // eslint-disable-next-line no-restricted-syntax
   run.notLoaded ??= new DiceError(textMessage(`${what} is not loaded yet.`));
   return run.notLoaded;
 }

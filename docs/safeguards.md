@@ -837,3 +837,15 @@ Rules:
 - **Changing it:** A new field of a function or of a modifier that says what it takes needs its check here, and not in a notation.
 - **Decisions:** D70
 - **Status:** active
+
+### S70. Every error of the engine and of a notation has a code
+
+- **Kind:** compatibility
+- **Rule:** An error that the engine, a notation or a function of the package gives is `message(code, values)`, with a code of its own in `MessageVars`. It is never `textMessage`, `new DiceError` or `fail` with a text written in the code. A new kind of error adds its code, its English text and its line in the [guide of the errors](guides/errors.md#the-codes) in the same change. A value is a piece of the formula, a number or an example of a formula, and never a word of English. The notations of the author in other packages follow the same rule, and their new codes are added here first. The code `text` is only for a text that comes from the program.
+- **Why:** A program translates an error by its code. One that is only a text shows in English to everyone, and no test of the program says so.
+- **Evidence:** Three packages had nine errors like that, and a program with nine languages showed them in English (2026-12-31).
+- **Where:** `src/messages.ts`, `eslint.config.mjs`
+- **Guarded by:** `tests/error-codes.test.ts` "Safeguard S70: no error of the package is only a text"; `tests/error-codes.test.ts` "Safeguard S70: every code is in the guide of the errors, with its values and its text"; `eslint.config.mjs` "An error needs a code of its own"
+- **Changing it:** Only a decision that names S70. The one text left, in `src/evaluator/host.ts`, never leaves the engine.
+- **Decisions:** D82
+- **Status:** active

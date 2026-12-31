@@ -17,7 +17,7 @@ export interface MessageVars {
   empty: Record<string, never>;
   /** A `)` that closes nothing. */
   unmatchedClose: Record<string, never>;
-  /** A character the notation does not expect, at `pos` (0-based). */
+  /** A character the notation does not expect, at `pos`. In every message, `pos` counts from 1. */
   unexpected: { char: string; pos: number };
   /** The formula stops where something more is needed, such as `2d6+`. */
   endsEarly: Record<string, never>;
@@ -117,6 +117,26 @@ export interface MessageVars {
   functionResult: { name: string };
   /** A modifier used on a group, where it only works on dice. */
   modifierGroup: { name: string };
+  /** A modifier after a calculation in parentheses, where it works only on dice and on sets, as in `(1d8 + 2)kh1`. `pos` counts from 1. */
+  afterCalculation: { name: string; pos: number };
+  /** A modifier that takes only a number got something else. `text` is what is written, `name` is the modifier, and `pos` counts from 1. */
+  onlyNumber: { text: string; name: string; pos: number };
+  /** A reroll that has no end, because there is always a highest and a lowest die. `once` is the modifier that rolls again once. `pos` counts from 1. */
+  neverEnds: { text: string; pos: number; once: string };
+  /** A modifier got a calculation or a name where only a written number works. */
+  writtenNumber: { name: string };
+  /** The number of times a formula is rolled, written before `sign`, is out of range. */
+  timesRange: { sign: string; max: number; value: number };
+  /** A comparison that is not the last thing in the formula. `pos` counts from 1. */
+  comparisonLast: { name: string; pos: number };
+  /** An operator beside another one, where the notation does not say which goes first. `example` is a formula with the parentheses that solve it. */
+  twoResults: { name: string; example: string };
+  /** An operator that works on each die has something before it that is not dice. */
+  onlyDiceBefore: { name: string };
+  /** A modifier has too few dice before it. `example` is a formula that has enough. `pos` counts from 1. */
+  diceAtLeast: { name: string; pos: number; min: number; example: string };
+  /** A modifier takes an exact number of dice, and got another. `example` is a formula that has it. `pos` counts from 1. */
+  diceExactly: { name: string; pos: number; count: number; example: string };
   /** `[[...]]` that is not a table: the text between the brackets, as written. */
   tableShape: { target: string };
   /** A table is used where tables are not available. */
@@ -129,6 +149,7 @@ export interface MessageVars {
   part: { index: number; message: DiceMessage };
   /** The average was asked for a formula that uses a table. */
   averageTable: Record<string, never>;
+  // Safeguard S70 (docs/safeguards.md): only for a text of the program. An error of a notation or of the engine has a code of its own.
   /** Free text, from a function or modifier that fails with a string, or from the program. */
   text: { text: string };
   /** The notes of a roll are messages too. */
@@ -214,6 +235,16 @@ const TEXTS: { [C in MessageCode]: string } = {
   functionFailed: '{name}: {message}',
   functionResult: 'The function {name} returned an invalid result.',
   modifierGroup: '{name} only works on dice, not on a group.',
+  afterCalculation: '"{name}" at position {pos} is after a calculation. It works on dice and on sets: for a set of one, write a comma before the ")".',
+  onlyNumber: '"{text}" at position {pos}: "{name}" takes only a number, such as {name}2.',
+  neverEnds: '"{text}" at position {pos} would never end: there is always a highest and a lowest die. Use "{once}" to roll it again once.',
+  writtenNumber: '"{name}" needs a written number, such as {name}2: a calculation or a name does not work here.',
+  timesRange: 'The number before "{sign}" goes from 1 to {max}; it is {value}.',
+  comparisonLast: '"{name}" at position {pos}: a formula has one comparison, and it comes last, outside of any parentheses.',
+  twoResults: '"{name}" next to another operator can have two results. Use parentheses to say what goes first, as in {example}.',
+  onlyDiceBefore: '"{name}" works on each die, so what is before it can only have dice, as in 4d6{name}2 or (2d6 + 1d8){name}2.',
+  diceAtLeast: '"{name}" at position {pos} is for {min} dice or more, such as {example}.',
+  diceExactly: '"{name}" at position {pos} is for {count} dice, such as {example}.',
   tableShape: '"[[{target}]]" is not a table: write [[Note#Heading]] or [[Note#Heading|2]], with the number of the column.',
   noTables: 'Tables cannot be used here.',
   tableNotLoaded: 'The table "{target}" is not loaded.',

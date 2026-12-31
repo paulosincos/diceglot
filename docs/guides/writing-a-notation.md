@@ -145,7 +145,9 @@ Only `dice` is needed: the faces of each die, by its name. The rest says which s
 
 ## Errors
 
-When the **formula** is wrong, throw a `DiceError`. `throw reader.unexpected()` makes the one for a character out of place or a text that ends early, and for the others there is a `message` of the package: `new DiceError(message('noFaces'))`. `tryRoll` then gives a failure, and a program that translates the messages translates yours too. For a mistake that has no code, use `textMessage`: `new DiceError(textMessage('A pool has at least 2 dice.'))`. See [Errors](errors.md).
+When the **formula** is wrong, throw a `DiceError`. `throw reader.unexpected()` makes the one for a character out of place or a text that ends early, and for the others there is a `message` of the package: `new DiceError(message('noFaces'))`. `tryRoll` then gives a failure, and a program that translates the messages translates yours too. See [the codes](errors.md#the-codes).
+
+An error with no code cannot be translated, so look for a code first. When none of them says what is wrong, [ask for a new one](https://github.com/paulosincos/diceglot/issues): a minor version adds it. Until then, `new DiceError(textMessage('A pool has at least 2 dice.'))` gives a text that every program shows as it is. The notations of the package, and the ones of its author in other packages, never do this ([S70](../safeguards.md#s70-every-error-of-the-engine-and-of-a-notation-has-a-code)).
 
 ## What helps to write one
 

@@ -120,7 +120,9 @@ new DiceError('Give an even number.').code; // → 'text'
 
 Each code, the values it carries, and its English text, in groups. A value written as `<name>` is replaced by the text, and a number by the number.
 
-The codes are the same for every notation, and some of them come only from notations of other packages: `usePower`, `textLooksLikeDice`, `repeatedModifier`, `unknownCondition`, `failureAlone` and `tableShape`.
+The codes are the same for every notation, and some of them come only from notations of other packages: `usePower`, `textLooksLikeDice`, `repeatedModifier`, `unknownCondition`, `failureAlone`, `tableShape`, `afterCalculation`, `onlyNumber`, `neverEnds`, `writtenNumber`, `timesRange`, `comparisonLast`, `twoResults`, `onlyDiceBefore`, `diceAtLeast` and `diceExactly`.
+
+Every error of the engine, and of the notations of its author, has a code of its own ([S70](../safeguards.md#s70-every-error-of-the-engine-and-of-a-notation-has-a-code)). The code `text` is only for a text that comes from your program, such as the one that a function of yours gives to `ctx.fail`.
 
 ### Reading a formula
 
@@ -156,11 +158,21 @@ The codes are the same for every notation, and some of them come only from notat
 | `failureAlone` | `pos` | "f" at position `<pos>` only works with a success target, such as 3d6>4f1. |
 | `groupShape` | | A group can only count successes for one set of dice. Separate the others with commas. |
 | `modifierGroup` | `name` | `<name>` only works on dice, not on a group. |
+| `afterCalculation` | `name`, `pos` | "`<name>`" at position `<pos>` is after a calculation. It works on dice and on sets: for a set of one, write a comma before the ")". |
+| `onlyNumber` | `text`, `name`, `pos` | "`<text>`" at position `<pos>`: "`<name>`" takes only a number, such as `<name>`2. |
+| `neverEnds` | `text`, `pos`, `once` | "`<text>`" at position `<pos>` would never end: there is always a highest and a lowest die. Use "`<once>`" to roll it again once. |
+| `writtenNumber` | `name` | "`<name>`" needs a written number, such as `<name>`2: a calculation or a name does not work here. |
+| `diceAtLeast` | `name`, `pos`, `min`, `example` | "`<name>`" at position `<pos>` is for `<min>` dice or more, such as `<example>`. |
+| `diceExactly` | `name`, `pos`, `count`, `example` | "`<name>`" at position `<pos>` is for `<count>` dice, such as `<example>`. |
 
 ### Calculations and results
 
 | Code | Values | English text |
 | --- | --- | --- |
+| `twoResults` | `name`, `example` | "`<name>`" next to another operator can have two results. Use parentheses to say what goes first, as in `<example>`. |
+| `onlyDiceBefore` | `name` | "`<name>`" works on each die, so what is before it can only have dice, as in 4d6`<name>`2 or (2d6 + 1d8)`<name>`2. |
+| `comparisonLast` | `name`, `pos` | "`<name>`" at position `<pos>`: a formula has one comparison, and it comes last, outside of any parentheses. |
+| `timesRange` | `sign`, `max`, `value` | The number before "`<sign>`" goes from 1 to `<max>`; it is `<value>`. |
 | `divZero` | | A number cannot be divided by zero. |
 | `notFinite` | | The result is not a valid number. |
 | `notNumber` | | This result is not a number and cannot be used here. |

@@ -482,6 +482,10 @@ export type MessageCode = keyof MessageVars;
 
 // @public
 export interface MessageVars {
+    afterCalculation: {
+        name: string;
+        pos: number;
+    };
     argInteger: {
         index: number;
         name: string;
@@ -491,12 +495,28 @@ export interface MessageVars {
     averageSymbols: Record<string, never>;
     averageTable: Record<string, never>;
     bestialFailure: Record<string, never>;
+    comparisonLast: {
+        name: string;
+        pos: number;
+    };
     conditionNumber: {
         condition: string;
     };
     conditionsRegular: Record<string, never>;
     criticalFailure: Record<string, never>;
     criticalSuccess: Record<string, never>;
+    diceAtLeast: {
+        name: string;
+        pos: number;
+        min: number;
+        example: string;
+    };
+    diceExactly: {
+        name: string;
+        pos: number;
+        count: number;
+        example: string;
+    };
     divZero: Record<string, never>;
     empty: Record<string, never>;
     endsEarly: Record<string, never>;
@@ -539,6 +559,11 @@ export interface MessageVars {
     needsDice: {
         name: string;
     };
+    neverEnds: {
+        text: string;
+        pos: number;
+        once: string;
+    };
     noAverage: Record<string, never>;
     noFaces: Record<string, never>;
     noTables: Record<string, never>;
@@ -553,6 +578,14 @@ export interface MessageVars {
     };
     onlyD10: {
         name: string;
+    };
+    onlyDiceBefore: {
+        name: string;
+    };
+    onlyNumber: {
+        text: string;
+        name: string;
+        pos: number;
     };
     part: {
         index: number;
@@ -590,6 +623,11 @@ export interface MessageVars {
         text: string;
         pos: number;
     };
+    timesRange: {
+        sign: string;
+        max: number;
+        value: number;
+    };
     tooDeep: Record<string, never>;
     tooLarge: {
         number: string;
@@ -611,6 +649,10 @@ export interface MessageVars {
     };
     tooMuchOutput: {
         max: number;
+    };
+    twoResults: {
+        name: string;
+        example: string;
     };
     unexpected: {
         char: string;
@@ -635,6 +677,9 @@ export interface MessageVars {
         pos: number;
     };
     wholeDice: Record<string, never>;
+    writtenNumber: {
+        name: string;
+    };
 }
 
 // @public
