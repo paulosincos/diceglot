@@ -99,6 +99,19 @@ test('it refuses what is not d10, a bonus, and the average', () => {
   for (const formula of ['hunger(4d10)', 'hunger(4d10, 2d10, 3, 1)']) assert.equal(engine.tryRoll(formula, zero).ok, false, formula);
 });
 
+test('a bonus is refused in a group and in a function too, and so are successes added to faces', () => {
+  const refused = { message: english('notParts', { name: 'hunger' }) };
+  for (const formula of ['max(2d10+3, 0)', '{2d10+3, 0}', 'repeat(1, 2d10+3)', '{2d10*2, 0}', 'max(0*2d10, 0)', '{2d10>=6+1d10, 0}', 'max(2d10>=6+1d10, 0)', 'hunger(1d10, 1d10)']) {
+    for (const face of [1, 7, 10]) assert.throws(() => roll(`hunger(${formula}, 1d10)`, face, face, face, face), refused, `${formula} ${face}`);
+  }
+  // With nothing added to them, they are dice like any other.
+  for (const formula of ['max(2d10, 0)', '{1d10, 1d10}', 'repeat(2, 1d10)', 'each(2d10)', '{2d10, 0}', 'max(2d10>=6, 0)', '{2d10}>=6', '{1d10>=6, 1d10}']) {
+    assert.deepEqual(said(`hunger(${formula}, 1d10)`, 10, 10, 2), [4, 'max', ['criticalSuccess']], formula);
+  }
+  // After a target, what is added is successes.
+  assert.deepEqual(said('hunger({2d10>=6+1, 0}, 1d10)', 7, 2, 3), [2, null, []]);
+});
+
 test('a die that is dropped does not count, and a bonus goes outside', () => {
   assert.deepEqual(said('hunger(3d10kh2, 1d10)', 10, 6, 10, 2), [4, 'max', ['criticalSuccess']]);
   assert.deepEqual(said('hunger(2d10, 1d10)+1', 7, 2, 3), [2, null, []]);

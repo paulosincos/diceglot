@@ -30,9 +30,18 @@ function poolOf(arg: FunctionArg, ctx: FunctionContext): HungerPool {
     if (part.dice.some((die) => die.min !== 1 || die.max !== 10)) ctx.fail(message('onlyD10', { name: NAME }));
     const dice = part.dice.filter((die) => die.kept);
     for (const die of dice) pool.dice.push(die);
-    // With a target in the argument, its value is already the successes. Without one, dice that are subtracted take theirs away, as with it.
+    // With a target in the argument, its value is already the successes.
+    const counted = part.dice.filter((die) => die.counted).length;
+    if (counted > 0 && counted === part.dice.length) {
+      pool.successes += value;
+      continue;
+    }
+    // Without one, the value has to be the sum of the dice. A group or a function gives a part with a bonus, or with successes and faces added.
+    const sum = dice.reduce((all, die) => all + die.value, 0);
+    if (counted > 0 || Math.abs(value) !== sum) ctx.fail(message('notParts', { name: NAME }));
+    // Dice that are subtracted take their successes away, as with a target.
     const successes = dice.filter((die) => die.value >= SUCCESS).length;
-    pool.successes += part.dice.some((die) => die.counted) ? value : value < 0 ? -successes : successes;
+    pool.successes += value < 0 ? -successes : successes;
   }
   return pool;
 }
