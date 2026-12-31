@@ -147,7 +147,7 @@ A list of parts goes wherever a formula goes: `roll`, `tryRoll`, `rollTotal`, `r
 
 ## Names, tables and calculated dice
 
-A part that did not change gives exactly the same again, with its saved formulas, its tables, its `(1d4)d6` and what your own functions rolled. If a saved formula or a table is not what it was, its dice are rolled again.
+A part that did not change gives exactly the same again, with its saved formulas, its tables, its `(1d4)d6` and what your own functions rolled. If a saved formula or a table is not what it was, its dice are rolled again. If a number is not what it was, the new one is used, and the dice stay while they are of the same type: with another `n`, `(n)d6` keeps its dice, and `1d(n)` is rolled again.
 
 When the text of that part changes, those dice are rolled again, and they do not go to another place. The dice that are written in the text are kept as usual.
 

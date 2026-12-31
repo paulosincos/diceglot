@@ -12,7 +12,7 @@ import { DiceError } from '../errors.ts';
 import { addDiceSnippet } from './breakdown.ts';
 import { criticalOf } from './highlight.ts';
 import type { ValueTest } from './highlight.ts';
-import { supplyOf, throwsOf } from './outside.ts';
+import { drawOther, supplyOf, throwsOf } from './outside.ts';
 import type { Next } from './outside.ts';
 import { applySteps, markOnce, repeated } from './steps.ts';
 import { addId, giveThrow } from './thrown.ts';
@@ -105,7 +105,7 @@ function contextOf(node: DiceNode, scope: Scope, quantity: number, min: number, 
   const give: DiceContext['give'] = (die, reason) => (supply ? supply.give(die, reason) : giveThrow(run, die, reason === 'reroll', sides));
   const draw: DiceContext['draw'] = (reason, die) => {
     spend(run);
-    return faceOf(supply ? supply.next(die, reason) : run.random());
+    return faceOf(supply ? supply.next(die, reason) : drawOther(run));
   };
   return {
     scope,

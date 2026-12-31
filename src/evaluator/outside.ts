@@ -62,6 +62,8 @@ export interface Outside {
   readonly ask: (dice: readonly DieRequest[], terms: readonly (object | null)[]) => readonly (number | null)[] | typeof NOT_LOADED;
   /** The roll is going to work out `node`; `nextDie` is the `id` that the next die gets. */
   enter(node: FormulaNode, nextDie: number): void;
+  /** The next random number of the source is for the thrown die `thrownId`; null for what was not asked for. Every draw says it. */
+  takes(thrownId: number | null): void;
   /** The roll read a name (its number, or the text of its formula) or the cell of a table. */
   saw(kind: 'name' | 'table', key: string, value: number | string): void;
   /**
@@ -119,8 +121,16 @@ function ask(run: Run, wants: readonly Want[]): readonly Throw[] {
 }
 
 /** The random number of a draw: the one of the face that came, or a new one of the source. */
-function numberFor(run: Run, given: number | null): number {
-  return given === null ? run.random() : run.record(given);
+function numberFor(run: Run, { thrownId, number }: Throw): number {
+  if (number !== null) return run.record(number);
+  run.outside?.takes(thrownId);
+  return run.random();
+}
+
+/** A random number of the source that is for no thrown die: a die of one face, or the row of a table. */
+export function drawOther(run: Run): number {
+  run.outside?.takes(null);
+  return run.random();
 }
 
 /** How many draws still fit in the limits, or in `steps` steps. */
@@ -307,7 +317,7 @@ export function throwsOf(scope: Scope, node: SymbolsNode | DiceNode, quantity = 
   }
   const throws = firstThrows(scope, node, () => (node.type === 'symbols' ? symbolsOf(node, scope.rules) : [firstOf(node, quantity, 1, 1)]));
   let at = 0;
-  return { next: () => numberFor(run, throws[at++].number), thrownId: () => throws[at - 1].thrownId };
+  return { next: () => numberFor(run, throws[at++]), thrownId: () => throws[at - 1].thrownId };
 }
 
 /** The random numbers of dice a function rolls by itself, and their `thrownId`: how many faces each one has, or the numbers on them. */
@@ -319,8 +329,8 @@ export function functionDice(run: Run, dice: readonly (number | readonly number[
   const came = thrown.length > 0 ? ask(run, thrown.map((faces) => (typeof faces === 'number' ? simple(faces, null) : listed(faces, null)))) : [];
   let at = 0;
   return dice.map((faces) => {
-    const { thrownId, number } = sidesOf(faces) > 1 ? came[at++] : NOT_ASKED;
-    return { number: numberFor(run, number), thrownId };
+    const one = sidesOf(faces) > 1 ? came[at++] : NOT_ASKED;
+    return { number: numberFor(run, one), thrownId: one.thrownId };
   });
 }
 
@@ -387,8 +397,10 @@ function advance(run: Run, progress: Progress, places: readonly number[], faceOf
         late.push(i);
         continue;
       }
+      const thrownId = chain.last === undefined ? chain.thrownId : chain.last;
+      if (chain.given === null) run.outside?.takes(thrownId);
       const number = chain.given ?? run.source();
-      got[i].push({ thrownId: chain.last === undefined ? chain.thrownId : chain.last, number });
+      got[i].push({ thrownId, number });
       progress.count++;
       chain.want = chain.after(faceOf(number));
       if (chain.want === null) continue;
@@ -429,9 +441,9 @@ export class Supply {
   /** The next random number of the term: one that is here already, or a die asked for alone. */
   next(die: Die | null, reason: Reason): number {
     const { run } = this;
-    const { thrownId, number } = this.at < this.ready.length ? this.ready[this.at++] : ask(run, [again(this.want, reason, die && firstId(die), die && headId(die))])[0];
-    this.thrownId = thrownId;
-    return numberFor(run, number);
+    const one = this.at < this.ready.length ? this.ready[this.at++] : ask(run, [again(this.want, reason, die && firstId(die), die && headId(die))])[0];
+    this.thrownId = one.thrownId;
+    return numberFor(run, one);
   }
 
   /**

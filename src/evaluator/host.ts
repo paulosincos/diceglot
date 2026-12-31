@@ -126,9 +126,9 @@ export function lookupTable(run: Run, lookup: NonNullable<Run['settings']['table
   return found;
 }
 
-/** The cell a table picks, from the random function of the roll. */
-export function pickCell(run: Run, source: TableSource, target: string, column: number | null): TableCell | { error: string } {
-  const cell = callHost<TableCell | { error: string }>(run, 'pick', target, () => source.pick(run.random, column), isCell, 'a cell with a text, or { error }');
+/** The cell a table picks. `random` is the random function of the roll. */
+export function pickCell(run: Run, source: TableSource, target: string, column: number | null, random: () => number): TableCell | { error: string } {
+  const cell = callHost<TableCell | { error: string }>(run, 'pick', target, () => source.pick(random, column), isCell, 'a cell with a text, or { error }');
   if ('formula' in cell && cell.formula) checkSaved(run, `pick, for "${target}"`, cell.formula.notation);
   return cell;
 }
