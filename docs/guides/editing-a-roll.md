@@ -116,7 +116,7 @@ error?.code; // → 'part'
 error?.text; // → 'Part 2: The die at position 2 needs its faces, such as d6.'
 ```
 
-`preview` does not call `resolve`, `table` or `rollDice`. To count the dice of a function, such as `repeat`, it runs the function with random numbers of its own.
+`preview` does not call `resolve`, `table` or `rollDice`. To count the dice of a function, such as `repeat`, it runs the function with random numbers of its own, and there a name is the number it was, or 1.
 
 It cannot know if a die will explode or be rolled again. And when `unknown` is true, the part has something else that only the roll tells, such as a saved formula, a table or `(1d4)d6`.
 

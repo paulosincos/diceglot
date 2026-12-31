@@ -207,7 +207,7 @@ if (result.trace?.kind === 'binary') {
 
 A saved formula or a table cell that was rolled is a node of its own (`name`, `table`) with a `formula` that holds the tree of what it rolled. Its offsets are in its own text, which is `result.texts[formula.text]`: pass that text to `nodeText`.
 
-`traceChildren` gives the nodes right under a node, in the order of the formula, so a program can walk the tree without a `switch` on `kind`. The child of a `name` or a `table` is the root of its formula, and a `call` that left some evaluations out ends with an `omitted` node. Walk the tree with a list of what is left, not with a function that calls itself for each level: a trace can be 1 000 levels deep.
+`traceChildren` gives the nodes right under a node, in the order of the formula, so a program can walk the tree without a `switch` on `kind`. The child of a `name` or a `table` is the root of its formula, and a `call` that left some evaluations out ends with an `omitted` node. When its function asked what a name is ([`ctx.resolve`](extending.md#functions)), a `call` has `names`, with the number of each one, or the place of its formula in `result.texts`. Walk the tree with a list of what is left, not with a function that calls itself for each level: a trace can be 1 000 levels deep.
 
 ```ts
 import { configure, random, roll, rpgdiceroller, traceChildren } from 'diceglot';

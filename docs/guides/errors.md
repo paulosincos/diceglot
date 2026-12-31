@@ -104,7 +104,7 @@ For a complete translation, write `Record<MessageCode, ...>` without `Partial`: 
 
 The helpers:
 
-- `message(code, vars)` builds a message with its English text, for a function of yours that wants to fail with a code of the package;
+- `message(code, vars)` builds a message with its English text, for a function of yours that wants to fail with a code of the package. It does not have the texts of the codes of other packages;
 - `isMessage(value)` tells whether a value is a message;
 - `textMessage(text)` is a message that is only a text, `{ code: 'text', vars: { text }, text }`. A function fails with one when it gives a string to `ctx.fail`;
 - `new DiceError(message)` makes the error that `roll` throws, with a message or a string (a string becomes a `textMessage`).
@@ -121,6 +121,8 @@ new DiceError('Give an even number.').code; // → 'text'
 Each code, the values it carries, and its English text, in groups. A value written as `<name>` is replaced by the text, and a number by the number.
 
 The codes are the same for every notation, and some of them come only from notations of other packages: `usePower`, `textLooksLikeDice`, `repeatedModifier`, `unknownCondition`, `failureAlone`, `tableShape`, `afterCalculation`, `onlyNumber`, `neverEnds`, `writtenNumber`, `timesRange`, `comparisonLast`, `twoResults`, `onlyDiceBefore`, `diceAtLeast` and `diceExactly`.
+
+A notation in another package can have codes that are only its own. They start with its name, as in `'pool/tooFew'`, they are in the documentation of that package, and they are in `MessageCode` only in a program that imports it ([how to write one](writing-a-notation.md#a-code-of-your-own)).
 
 Every error of the engine, and of the notations of its author, has a code of its own ([S70](../safeguards.md#s70-every-error-of-the-engine-and-of-a-notation-has-a-code)). The code `text` is only for a text that comes from your program, such as the one that a function of yours gives to `ctx.fail`.
 

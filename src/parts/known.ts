@@ -95,11 +95,12 @@ export class Known {
   }
 
   /** The roll read a name or a table. When a part that did not change finds another thing there, its numbers are for other dice. */
-  saw(kind: 'name' | 'table', key: string, value: number | string): void {
+  saw(kind: 'name' | 'table', key: string, value: number | string, byFunction = false): void {
     const part = this.current;
     if (!part?.arranged.whole) return;
     // A number that changed moves no die, unless it says how many there are; and then, with one type of dice, each number still goes to a die of its type.
-    if (typeof value === 'number' && part.even) return;
+    // A function may use the number as the faces of a die, so there it has to be the same (Safeguard S66, docs/safeguards.md).
+    if (typeof value === 'number' && part.even && !byFunction) return;
     const { names, tables } = part.arranged.read.rolled as NonNullable<Arranged['read']['rolled']>;
     if (!(kind === 'name' ? names : tables).some(([name, before]) => name === key && before === value)) part.broken = true;
   }

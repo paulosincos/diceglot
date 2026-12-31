@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- For who writes a function or a notation: `ctx.resolve(name)` says what a name is, a number or a saved formula, and rolls nothing. The `trace` of a call has the names that its function asked for, in `names` (D85). The [guide](docs/guides/extending.md) explains it.
+- For who writes a notation in another package: its errors can have codes of its own, such as `'pool/tooFew'`, with their types (D86). The [guide](docs/guides/writing-a-notation.md#a-code-of-your-own) says how.
+- `message()` with a code that the package does not have, which the types already refuse, throws a `TypeError` that says so. Before, the error was an internal one.
+
 ## 2.5.0
 
 2026-12-31

@@ -386,6 +386,14 @@ export type TraceNode =
       args: { start: number; end: number; label?: string; evaluations: TraceNode[]; omitted: number }[];
       /** The dice the function rolled by itself. */
       dice: DieRef[];
+      /** The names that the function asked for with `ctx.resolve`, each one once. Absent when there are none. */
+      names?: {
+        name: string;
+        /** The number; null when the name is not one. */
+        value: number | null;
+        /** The saved formula: its text is `outcome.texts[formula]`. Null when the name has none. */
+        formula: number | null;
+      }[];
     })
   /** A name: a number, or a saved formula. */
   | (TraceNodeBase & {

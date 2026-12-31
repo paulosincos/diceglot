@@ -148,7 +148,45 @@ Only `dice` is needed: the faces of each die, by its name. The rest says which s
 
 When the **formula** is wrong, throw a `DiceError`. `throw reader.unexpected()` makes the one for a character out of place or a text that ends early, and for the others there is a `message` of the package: `new DiceError(message('noFaces'))`. `tryRoll` then gives a failure, and a program that translates the messages translates yours too. See [the codes](errors.md#the-codes).
 
-An error with no code cannot be translated, so look for a code first. When none of them says what is wrong, [ask for a new one](https://github.com/paulosincos/diceglot/issues): a minor version adds it. Until then, `new DiceError(textMessage('A pool has at least 2 dice.'))` gives a text that every program shows as it is. The notations of the package, and the ones of its author in other packages, never do this ([S70](../safeguards.md#s70-every-error-of-the-engine-and-of-a-notation-has-a-code)).
+An error with no code cannot be translated, so look for a code first. When none of them says what is wrong, and other notations can have the same error, [ask for a new one](https://github.com/paulosincos/diceglot/issues): a minor version adds it. When only yours can have it, add a code of your own.
+
+### A code of your own
+
+Start it with the name of your notation, so it is never the one of another package, and add it to `MessageVars` with the values it carries. `message` does not have its text and does not take it, so write the whole message:
+
+```ts
+import { DiceError, isMessage } from 'diceglot';
+import type { DiceMessage } from 'diceglot';
+
+declare module 'diceglot' {
+  interface MessageVars {
+    /** A pool with fewer dice than `min`. */
+    'pool/tooFew': { min: number };
+  }
+}
+
+const tooFew = (min: number): DiceError => new DiceError({ code: 'pool/tooFew', vars: { min }, text: `A pool has at least ${min} dice.` });
+
+// A program that imports your package has the code in its types, and can translate it.
+const show = (error: DiceMessage): string => (error.code === 'pool/tooFew' ? `Roll ${error.vars.min} dice or more.` : error.text);
+
+show(tooFew(2).detail); // → 'Roll 2 dice or more.'
+isMessage(tooFew(2).detail); // → true
+```
+
+- The values are pieces of the formula, numbers or examples of formulas, and never words of English: a program could not translate them.
+- Write the list of your codes in the documentation of your package. A code that leaves is a major version of it.
+- `new DiceError(textMessage('A pool has at least 2 dice.'))` works too, and every program shows its text as it is. The notations of the package, and the ones of its author in other packages, never do this ([S70](../safeguards.md#s70-every-error-of-the-engine-and-of-a-notation-has-a-code)).
+
+## When the tree is not enough
+
+A notation can do what no node does, such as variables. Give it a function of its own in `functions`, and make a tree that is one `call` of it: the function decides what is rolled, and when. The engine keeps the random numbers, the limits, the names and the tables, so use only what [a function gets](extending.md#functions):
+
+- `text` of an argument is what was written there;
+- `ctx.throwDice` rolls dice, and `ctx.resolve` says what a name is;
+- an argument with a `table` or a `name` rolls it each time that the function asks. Put each name of the formula in an argument, even when the function uses only `ctx.resolve`: a table looks at the names of the tree to know if a cell is a formula or a text.
+
+The breakdown shows the text of the call with all its dice, and [an edit](editing-a-roll.md) of that text rolls all of them again. So use the nodes of the tree for what they can do.
 
 ## What helps to write one
 

@@ -182,7 +182,10 @@ export interface ArgTrace {
   omitted: number;
 }
 
-export function callTrace(start: number, end: number, value: ResultValue, name: string, args: readonly ArgTrace[], dice: DieRef[]): Branch {
+/** A name that a function asked for: its number, or the place of the text of its formula in `outcome.texts`. */
+export type AskedName = NonNullable<Extract<TraceNode, { kind: 'call' }>['names']>[number];
+
+export function callTrace(start: number, end: number, value: ResultValue, name: string, args: readonly ArgTrace[], dice: DieRef[], names: readonly AskedName[] = []): Branch {
   return () => ({
     kind: 'call',
     start,
@@ -200,6 +203,7 @@ export function callTrace(start: number, end: number, value: ResultValue, name: 
       return made;
     }),
     dice,
+    ...(names.length > 0 ? { names: [...names] } : {}),
   });
 }
 

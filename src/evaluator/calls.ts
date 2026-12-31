@@ -10,13 +10,14 @@ import type { FormulaNode } from '../ast.ts';
 import { DiceError } from '../errors.ts';
 import type { FunctionArg, FunctionContext, RolledDie, RolledItem, RollingFunction, ValueFunction } from '../functions/types.ts';
 import type { ItemValue } from '../types.ts';
+import { resolveName } from './host.ts';
 import { addCallSnippets } from './breakdown.ts';
 import type { Shown } from './breakdown.ts';
 import { functionDice, withPlan } from './outside.ts';
 import { nodeValue } from './result.ts';
 import { discard } from './steps.ts';
-import { branch, callTrace, deeper, IN_CALL, NOT_IN_TREE, refsOf } from './trace.ts';
-import type { ArgTrace, Branch } from './trace.ts';
+import { branch, callTrace, deeper, IN_CALL, NOT_IN_TREE, refsOf, textIndex } from './trace.ts';
+import type { ArgTrace, AskedName, Branch } from './trace.ts';
 import type { Die, Evaluated, Pool, Run, Scope, Snippet, Unit } from './types.ts';
 import { fixedTotal, numberValue, numeric, spendSteps, uniqueDice } from './values.ts';
 
@@ -149,6 +150,8 @@ interface Rolling {
   readonly traces: ArgSlot[] | null;
   /** The dice the function rolled by itself, for the trace. */
   readonly made: Die[];
+  /** The names the function asked for, for the trace; null when the roll keeps none of this call. */
+  readonly names: Map<string, AskedName> | null;
 }
 
 /** The arguments as the function sees them: each one is rolled when the function asks, and every roll counts as a die. */
@@ -221,7 +224,7 @@ function facesOf(faces: unknown): number | readonly number[] {
 }
 
 /** What the function may do besides its arguments. The dice it rolls by itself go to `thrown`, and the ones that it can drop to `received` too. */
-function functionContext(scope: Scope, thrown: Shown[], made: Die[], received: Set<RolledDie>): FunctionContext {
+function functionContext(scope: Scope, thrown: Shown[], { made, received, names }: Rolling): FunctionContext {
   const { run } = scope;
   /** Dice that count in the limits, thrown together. */
   const throwAll = (dice: readonly (number | readonly number[])[]): { face: number; thrownId: number | null }[] => {
@@ -268,6 +271,18 @@ function functionContext(scope: Scope, thrown: Shown[], made: Die[], received: S
         received.add(die);
         return die;
       });
+    },
+    resolve: (name) => {
+      // Safeguard S19 (docs/safeguards.md): each name asked for is a step of work.
+      spendSteps(run);
+      const found = resolveName(run, name);
+      const value = typeof found === 'number' ? found : null;
+      if (value !== null && !Number.isFinite(value)) throw new DiceError(message('notFinite'));
+      const formula = typeof found === 'object' && 'formula' in found ? found.formula : null;
+      // Safeguard S66 (docs/safeguards.md): an edit has to know when a name is not what it was, also when it had nothing.
+      run.outside?.saw('name', name, value ?? formula ?? '', true);
+      if (names && !names.has(name)) names.set(name, { name, value, formula: formula === null ? null : textIndex(run, formula) });
+      return found;
     },
     fail: (given) => {
       throw new DiceError(given);
@@ -317,8 +332,8 @@ function argSlot(arg: CallNode['args'][number]): ArgSlot {
 }
 
 /** Makes the node of the trace of a call. Outside `call`, so it holds only what the node needs (Safeguard S30, docs/safeguards.md). */
-function callNode(node: CallNode, items: readonly RolledItem[], traces: readonly ArgSlot[], made: readonly Die[]): Branch {
-  return callTrace(node.start, node.end, nodeValue(items), node.name, traces, refsOf(made));
+function callNode(node: CallNode, items: readonly RolledItem[], traces: readonly ArgSlot[], made: readonly Die[], names: readonly AskedName[]): Branch {
+  return callTrace(node.start, node.end, nodeValue(items), node.name, traces, refsOf(made), names);
 }
 
 export function call(node: CallNode, scope: Scope, level: number, traced: boolean): Evaluated {
@@ -329,10 +344,10 @@ export function call(node: CallNode, scope: Scope, level: number, traced: boolea
 
   // The arguments are not rolled yet: the function decides when, and how many times.
   const traces = run.tracing && level !== NOT_IN_TREE ? node.args.map(argSlot) : null;
-  const rolling: Rolling = { received: new Set<RolledDie>(), rollings: node.args.map(() => []), traces, made: [] };
+  const rolling: Rolling = { received: new Set<RolledDie>(), rollings: node.args.map(() => []), traces, made: [], names: traced && traces ? new Map() : null };
   const thrown: Shown[] = [];
   const args = functionArgs(node, scope, rolling, level, traced);
-  const returned = runFunction(fn, node, run, args, functionContext(scope, thrown, rolling.made, rolling.received), rolling.received);
+  const returned = runFunction(fn, node, run, args, functionContext(scope, thrown, rolling), rolling.received);
 
   // A die the function rolled and did not give back is a die it did not use.
   const used = new Set<RolledDie>();
@@ -347,7 +362,7 @@ export function call(node: CallNode, scope: Scope, level: number, traced: boolea
   return {
     items: returned.items,
     pool: single === null ? null : { terms: [], total: () => single, parts: 'value' },
-    trace: traced && traces ? callNode(node, returned.items, traces, rolling.made) : null,
+    trace: traced && traces ? callNode(node, returned.items, traces, rolling.made, [...(rolling.names?.values() ?? [])]) : null,
     nodes: 1 + (traces ? traces.reduce((sum, slot) => sum + slot.nodes, 0) : 0),
   };
 }

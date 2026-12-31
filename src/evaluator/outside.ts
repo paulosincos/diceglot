@@ -62,8 +62,8 @@ export interface Outside {
   readonly ask: (dice: readonly DieRequest[], terms: readonly (object | null)[]) => readonly (number | null)[] | typeof NOT_LOADED;
   /** The roll is going to work out `node`; `nextDie` is the `id` that the next die gets. */
   enter(node: FormulaNode, nextDie: number): void;
-  /** The roll read a name (its number, or the text of its formula) or the cell of a table. */
-  saw(kind: 'name' | 'table', key: string, value: number | string): void;
+  /** The roll read a name (its number, or the text of its formula) or the cell of a table. `byFunction`: a function asked for the name, and nobody knows what it does with it. */
+  saw(kind: 'name' | 'table', key: string, value: number | string, byFunction?: boolean): void;
   /**
    * The next piece of work of this attempt. When it has a state, the groups and the random numbers it took are skipped:
    * the attempt goes on from there. `key` says what the work is; it is the same in every attempt.

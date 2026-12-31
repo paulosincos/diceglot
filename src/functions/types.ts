@@ -6,7 +6,7 @@
  */
 import type { DiceMessage } from '../messages.ts';
 import type { Limits } from '../limits.ts';
-import type { Highlight, ItemValue } from '../types.ts';
+import type { Highlight, ItemValue, Resolved } from '../types.ts';
 
 /**
  * A function a formula can call: one that works on a number, or one that rolls.
@@ -142,6 +142,12 @@ export interface FunctionContext {
    * from outside, they are asked for together.
    */
   throwDice(faces: readonly (number | readonly number[])[]): RolledDie[];
+  /**
+   * What `resolve` of the configuration knows about a name: its number, or its saved formula, which is not rolled.
+   * Undefined when nobody knows it. With `rollAsync` the roll waits for the name, so this never gives a `Promise`. To roll
+   * the name, use an argument that has it.
+   */
+  resolve(name: string): Resolved | undefined;
   /** A message the user can read. */
   fail(message: string | DiceMessage): never;
 }

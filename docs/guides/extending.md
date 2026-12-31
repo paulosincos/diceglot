@@ -78,6 +78,7 @@ The `FunctionContext` (`ctx`) has:
 - `fail(message)`: fails the formula with a text or a `DiceMessage`. It never returns;
 - `rollDie(faces)`: rolls one die with the random source of the roll. It counts in the limits, and it is a draw that a replay keeps;
 - `throwDice(faces)`: rolls dice together, one for each item of the list: how many faces it has, or the numbers on them. It gives the dice, as `RolledDie`. A die that is in no result of the function shows as dropped, and [dice from outside](dice-from-outside.md) are asked for in one group;
+- `resolve(name)`: what [`resolve`](names-and-tables.md) knows about a name, with nothing rolled: its number, its saved formula (`{ formula, notation }`), `{ error }`, or undefined when nobody knows it. To roll the name, use an argument that has it;
 - `average`: true when the roll is an average;
 - `limits`: the limits of the roll ([Configuration](configuration.md#limits)).
 

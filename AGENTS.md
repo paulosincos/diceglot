@@ -36,7 +36,8 @@ Node 22.18 or later, and `npm ci`.
 ## Errors
 
 - Every error has a code of its own (S70, D82): `new DiceError(message('code', { ... }))`, and never a text written in the code, in the engine, in a notation or in a function. This is also the rule of the packages of the notations.
-- A new kind of error needs, in the same change: its entry in `MessageVars` and its text in `src/messages.ts`, its line in `docs/guides/errors.md`, a test, and the changelog. For a notation in another package, the code is added and released here first.
+- A new kind of error needs, in the same change: its entry in `MessageVars` and its text in `src/messages.ts`, its line in `docs/guides/errors.md`, a test, and the changelog.
+- An error that only one notation of another package can have is a code of that package, with the name of the notation first, as in `'pool/tooFew'` (D86). One that many notations can have is added and released here first.
 - A value of a message is a piece of the formula, a number or an example of a formula, never a word of English: a program could not translate it.
 
 ## Notations

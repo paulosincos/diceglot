@@ -184,8 +184,8 @@ class Table implements Outside {
     this.known?.enter(node, nextDie);
   }
 
-  saw(kind: 'name' | 'table', key: string, value: number | string): void {
-    this.known?.saw(kind, key, value);
+  saw(kind: 'name' | 'table', key: string, value: number | string, byFunction?: boolean): void {
+    this.known?.saw(kind, key, value, byFunction);
   }
 
   /** At the end of an attempt that gave a result: every die that came is in it. */

@@ -377,6 +377,7 @@ export interface FunctionContext {
     readonly average: boolean;
     fail(message: string | DiceMessage): never;
     readonly limits: Readonly<Limits>;
+    resolve(name: string): Resolved | undefined;
     rollDie(faces: number): number;
     throwDice(faces: readonly (number | readonly number[])[]): RolledDie[];
 }
@@ -475,7 +476,7 @@ export interface MergeOptions {
 }
 
 // @public
-export function message<C extends MessageCode>(code: C, ...args: MessageVars[C] extends Record<string, never> ? [] : [vars: MessageVars[C]]): DiceMessage;
+export function message<C extends Exclude<MessageCode, `${string}/${string}`>>(code: C, ...args: MessageVars[C] extends Record<string, never> ? [] : [vars: MessageVars[C]]): DiceMessage;
 
 // @public
 export type MessageCode = keyof MessageVars;
@@ -1315,6 +1316,11 @@ export type TraceNode =
         omitted: number;
     }[];
     dice: DieRef[];
+    names?: {
+        name: string;
+        value: number | null;
+        formula: number | null;
+    }[];
 })
 /** A name: a number, or a saved formula. */
 | (TraceNodeBase & {

@@ -4,11 +4,13 @@
  * written in full. A program that uses the engine can show `text` as it is,
  * or choose its own words for each `code`. `MessageVars` is the list of codes,
  * so a program that has a text for each code in a `Record<MessageCode, ...>`
- * is told by the compiler when a code is missing.
+ * is told by the compiler when a code is missing. A notation in another package
+ * adds its own codes to it (D86).
  */
 
 /**
- * One entry for each message, with the values it carries.
+ * One entry for each message, with the values it carries. A package with a notation adds its own codes with
+ * `declare module 'diceglot'`, and each one starts with the name of the notation, as in `'pool/tooFew'`.
  *
  * @category Errors
  */
@@ -182,7 +184,8 @@ export type DiceMessage = {
 }[MessageCode];
 
 /** The English text of each message, with a `{name}` for each value. */
-const TEXTS: { [C in MessageCode]: string } = {
+// A code with a "/" is of another package, which has its text (D86).
+const TEXTS: { [C in Exclude<MessageCode, `${string}/${string}`>]: string } = {
   empty: 'There is no formula to roll.',
   unmatchedClose: 'There is a ")" with no "(" before it.',
   unexpected: '"{char}" does not fit at position {pos}.',
@@ -276,13 +279,16 @@ const shown = (value: unknown): string => (isMessage(value) ? value.text : Strin
 /**
  * Builds a message: `message('divZero')`, `message('unexpected', { char: '$', pos: 4 })`.
  * The second argument holds the values of the message, and a message that has none takes no second argument.
+ * A code that another package added, such as `'pool/tooFew'`, is not for this function: write `{ code, vars, text }`.
  *
  * @category Errors
  */
 // The argument type is written in place, not as a named type, so that the API has no export that is not in the index.
-export function message<C extends MessageCode>(code: C, ...args: MessageVars[C] extends Record<string, never> ? [] : [vars: MessageVars[C]]): DiceMessage {
+export function message<C extends Exclude<MessageCode, `${string}/${string}`>>(code: C, ...args: MessageVars[C] extends Record<string, never> ? [] : [vars: MessageVars[C]]): DiceMessage {
   const vars: MessageVars[C] = (args[0] ?? {}) as MessageVars[C];
   const values = vars as Record<string, unknown>;
+  // A package adds its codes to the type, and not to these texts.
+  if (!Object.prototype.hasOwnProperty.call(TEXTS, code)) throw new TypeError(`message: the package has no text for the code ${JSON.stringify(code)}. A message with a code of your own is an object: { code, vars, text }.`);
   const text = TEXTS[code].replace(/\{(\w+)\}/g, (whole: string, name: string) => (name in values ? shown(values[name]) : whole));
   return { code, vars, text } as DiceMessage;
 }

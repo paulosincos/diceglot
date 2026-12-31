@@ -84,6 +84,7 @@ export function fallenIn(outcome: Outcome, root: TraceNode, terms: readonly Writ
         heads.push({ term, turn, type: term !== null ? terms[term].type : digits === null ? rangeType(die.min, die.max) : `d${digits}%`, die, explosions: own });
       }
     } else if (node.kind === 'call') {
+      for (const { name, value, formula } of node.names ?? []) names.push([name, value ?? (formula === null ? '' : outcome.texts[formula])]);
       for (const { id } of node.dice) {
         const die = outcome.dice[id];
         dice.push(die);

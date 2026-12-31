@@ -52,7 +52,7 @@ Programs translate an error by its code, so every error has one ([S70](docs/safe
 1. Look for a code that already says it, in [the guide of the errors](docs/guides/errors.md#the-codes).
 2. If there is none, add one to `MessageVars` and to the texts of `src/messages.ts`. Name what is wrong, and not the notation. Its values are pieces of the formula, numbers or examples of formulas, and never words of English.
 3. Add its line to the guide and to the changelog, and a test that asks for the code, not only for the text.
-4. For a notation in another package, release it here first. That package then asks for the new version of `diceglot`.
+4. For a notation in another package, first see if other notations can have the same error. If they can, release it here first, and that package then asks for the new version of `diceglot`. If only that one can, the code goes in its package, with the name of the notation first ([how](docs/guides/writing-a-notation.md#a-code-of-your-own), D86).
 
 The lint fails on an error that is only a text.
 
