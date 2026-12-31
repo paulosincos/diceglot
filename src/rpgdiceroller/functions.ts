@@ -3,16 +3,7 @@
  * and not of the settings: a program cannot add to them or take them out.
  */
 import { message } from '../kit.ts';
-import type { FunctionArg, FunctionContext, RolledItem, RollFunction } from '../kit.ts';
-
-/** The only result of an argument, as a number. */
-function single(arg: FunctionArg, ctx: FunctionContext): { value: number; dice: RolledItem['dice'] } {
-  const { items } = arg.roll();
-  const [{ value, dice }] = items;
-  if (items.length !== 1) ctx.fail(message('listHere'));
-  if (value.kind !== 'number') ctx.fail(message('notNumber'));
-  return { value: value.value, dice };
-}
+import type { RolledItem, RollFunction } from '../kit.ts';
 
 const TWO = { min: 2, max: 2 };
 
@@ -36,11 +27,11 @@ const ofTwo = (better: (a: number, b: number) => boolean): RollFunction => ({
 const pow: RollFunction = {
   args: TWO,
   evaluate(args, ctx) {
-    const base = single(args[0], ctx);
-    const exponent = single(args[1], ctx);
+    const base = args[0].number();
+    const exponent = args[1].number();
     const value = Math.pow(base.value, exponent.value);
     if (!Number.isFinite(value)) ctx.fail(message('notFinite'));
-    return { items: [{ value: { kind: 'number', value }, dice: [...base.dice, ...exponent.dice] }] };
+    return { items: [{ value: { kind: 'number', value }, dice: [...base.item.dice, ...exponent.item.dice] }] };
   },
 };
 

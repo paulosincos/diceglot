@@ -265,19 +265,12 @@ test('max, min and pow take two arguments', () => {
   fails(call('pow', num(0), num(-1)), [], 'notFinite');
 });
 
-test('pow refuses a list and what is not a number', () => {
-  const evaluate = (() => {
-    const fn = rulesOf(rpgdiceroller).functions.get('pow');
-    assert.ok(fn && 'evaluate' in fn);
-    return fn;
-  })();
-  const ctx = { fail: (given: unknown) => { throw new DiceError(given as never); } } as never;
-  const arg = (...items: object[]) => ({ roll: () => ({ items, parts: null }) }) as never;
-  const two = { value: { kind: 'number', value: 2 }, dice: [] };
-  assert.throws(() => evaluate.evaluate([arg(two, two), arg(two)], ctx), (e) => e instanceof DiceError && e.detail.code === 'listHere');
-  assert.throws(() => evaluate.evaluate([arg(two), arg({ value: { kind: 'symbols' }, dice: [] })], ctx), (e) => e instanceof DiceError && e.detail.code === 'notNumber');
+test('max refuses what is not a number', () => {
   const max = rulesOf(rpgdiceroller).functions?.get('max');
   assert.ok(max && 'evaluate' in max);
+  const ctx = { fail: (given: unknown) => { throw new DiceError(given as never); } } as never;
+  const arg = (item: object) => ({ roll: () => ({ items: [item], parts: null }) }) as never;
+  const two = { value: { kind: 'number', value: 2 }, dice: [] };
   assert.throws(() => max.evaluate([arg(two), arg({ value: { kind: 'symbols' }, dice: [] })], ctx), (e) => e instanceof DiceError && e.detail.code === 'notNumber');
 });
 

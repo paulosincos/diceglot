@@ -367,6 +367,7 @@ function fromState(state: SeededState): SeededRandom;
 export interface FunctionArg {
     integer(min: number, max: number): number;
     label?: string;
+    number(): RolledNumber;
     roll(): Rolled;
     text: string;
 }
@@ -915,6 +916,12 @@ export interface RolledItem {
     highlight?: Highlight;
     label?: string;
     value: ItemValue;
+}
+
+// @public
+export interface RolledNumber {
+    item: RolledItem;
+    value: number;
 }
 
 // @public

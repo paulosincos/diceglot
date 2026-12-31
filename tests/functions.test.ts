@@ -149,6 +149,27 @@ test('integer rolls the argument, checks the range, and keeps its dice out of th
   assert.throws(() => roll('take(1d4, 1)', take, { random: script(faces(4, 1)) }), wrong);
 });
 
+test('number rolls the argument, requires one number, and gives the result with its dice and its label', () => {
+  const double = withFunctions({
+    double: rolling(1, 1, ([arg]) => {
+      const { value, item } = arg.number();
+      return { items: [{ ...item, value: number(value * 2) }] };
+    }),
+  });
+  const { value, breakdown, highlight } = roll('double(2d6[Fire])+1', double, { random: script(faces(6, 6, 5)) });
+  assert.deepEqual(value, number(23));
+  assert.equal(breakdown, 'double([6, 5][Fire])+1');
+  assert.equal(highlight, 'max');
+  const items = withFunctions({ same: rolling(1, 1, ([arg]) => ({ items: [arg.number().item] })) });
+  assert.deepEqual(roll('same(5[Fire])', items).value, number(5));
+  assert.throws(() => roll('double(repeat(2, 3))', double), { message: english('listHere') });
+  assert.throws(() => roll('double([[A]])', double, { table: () => ({ pick: () => ({ text: 'a sword' }) }) }), { message: english('notNumber') });
+  // An average keeps its fraction, and every call is a new roll.
+  assert.deepEqual(roll('double(1d6)', double, { average: true }).value, number(7));
+  const twice = withFunctions({ twice: rolling(1, 1, ([arg]) => arg.number().value * 10 + arg.number().value) });
+  assert.deepEqual(roll('twice(1d6)', twice, { random: script(faces(6, 2, 5)) }).value, number(25));
+});
+
 test('rollDie draws from the injected source, counts toward the limit and shows after the parenthesis', () => {
   const dice = withFunctions({ dice: rolling(0, 0, (_, ctx) => ctx.rollDie(6) + ctx.rollDie(6)) });
   const { value, breakdown } = roll('1+dice()*2', dice, { random: script(faces(6, 2, 5)) });
