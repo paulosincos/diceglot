@@ -6,17 +6,20 @@
  * pause) and S60 (the Code panel writes every text as a `JSON.stringify` literal).
  */
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import test from 'node:test';
-import { basic, DEFAULT_LIMITS, isName, obsidiandiceroller, random, rpgdiceroller } from '../src/index.ts';
-import { fvtt, isNarrative, narrative, roll20 } from './external.ts';
-import { codeFor } from '../playground/src/code.ts';
+import { basic, createEngine, DEFAULT_LIMITS, isName, obsidiandiceroller, random, rpgdiceroller } from '../src/index.ts';
+import { avrae, fvtt, isNarrative, narrative, roll20, rollem } from './external.ts';
+import { codeFor, installFor } from '../playground/src/code.ts';
+import { EXAMPLES } from '../playground/src/examples.ts';
 import { parseNames, parseTables, tableSource, toRollOptions } from '../playground/src/config.ts';
+import { NAMES, notationsFor, READ_BY_AUTO } from '../playground/src/notations.ts';
 import { addToHistory, CHECK_PAUSE_MS, DEFAULT_STATE, decodeHash, encodeHash, fromBase64Url, HISTORY_MAX, holdsRoll, MAX_HASH_CHARS, pause, toBase64Url } from '../playground/src/state.ts';
 import type { Clock, State } from '../playground/src/state.ts';
 
 const page = { version: '1.0.0-beta.1+abc', defaults: DEFAULT_LIMITS };
 const state = (change: Partial<State> = {}): State => ({ ...DEFAULT_STATE, dicerollerDefaults: {}, limits: {}, ...change });
-const tools = { isName, isNarrative, notations: { roll20, obsidiandiceroller, rpgdiceroller, basic, fvtt, narrative }, seeded: random.seeded, sequence: random.sequence };
+const tools = { isName, isNarrative, notations: { roll20, obsidiandiceroller, rpgdiceroller, basic, fvtt, avrae, rollem, narrative }, seeded: random.seeded, sequence: random.sequence };
 
 test('base64url keeps any text, and refuses what is not base64url', () => {
   for (const text of ['', 'a', '4d6kh3', 'ação — 🎲', '<img src=x onerror=alert(1)>', 'x'.repeat(100_000)]) assert.equal(fromBase64Url(toBase64Url(text)), text);
@@ -154,6 +157,54 @@ test('the options of the screen become the options of a roll, and the roll repea
   assert.equal(roll('attack+[[Loot]]', options).total, 8);
   assert.equal(roll('4d6kh3', toRollOptions(state(), 42, tools)).text, '4d6kh3 = [1, 3, 5, 1d] = 9');
   assert.equal(roll('1d6', toRollOptions(state({ average: true }), 1, tools)).total, 3.5);
+});
+
+test('every example rolls with its notation, and every notation has one', () => {
+  for (const { label, formula, notation, names = '', tables = '' } of EXAMPLES) {
+    const request = state({ formula, notation, names, tables });
+    const engine = createEngine({ notation: notationsFor(request, tools.notations) });
+    assert.doesNotThrow(() => engine.roll(formula, toRollOptions(request, 42, tools)), label);
+  }
+  const used = new Set(EXAMPLES.map(({ notation }) => notation));
+  assert.deepEqual(NAMES.filter((name) => !used.has(name)), []);
+  // The page of an example is found from `docs/notations/`.
+  for (const { label, about } of EXAMPLES) if (!about.includes('/blob/')) assert.ok(existsSync(new URL(about, new URL('../docs/notations/', import.meta.url))), label);
+  assert.equal(new Set(EXAMPLES.map(({ label }) => label)).size, EXAMPLES.length, 'the smoke test finds an example by its label');
+});
+
+test('the notations of the Discord bots import from their packages, and Auto reads as it did without them', () => {
+  for (const [notation, formula] of [['avrae', '(2d8, 1d12 + 1)kh1'], ['rollem', '7d10>>8']] as const) {
+    const code = codeFor({ state: state({ formula, notation }), source: 1, text: '', names: new Map(), tables: new Map() });
+    assert.match(code, new RegExp(`import \\{ ${notation} \\} from .diceglot-${notation}.;`));
+  }
+  const all = notationsFor(state({ notation: 'auto' }), tools.notations);
+  const before = all.filter((one) => one !== avrae && one !== rollem);
+  assert.equal(before.length, all.length - 2);
+  for (const formula of ['4d6kh3', '3a2d', '2g1y1p', '1dS', '{1d20, 10}kh', '1d6+2', 'x']) {
+    const [now, then] = [all, before].map((notation) => createEngine({ notation }).check(formula));
+    assert.equal(now.notation, then.notation, formula);
+    assert.equal(now.ok, then.ok, formula);
+  }
+});
+
+/** The packages that a code imports, in order. */
+const importedBy = (code: string): string[] => [...code.matchAll(/^import .* from .([\w-]+).;$/gm)].map((match) => match[1]);
+
+test('with Auto, the code imports only the notations that Auto can pick', () => {
+  const picked = NAMES.filter((name, i) => i === 0 || tools.notations[name].detects !== undefined);
+  assert.deepEqual(READ_BY_AUTO, picked);
+  const code = codeFor({ state: state({ formula: '3a2d', notation: 'auto' }), source: 1, text: '', names: new Map(), tables: new Map() });
+  assert.deepEqual(importedBy(code), ['diceglot', 'diceglot-roll20', 'diceglot-narrative']);
+  assert.ok(code.includes("notation: ['auto', roll20, narrative],"));
+});
+
+test('the command of the Code panel installs every package that the code imports', () => {
+  for (const notation of ['auto', ...NAMES] as const) {
+    const code = codeFor({ state: state({ notation }), source: 1, text: '', names: new Map(), tables: new Map() });
+    assert.equal(installFor(state({ notation }), '2.0.0'), `npm install ${importedBy(code).join(' ')}`);
+  }
+  assert.equal(installFor(state({ notation: 'rollem' }), '3.0.0-beta.1'), 'npm install diceglot@next diceglot-rollem');
+  assert.equal(installFor(state({ notation: 'basic' }), '3.0.0-beta.1'), 'npm install diceglot@next');
 });
 
 test('Safeguard S60: the Code panel writes each text as the literal of JSON.stringify', () => {

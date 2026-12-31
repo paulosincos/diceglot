@@ -25,10 +25,12 @@ async function load(name: string): Promise<Record<string, unknown>> {
   return (await import(pathToFileURL(file).href)) as Record<string, unknown>;
 }
 
-const [first, second, third] = await Promise.all([load('diceglot-roll20'), load('diceglot-narrative'), load('diceglot-fvtt')]);
+const [first, second, third, fourth, fifth] = await Promise.all(['roll20', 'narrative', 'fvtt', 'avrae', 'rollem'].map((name) => load(`diceglot-${name}`)));
 rmSync(folder, { recursive: true, force: true });
 
 export const roll20 = first.roll20 as Notation;
 export const fvtt = third.fvtt as Notation;
+export const avrae = fourth.avrae as Notation;
+export const rollem = fifth.rollem as Notation;
 export const narrative = second.narrative as Notation;
 export const isNarrative = second.isNarrative as (formula: string) => boolean;
