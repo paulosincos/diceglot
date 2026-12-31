@@ -60,6 +60,7 @@ export type { AsyncRollOptions, MergeOptions, DiceConfig, FunctionsConfig, Modif
 export type { DiceModifier, ModifierArg, ModifierDice, Piece } from './modifiers/types.ts';
 export type {
   FunctionArg,
+  RolledNumber,
   FunctionContext,
   FunctionResult,
   RollFunction,

@@ -68,7 +68,8 @@ A `FunctionArg` has:
 
 - `text` and `label`: the argument as written, and its `[label]`;
 - `roll()`: rolls the argument and gives a `Rolled`. Every call is a new roll, so a function can roll an argument many times;
-- `integer(min, max)`: rolls it and checks that it is a whole number in a range, or fails the formula with a message.
+- `integer(min, max)`: rolls it and checks that it is a whole number in a range, or fails the formula with a message. Its dice stay out of the result, as the ones of the 3 in `repeat(3, 1d6)`;
+- `number()`: rolls it and checks that it is one number, or fails the formula with a message. It gives the number as `value`, and the whole result as `item`, with the dice, the label and the highlight.
 
 Each result of a `Rolled` has its `value` and its `dice`. A `RolledDie` has its faces (`min` and `max`), its `value`, the `natural` face, and two answers: `kept` is false for a die that a modifier dropped, and `counted` is true for a die of a count, as in `4d10>=6`, and false for a die of a sum. So a function can tell three successes from a total of 3. `counted` is the same for all the dice of the count: a success or not, and also one that was dropped, as in `4d10kh2>=6`. A function that counts by itself, as `hunger(4d10, 2d10)` does, does not change it.
 
@@ -81,6 +82,28 @@ The `FunctionContext` (`ctx`) has:
 - `limits`: the limits of the roll ([Configuration](configuration.md#limits)).
 
 **Use `ctx.rollDie`, `ctx.throwDice` and `arg.roll()` for every random number.** A function that calls `Math.random` itself breaks seeds and replays ([Random numbers](random.md)).
+
+Most functions that calculate with their arguments need only `number()`. Give back the dice of the arguments, so the roll shows them as kept:
+
+```ts
+import { configure, random, roll } from 'diceglot';
+import type { RollFunction } from 'diceglot';
+import { myNotation } from './my-notation.ts';
+
+configure({ notation: myNotation });
+
+const difference: RollFunction = {
+  args: { min: 2, max: 2 },
+  evaluate(args) {
+    const [a, b] = args.map((arg) => arg.number());
+    const value = Math.abs(a.value - b.value);
+    return { items: [{ value: { kind: 'number', value }, dice: [...a.item.dice, ...b.item.dice] }] };
+  },
+};
+
+const outcome = roll('difference(1d6, 1d8)', { functions: { add: { difference } }, random: random.seeded(1) });
+outcome.total !== null && outcome.total >= 0; // → true
+```
 
 ### Rules for names
 

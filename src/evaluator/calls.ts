@@ -177,16 +177,26 @@ function functionArgs(node: CallNode, scope: Scope, rolling: Rolling, level: num
     return evaluated;
   };
   return node.args.map((arg, index) => {
+    /** Rolls the argument, and the function has its dice from here on. */
+    const receive = (): { ev: Evaluated; items: RolledItem[] } => {
+      const ev = rollArg(index);
+      const items = ev.items.map((item) => {
+        const label = arg.label ?? item.label;
+        return label === undefined ? item : { ...item, label };
+      });
+      for (const die of uniqueDice(items.map((item) => item.dice))) rolling.received.add(die);
+      return { ev, items };
+    };
     const given: FunctionArg = {
       text: scope.text.slice(arg.start, arg.end),
       roll: () => {
-        const ev = rollArg(index);
-        const items = ev.items.map((item) => {
-          const label = arg.label ?? item.label;
-          return label === undefined ? item : { ...item, label };
-        });
-        for (const die of uniqueDice(items.map((item) => item.dice))) rolling.received.add(die);
+        const { ev, items } = receive();
         return { items, parts: partsOf(ev, items) };
+      },
+      number: () => {
+        const { items } = receive();
+        if (items.length !== 1) throw new DiceError(message('listHere'));
+        return { value: numeric(items[0]), item: items[0] };
       },
       integer: (min, max) => {
         const ev = rollArg(index);

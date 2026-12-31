@@ -53,6 +53,20 @@ export interface FunctionArg {
   roll(): Rolled;
   /** Rolls and requires a whole number in the range, like the n of repeat(n, x). Its dice stay out of the result. */
   integer(min: number, max: number): number;
+  /** Rolls and requires one result that is a number. A list of results or a text fails the formula. Its dice are in `item`, for the result of the function. */
+  number(): RolledNumber;
+}
+
+/**
+ * An argument that was rolled and is one number, from `FunctionArg.number`.
+ *
+ * @category Extending
+ */
+export interface RolledNumber {
+  /** The number. */
+  value: number;
+  /** The whole result: its dice, its label and its highlight. A function can give it back as it is. */
+  item: RolledItem;
 }
 
 /**
