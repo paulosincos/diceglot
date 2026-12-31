@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.5.0
+
+2026-12-31
+
 - Fixed: in RPG Dice Roller, `s`, `sa` and `sd` after a group did nothing. Now `{4d6}sd` shows the dice in order, as `4d6sd` does. Only the breakdown changes. The expressions of a group stay in the order they were written.
 - Fixed, only for a notation of your own or of another package: the steps of a group act in the order of the list, as the steps of dice do. Before, every `keep` came first, then every `drop`, and then the modifiers of the program, so dropping the highest and then keeping the highest gave 0 (D83). No formula of the notations of this package changes.
 - For who writes a notation: the steps `explode` and `reroll` have `among`, as `keep` and `drop` do. With `'kept'`, a die that is already out does not explode and is not rolled again. When it is left out, they act on all the dice, as before (D84). The [guide](docs/guides/writing-a-notation.md) says when to use it.
