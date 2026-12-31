@@ -16,7 +16,7 @@ import type { NotationChoice } from './state.ts';
 import { ROLL_TIMEOUT_MS, withTimeout } from './timeout.ts';
 import type { Timed } from './timeout.ts';
 import type { Request, Response } from './protocol.ts';
-import { codeFor, installFor } from './code.ts';
+import { codeFor, installLine } from './code.ts';
 import { parseNames, parseTables } from './config.ts';
 import type { LineError } from './config.ts';
 import { partsOf, stepOf } from './edit.ts';
@@ -263,7 +263,7 @@ const code = lazySection(byId<HTMLDetailsElement>('code-section'), byId('code-bo
   }
   const { first: { state, source }, steps, outcome } = current;
   const written = codeFor({ state, source, steps, text: outcome.text, names: parseNames(state.names, state.notation, tools).names, tables: parseTables(state.tables).tables });
-  renderCode(body, `// ${installFor(state, __VERSION__)}\n${written}`);
+  renderCode(body, `${installLine(state, __VERSION__, __NEXT__)}\n${written}`);
 });
 
 const editing = lazySection(byId<HTMLDetailsElement>('edit-section'), byId('edit-body'), (body) => {

@@ -98,8 +98,8 @@ export function describeValue(value: ResultValue): string {
 }
 
 /** The highlight of the dice. Only the badge has its color: a colored total would read as a high or a low total. */
-function badge(highlight: Highlight, notation: string): HTMLElement | null {
-  const word = highlightWord(highlight, notation);
+function badge(highlight: Highlight, { notation, notes }: Outcome): HTMLElement | null {
+  const word = highlightWord(highlight, notation, notes);
   return word === null ? null : el('span', word, `badge ${highlight}`);
 }
 
@@ -110,14 +110,14 @@ function bigValue(value: Exclude<ResultValue, { kind: 'list' }>): HTMLElement {
 
 /** The total, drawn from `value` (`totals` loses the labels and the highlight of each item). */
 export function renderTotal(into: HTMLElement, outcome: Outcome): void {
-  const { value, notation } = outcome;
+  const { value } = outcome;
   if (value.kind === 'list') {
     const list = el('ul', undefined, 'items');
     for (const item of value.items) {
       const row = el('li');
       if (item.label) row.append(el('span', `${item.label}: `, 'label'));
       row.append(bigValue(item.value));
-      const tag = badge(item.highlight, notation);
+      const tag = badge(item.highlight, outcome);
       if (tag) row.append(' ', tag);
       list.append(row);
     }
@@ -126,7 +126,7 @@ export function renderTotal(into: HTMLElement, outcome: Outcome): void {
   }
   const block = el('p', undefined, 'total');
   block.append(bigValue(value));
-  const tag = badge(outcome.highlight, notation);
+  const tag = badge(outcome.highlight, outcome);
   if (tag) block.append(' ', tag);
   into.append(block);
 }

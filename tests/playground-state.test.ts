@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import test from 'node:test';
 import { basic, createEngine, DEFAULT_LIMITS, isName, obsidiandiceroller, random, rpgdiceroller } from '../src/index.ts';
 import { avrae, fvtt, isNarrative, narrative, roll20, rollem } from './external.ts';
-import { codeFor, installFor } from '../playground/src/code.ts';
+import { codeFor, installFor, installLine } from '../playground/src/code.ts';
 import { EXAMPLES } from '../playground/src/examples.ts';
 import { parseNames, parseTables, tableSource, toRollOptions } from '../playground/src/config.ts';
 import { NAMES, notationsFor, READ_BY_AUTO } from '../playground/src/notations.ts';
@@ -205,6 +205,9 @@ test('the command of the Code panel installs every package that the code imports
   }
   assert.equal(installFor(state({ notation: 'rollem' }), '3.0.0-beta.1'), 'npm install diceglot@next diceglot-rollem');
   assert.equal(installFor(state({ notation: 'basic' }), '3.0.0-beta.1'), 'npm install diceglot@next');
+  // The page of a version says only the command, and the one of the main branch says that it may not be enough.
+  assert.equal(installLine(state({ notation: 'basic' }), '2.0.0', false), '// npm install diceglot');
+  assert.equal(installLine(state({ notation: 'basic' }), '2.0.0', true), '// npm install diceglot (this page is newer than diceglot 2.0.0: something new here needs the next version)');
 });
 
 test('Safeguard S60: the Code panel writes each text as the literal of JSON.stringify', () => {
