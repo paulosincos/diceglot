@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.4.0
+
+2026-12-31
+
 - New message codes, for errors of notations in other packages that were only an English text, so a program can translate them: `afterCalculation`, `onlyNumber`, `neverEnds`, `writtenNumber`, `timesRange`, `comparisonLast`, `twoResults`, `onlyDiceBefore`, `diceAtLeast` and `diceExactly`. The [guide of the errors](docs/guides/errors.md#the-codes) has each one.
 - Only for who works on the package: every error has a code of its own, and the lint fails on one that is only a text (S70, D82).
 
