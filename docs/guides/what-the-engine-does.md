@@ -128,7 +128,7 @@ It is a **critical failure** when the two are true:
 - It takes only d10 (`onlyD10`), and each die of 6 or more is a success. `hunger(4d10, 2d10)` gives the same result, and the `>=6` marks the successes in the breakdown.
 - **Each pair of 10**, of any of the dice, is worth 4 successes and not 2, and is a critical. The roll has the note `criticalSuccess` and the highlight `max`, or the note `messyCritical` and the highlight `mixed` when one of the 10 of the roll is on a Hunger die.
 - **A failure with a 1 on a Hunger die** has the note `bestialFailure` and the highlight `min`. It fails with fewer successes than the difficulty. With no difficulty, only a roll with no success is known to fail.
-- One of the two can have no dice: `hunger(5d10, 0d10)`. A bonus goes outside: `hunger(4d10, 2d10)+1`. After a target it can also be inside, where it is one more success for the difficulty: `hunger(4d10>=6+1, 2d10>=6, 3)`.
+- One of the two can have no dice: `hunger(5d10, 0d10)`. A bonus goes outside: `hunger(4d10, 2d10)+1`. Inside it is the error `notParts`, also in a group or in a function, as in `hunger(max(4d10+1, 0), 2d10)`. After a target it can also be inside, where it is one more success for the difficulty: `hunger(4d10>=6+1, 2d10>=6, 3)`.
 - There is no average (`noAverage`), as for any count of successes.
 
 ## Tables
