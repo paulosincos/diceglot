@@ -33,6 +33,12 @@ Node 22.18 or later, and `npm ci`.
 - An export needs a TSDoc comment with a `@category`. `docs/versioning.md` says what is a major, a minor and a patch version.
 - The English text of an error can also be in the programs that use the package: [flex-dice-roller](https://github.com/paulosincos/flex-dice-roller) has a test that compares them. Say so in the pull request when one changes.
 
+## Errors
+
+- Every error has a code of its own (S70, D82): `new DiceError(message('code', { ... }))`, and never a text written in the code, in the engine, in a notation or in a function. This is also the rule of the packages of the notations.
+- A new kind of error needs, in the same change: its entry in `MessageVars` and its text in `src/messages.ts`, its line in `docs/guides/errors.md`, a test, and the changelog. For a notation in another package, the code is added and released here first.
+- A value of a message is a piece of the formula, a number or an example of a formula, never a word of English: a program could not translate it.
+
 ## Notations
 
 - A notation of a product that belongs to a company lives in a repository and a package of its own, and uses only what this package exports (D69). Here it is named only in the README and in the playground, with its tests, and in a line of the changelog when one of these two changes: not in the decisions or the safeguards.

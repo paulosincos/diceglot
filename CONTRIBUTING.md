@@ -45,6 +45,17 @@ A notation of a product with an owner lives in a repository of its own and uses 
 
 A change in what `Build`, `ReadContext` or the tree do can break them: run their tests with the new engine before the merge. To show a new version of one in the playground, change its commit in `package.json` and run `npm install`.
 
+## Errors
+
+Programs translate an error by its code, so every error has one ([S70](docs/safeguards.md#s70-every-error-of-the-engine-and-of-a-notation-has-a-code)). To add an error:
+
+1. Look for a code that already says it, in [the guide of the errors](docs/guides/errors.md#the-codes).
+2. If there is none, add one to `MessageVars` and to the texts of `src/messages.ts`. Name what is wrong, and not the notation. Its values are pieces of the formula, numbers or examples of formulas, and never words of English.
+3. Add its line to the guide and to the changelog, and a test that asks for the code, not only for the text.
+4. For a notation in another package, release it here first. That package then asks for the new version of `diceglot`.
+
+The lint fails on an error that is only a text.
+
 ## Documentation
 
 The documentation is Markdown in `docs/` and the `README.md`, written in English. The API reference is built from the comments of the code by TypeDoc, and `docs/` is built into the same site.
