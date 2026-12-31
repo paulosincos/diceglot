@@ -1,6 +1,6 @@
 # diceglot
 
-A polyglot dice engine. It reads the notations of Dice Roller (the Obsidian plugin) and RPG Dice Roller (the JavaScript library), of Roll20, of Foundry VTT and of the narrative dice of Genesys and Star Wars with packages of their own, and the one that you write. You import the ones you want, and one evaluator rolls them all. It has no dependencies, and it runs in Node, in a browser and in a Worker.
+A polyglot dice engine. It reads a basic notation for simple rolls, the notations of Dice Roller (the Obsidian plugin) and RPG Dice Roller (the JavaScript library), of Roll20, of Foundry VTT and of the narrative dice of Genesys and Star Wars with packages of their own, and the one that you write. You import the ones you want, and one evaluator rolls them all. It has no dependencies, and it runs in Node, in a browser and in a Worker.
 
 - Try it in the [playground](https://paulosincos.github.io/diceglot/): write a formula, pick a notation, and see the result from the total down to how each part was rolled.
 - Read the [documentation and the API reference](https://paulosincos.github.io/diceglot/api/).
@@ -60,6 +60,7 @@ New to the package? [Getting started](docs/getting-started.md) goes step by step
 | --- | --- |
 | [Dice Roller](docs/notations/diceroller.md), the Obsidian plugin (11.4.2) | `obsidiandiceroller`, in this package |
 | [RPG Dice Roller](docs/notations/rpgdiceroller.md), the JavaScript library (5.5.4) | `rpgdiceroller`, in this package |
+| [Basic](docs/notations/basic.md): the usual arithmetic with dice in it, such as `1d6+2` and `(1d6+2)*2` | `basic`, in this package |
 | Roll20 | `roll20`, in another package: [diceglot-roll20](https://github.com/paulosincos/diceglot-roll20) |
 | Foundry VTT | `fvtt`, in another package: [diceglot-fvtt](https://github.com/paulosincos/diceglot-fvtt) |
 | Narrative dice, of Genesys and Star Wars | `narrative`, in another package: [diceglot-narrative](https://github.com/paulosincos/diceglot-narrative) |
@@ -80,7 +81,7 @@ engine.roll('1d66%', { notation: 'obsidiandiceroller' }).notation; // → 'obsid
 
 | Feature | What it gives | Guide |
 | --- | --- | --- |
-| Notations | Two in the package, more in packages of their own, or `'auto'` to pick one for each formula. Only the ones you import are in your program. | [Notations](docs/notations/index.md) |
+| Notations | Three in the package, more in packages of their own, or `'auto'` to pick one for each formula. Only the ones you import are in your program. | [Notations](docs/notations/index.md) |
 | Results | A total, a line of text, the dice with their faces, a tree that says how each part was worked out, every random number used, and an id for the roll and for each thrown die. | [Results](docs/guides/results.md) |
 | Configuration | Layers (package, global, engine, call), `configure`, `createEngine`, limits for formulas of people you do not trust. | [Configuration](docs/guides/configuration.md) |
 | Random numbers | Seeds, a saved state, `fork`, Web Crypto, fixed sequences for tests, and replay. | [Random numbers](docs/guides/random.md) |
@@ -95,7 +96,7 @@ engine.roll('1d66%', { notation: 'obsidiandiceroller' }).notation; // → 'obsid
 
 - [Getting started](docs/getting-started.md): from the first roll to seeds.
 - Guides: [results](docs/guides/results.md), [configuration](docs/guides/configuration.md), [random numbers](docs/guides/random.md), [names and tables](docs/guides/names-and-tables.md), [dice from outside](docs/guides/dice-from-outside.md), [editing a roll](docs/guides/editing-a-roll.md), [extending](docs/guides/extending.md), [write a notation](docs/guides/writing-a-notation.md), [what the engine does](docs/guides/what-the-engine-does.md) and [errors](docs/guides/errors.md).
-- Notations, for players and for developers: [which one to choose](docs/notations/index.md), [Dice Roller](docs/notations/diceroller.md) and [RPG Dice Roller](docs/notations/rpgdiceroller.md). A [cheat sheet](docs/cheatsheet.md) and a [glossary](docs/glossary.md) go with them.
+- Notations, for players and for developers: [which one to choose](docs/notations/index.md), [Dice Roller](docs/notations/diceroller.md), [RPG Dice Roller](docs/notations/rpgdiceroller.md) and [Basic](docs/notations/basic.md). A [cheat sheet](docs/cheatsheet.md) and a [glossary](docs/glossary.md) go with them.
 - [Versioning](docs/versioning.md) says what a major, a minor and a patch version may change, [safeguards](docs/safeguards.md) lists every limit and why it is there, and [decisions](docs/decisions.md) records the choices of design behind the API.
 - The [API reference](https://paulosincos.github.io/diceglot/api/) is built from the comments of the code.
 

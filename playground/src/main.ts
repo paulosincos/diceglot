@@ -5,7 +5,7 @@
 // Safeguard S54 (docs/safeguards.md): the reading line calls `check` only after a pause in the typing (`pause`),
 // and the history is short (`addToHistory`).
 // Safeguard S60 (docs/safeguards.md): text of the screen is only shown through `render.ts`, never parsed as HTML.
-import { createEngine, DEFAULT_LIMITS, isName, MAX_LIMITS, obsidiandiceroller, random, rpgdiceroller } from 'diceglot';
+import { basic, createEngine, DEFAULT_LIMITS, isName, MAX_LIMITS, obsidiandiceroller, random, rpgdiceroller } from 'diceglot';
 import { isNarrative, narrative } from 'diceglot-narrative';
 import { roll20 } from 'diceglot-roll20';
 import { fvtt } from 'diceglot-fvtt';
@@ -191,7 +191,7 @@ function showLineErrors(): void {
 }
 
 /** Reads what is typed, with every notation of the page. */
-const reader = createEngine({ notation: [roll20, obsidiandiceroller, rpgdiceroller, fvtt, narrative] });
+const reader = createEngine({ notation: [roll20, obsidiandiceroller, rpgdiceroller, basic, fvtt, narrative] });
 
 function updateReading(): void {
   const state = readState();

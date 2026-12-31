@@ -24,6 +24,7 @@ export const EXAMPLES: readonly Example[] = [
   { label: 'Successes', description: 'Count successes: 6d10, 8 or more (Roll20)', formula: '6d10>=8', notation: 'roll20', about: `${ROLL20}#dice-modifiers` },
   { label: 'Exploding', description: 'Exploding dice: a 6 rolls another die (Dice Roller, Obsidian)', formula: '3d6!', notation: 'obsidiandiceroller', about: 'diceroller.md' },
   { label: 'Penetrating', description: 'Penetrating dice: a 6 rolls another die, which loses 1 (RPG Dice Roller, JS)', formula: '4d6!p + 2 # damage', notation: 'rpgdiceroller', about: 'rpgdiceroller.md' },
+  { label: 'Basic', description: 'Simple arithmetic: a d8 and a bonus, doubled (Basic)', formula: '(1d8 + 3) * 2', notation: 'basic', about: 'basic.md' },
   { label: 'Advantage', description: 'Two d20, keep the higher one, plus 5 (Roll20)', formula: '2d20kh1+5', notation: 'roll20', about: `${ROLL20}#dice-modifiers` },
   { label: 'Group', description: 'A group: roll 3d6 and 2d8 and keep the higher total (Roll20)', formula: '{3d6, 2d8}kh1', notation: 'roll20', about: `${ROLL20}#groups` },
   { label: 'Function', description: 'An attack and its damage, each with a label (Roll20)', formula: 'each({1d20+5[Attack], 2d6+3[Damage]})', notation: 'roll20', about: `${ROLL20}#functions` },

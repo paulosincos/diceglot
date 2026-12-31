@@ -19,7 +19,7 @@ function faces(formula: string, notation: string, ...values: number[]): Outcome 
 }
 
 const HIGHLIGHTS: readonly Highlight[] = ['max', 'min', 'mixed'];
-const NOTATIONS: readonly string[] = ['roll20', 'obsidiandiceroller', 'rpgdiceroller', 'fvtt', 'narrative'];
+const NOTATIONS: readonly string[] = ['roll20', 'obsidiandiceroller', 'rpgdiceroller', 'basic', 'fvtt', 'narrative'];
 
 test('no badge and no explanation says "max", "min", "highest total" or "lowest total"', () => {
   for (const notation of NOTATIONS) {

@@ -14,6 +14,7 @@ export type { CheckResult, Failure, TryRollResult } from './engine.ts';
 export { DiceError } from './errors.ts';
 export { formatNumber } from './format.ts';
 export { nodeText, traceChildren } from './trace.ts';
+export { basic } from './basic/parser.ts';
 export { obsidiandiceroller } from './diceroller/parser.ts';
 export type { DiceRollerNotation, DicerollerDefaults } from './diceroller/parser.ts';
 export { rpgdiceroller } from './rpgdiceroller/parser.ts';

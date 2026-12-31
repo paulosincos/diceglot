@@ -189,7 +189,7 @@ test('the check counts the nodes as the limit of steps does, and a long chain do
   assert.equal(checkReading({ tree: node }, build, 1, RULES, 100), 40_001);
   assert.equal(countNodes(node), 40_001);
   for (const definition of ALL) {
-    const formula = definition.name === 'signs' ? '2g1y' : '3d6kh2+4';
+    const formula = { signs: '2g1y', basic: '(3d6+2)*4' }[definition.name as string] ?? '3d6kh2+4';
     const read = readWith(definition, formula, DEFAULT_SETTINGS);
     assert.equal(read.size, countNodes(read.node), definition.name);
   }

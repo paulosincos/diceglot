@@ -37,7 +37,7 @@ export interface Reading {
 }
 
 /**
- * A way of writing dice: what `DiceConfig.notation` takes. The package has some (`rpgdiceroller`, `obsidiandiceroller`...), another
+ * A way of writing dice: what `DiceConfig.notation` takes. The package has some (`rpgdiceroller`, `obsidiandiceroller`, `basic`), another
  * package may have more, and a program can write its own; see the guide "Write a notation".
  *
  * @category Notations

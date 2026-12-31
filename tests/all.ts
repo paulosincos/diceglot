@@ -1,6 +1,6 @@
 /**
- * The package with four notations in it, for the tests that are not about choosing one: `plain` first and `signs`, which
- * are of the tests, and the ones of the package. `createEngine` and the loose functions start from there.
+ * The package with five notations in it, for the tests that are not about choosing one: `plain` first and `signs`, which
+ * are of the tests, and the three of the package. `createEngine` and the loose functions start from there.
  * `tests/config.test.ts` looks at the package as it is.
  */
 import * as api from '../src/index.ts';
@@ -11,7 +11,7 @@ import { signs } from './signs.ts';
 export * from '../src/index.ts';
 export { plain, signs };
 
-export const ALL = [plain, api.obsidiandiceroller, api.rpgdiceroller, signs] as const;
+export const ALL = [plain, api.obsidiandiceroller, api.rpgdiceroller, signs, api.basic] as const;
 
 api.configure({ notation: ALL });
 const base = api.createEngine({ notation: ALL });

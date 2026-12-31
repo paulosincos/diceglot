@@ -2,7 +2,7 @@
 
 A formula can mention things that only your program knows: a name (`attack+dex`) or a table of a note (`1d6+[[Weapons#Damage]]`). diceglot does not know them. It asks your program, through two functions of the configuration: `resolve` for names and `table` for tables. This guide says how, and how `rollAsync` waits when they answer late.
 
-The notation says whether it has names and tables. Dice Roller has names, and RPG Dice Roller has neither. In the examples, `myNotation` is the [example notation](https://github.com/paulosincos/diceglot/tree/main/examples/my-notation) of [Write a notation](writing-a-notation.md), which has both.
+The notation says whether it has names and tables. Dice Roller has names, and RPG Dice Roller and Basic have neither. In the examples, `myNotation` is the [example notation](https://github.com/paulosincos/diceglot/tree/main/examples/my-notation) of [Write a notation](writing-a-notation.md), which has both.
 
 ## In short
 

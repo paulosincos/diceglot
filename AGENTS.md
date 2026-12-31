@@ -4,7 +4,7 @@ Rules for coding agents, and a short version of them for people. [CONTRIBUTING.m
 
 ## Where things are
 
-- `src/`: the engine, and the two notations that stay in this package. Other notations are in packages of their own.
+- `src/`: the engine, and the notations that stay in this package. Other notations are in packages of their own.
 - `docs/`: the documentation, which goes to npm with the package. The code blocks in it are run by the tests.
 - `docs/decisions.md` (`D<n>`) and `docs/safeguards.md` (`S<n>`): why things are as they are.
 - `etc/diceglot.api.md`: the report of the public API, written by `npm run build`.

@@ -1,6 +1,19 @@
 # Cheat sheet
 
-One page for players: the formulas you will use most, side by side. Each row says what the formula does, and "Try it" opens the [playground](https://paulosincos.github.io/diceglot/) with the formula ready to roll. For the full rules, follow the link of each notation: [Dice Roller](notations/diceroller.md) and [RPG Dice Roller](notations/rpgdiceroller.md). New to the words? See the [glossary](glossary.md). To choose a notation, see the [notations page](notations/index.md).
+One page for players: the formulas you will use most, side by side. Each row says what the formula does, and "Try it" opens the [playground](https://paulosincos.github.io/diceglot/) with the formula ready to roll. For the full rules, follow the link of each notation: [Basic](notations/basic.md), [Dice Roller](notations/diceroller.md) and [RPG Dice Roller](notations/rpgdiceroller.md). New to the words? See the [glossary](glossary.md). To choose a notation, see the [notations page](notations/index.md).
+
+## Basic
+
+The usual arithmetic with dice in it, and nothing else. Full page: [Basic](notations/basic.md).
+
+| Formula | What it does | Try it |
+| --- | --- | --- |
+| `2d6+3` | two d6 plus 3 | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=MmQ2KzM&n=basic) |
+| `d6` | a single d6 | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=ZDY&n=basic) |
+| `1d8 + 2d6 - 1` | dice of more than one kind, and a penalty | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=MWQ4ICsgMmQ2IC0gMQ&n=basic) |
+| `(1d6+2)*2` | a d6 plus 2, doubled | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=KDFkNisyKSoy&n=basic) |
+| `1d6/2` | half of a d6, not rounded | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=MWQ2LzI&n=basic) |
+| `d100` | a number from 1 to 100 | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=ZDEwMA&n=basic) |
 
 ## Dice Roller (Obsidian)
 
