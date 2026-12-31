@@ -5,9 +5,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { check, createEngine, DiceError, edit, preview, random, roll, rollAsync, rollTotal, tryRoll, tryRollAsync } from './all.ts';
+import { check, createEngine, DiceError, edit, plain, preview, random, roll, rollAsync, rollTotal, tryRoll, tryRollAsync } from './all.ts';
 import type { DiceEngine, DieRequest, Notation, Outcome, PartDie, PartPreview, Redistribute, RollOptions, RollPart } from './all.ts';
 import { faces, script } from './helpers.ts';
+import { createEngine as engineOfPackage } from '../src/index.ts';
 
 const MODES: readonly Redistribute[] = ['none', 'samePart', 'removed', 'all'];
 const NONE = (): number => {
@@ -317,6 +318,101 @@ test('a number that changed is used, and the dice stay', () => {
   const asked: DieRequest[] = [];
   roll(parts, { ...at(3), rollDice: (dice) => (asked.push(...dice), dice.map(() => 1)) });
   assert.deepEqual(asked.map((die) => [die.reason, die.sides]), [['throw', 6]]);
+});
+
+/** Functions that may use a number as the faces of a die, or to choose what is rolled. */
+const choosing = createEngine({
+  functions: {
+    add: {
+      byArg: { args: { min: 1, max: 1 }, evaluate: ([n], ctx) => ({ items: [{ value: { kind: 'number', value: 0 }, dice: ctx.throwDice([n.number().value]) }] }) },
+      either: { args: { min: 3, max: 3 }, evaluate: ([n, a, b]) => (n.number().value === 0 ? a : b).roll() },
+    },
+  },
+});
+/** The dice of a result, as `d20:19=` for an old one and `d20:19?` for one of now. */
+const told = (outcome: Outcome): string => outcome.dice.map((die) => `d${die.max}:${die.rolls.join('>')}${die.reused ? '=' : '?'}`).join(' ');
+
+/** Rolls `formula` with `n`, and its parts with `n` changed. Each new die shows 1 by the source and 2 by the program; gives both, and the dice the program was asked for. */
+function withNumber(formula: string, before: number, after: number, shown: readonly number[], options: RollOptions = {}): { source: string; program: string; asked: number[][] } {
+  const at = (n: number): RollOptions => ({ ...options, resolve: (name) => (name === 'n' ? n : options.resolve?.(name, {} as never)) });
+  const parts = copy(choosing.edit(choosing.roll(formula, { ...at(before), random: random.sequence(shown) })));
+  const asked: number[][] = [];
+  const program = choosing.roll(parts, { ...at(after), random: () => 0, rollDice: (dice) => (asked.push(dice.map((die) => die.sides)), dice.map(() => 2)) });
+  return { source: told(choosing.roll(parts, { ...at(after), random: () => 0 })), program: told(program), asked };
+}
+
+test('a number that changed and is the faces of a die gives no face to a die of another type (Safeguard S66)', () => {
+  assert.deepEqual(withNumber('byArg(n)', 6, 20, [0.9]), { source: 'd20:1?', program: 'd20:2?', asked: [[20]] });
+  assert.deepEqual(withNumber('1d(n)', 6, 20, [0.9]), { source: 'd20:1?', program: 'd20:2?', asked: [[20]] });
+  assert.deepEqual(withNumber('(n)d(n)', 3, 2, faces(3, 3, 1, 2)), { source: 'd2:1? d2:1?', program: 'd2:2? d2:2?', asked: [[2, 2]] });
+  // What was rolled before that die is of the same type, and stays.
+  assert.deepEqual(withNumber('(n)d6*1d(n)', 6, 4, faces(6, 1, 2, 3, 4, 5, 6, 3)), { source: 'd6:1= d6:2= d6:3= d6:4= d4:1?', program: 'd6:1= d6:2= d6:3= d6:4= d4:2?', asked: [[4]] });
+  // With the same number, nothing is rolled.
+  assert.deepEqual(withNumber('byArg(n)*1d(n)', 6, 6, faces(6, 4, 5)), { source: 'd6:4= d6:5=', program: 'd6:4= d6:5=', asked: [] });
+});
+
+test('a number that changed gives the number of a die to no table, and the one of a table to no die (Safeguard S66)', () => {
+  const table: RollOptions['table'] = () => ({ pick: (next) => ({ text: ['5', '6'][Math.floor(next() * 2)] }) });
+  assert.deepEqual(withNumber('(n)d6*[[loot]]', 0, 1, [0.9], { table }), { source: 'd6:1?', program: 'd6:2?', asked: [[6]] });
+  assert.deepEqual(withNumber('either(n, 1d6, [[loot]])*1d6', 0, 1, faces(6, 6, 5), { table }), { source: 'd6:1?', program: 'd6:2?', asked: [[6]] });
+});
+
+test('a saved die with a list of faces is not the die of the same ends when a number changes (Safeguard S66)', () => {
+  const resolve: RollOptions['resolve'] = (name) => (name === 'odd' ? { formula: '1d[1,3,5]', notation: 'obsidiandiceroller' } : undefined);
+  assert.equal(edit(roll('odd', { resolve, random: script(faces(3, 2)) }))[0].dice?.[0].die, 'd[1,3,5]');
+  // The list is kept where a list is asked for. The number 0.5 is a 3 on the two dice.
+  assert.equal(withNumber('odd*n', 1, 2, faces(3, 2), { resolve }).source, 'd5:3=');
+  assert.equal(withNumber('either(n, odd, 1d5)', 0, 1, faces(3, 2), { resolve }).source, 'd5:1?');
+});
+
+test('an engine that does not have the notation of a saved formula still edits the roll', () => {
+  const resolve: RollOptions['resolve'] = () => ({ formula: '1d[1,3,5]', notation: 'obsidiandiceroller' });
+  const outcome = roll('odd*2+odd', { resolve, random: script(faces(3, 2, 3)) });
+  const only = engineOfPackage({ notation: [plain] });
+  // It knows only the ends of the die, as a list that an older version made, and gives the same roll again.
+  assert.deepEqual(only.edit(outcome).map((part) => part.dice?.[0].die), ['d5', 'd5']);
+  assert.equal(roll(only.edit(outcome), { resolve, random: NONE }).total, outcome.total);
+});
+
+test('when nobody can tell whose each number is, a number that changed rolls the part again (Safeguard S66)', () => {
+  const resolve: RollOptions['resolve'] = (name) => (name === 'omen' ? { formula: '1g', notation: 'signs' } : undefined);
+  // Dice of symbols are not in the list of the dice of a part.
+  assert.equal(withNumber('either(n, 1d6, omen)*(n)d6', 0, 0, [0.9], { resolve }).source, 'd6:6=');
+  assert.equal(withNumber('either(0, (n)d6, omen)', 1, 2, [0.9], { resolve }).source, 'd6:6= d6:1?');
+  const both = createEngine({ functions: { add: { first: { args: { min: 2, max: 2 }, evaluate: (args) => args.map((arg) => arg.roll())[0] } } } });
+  const at = (n: number): RollOptions => ({ resolve: (name) => (name === 'n' ? n : resolve(name, {} as never)) });
+  for (const [formula, numbers, dice] of [['first((n)d6, omen)', [0.9, 0.9], 'd6:1? d6:1?'], ['first(n, omen)', [0.9], '']] as const) {
+    const parts = both.edit(both.roll(formula, { ...at(1), random: random.sequence([...numbers]) }));
+    assert.equal(told(both.roll(parts, { ...at(1), random: NONE })), dice && 'd6:6=');
+    assert.equal(told(both.roll(parts, { ...at(2), random: () => 0 })), dice);
+  }
+});
+
+test('the digits of a d36% keep their places when a number changes (Safeguard S66)', () => {
+  const at = (n: number): RollOptions => ({ notation: 'obsidiandiceroller', resolve: () => n });
+  const parts = edit(roll('(n)d36%', { ...at(1), random: script(faces(3, 2), faces(6, 5)) }));
+  const outcome = roll(parts, { ...at(2), random: script(faces(3, 1), faces(6, 4)) });
+  assert.deepEqual(outcome.dice.map((die) => [die.rolls, die.reused]), [[[25], true], [[14], false]]);
+  // The 1 of a d16% is no die, and it takes a number too.
+  const ones = edit(roll('(n)d16%', { ...at(1), random: script([0], faces(6, 5)) }));
+  assert.deepEqual(roll(ones, { ...at(2), random: script([0], faces(6, 4)) }).dice.map((die) => [die.rolls, die.reused]), [[[15], true], [[14], false]]);
+});
+
+test('when a part stops being the same, the dice that waited for its numbers are thrown now, by the program too (Safeguard S66)', () => {
+  // The `1d6` is written in the part, so it is asked for before the name is read.
+  const parts = edit(roll('attack*1d6', { ...saved('1d6'), random: script(faces(6, 6, 5)) }));
+  assert.equal(told(roll(parts, { ...saved('1d8'), random: () => 0 })), 'd8:1? d6:1?');
+  const asked: number[][] = [];
+  const rollDice = (dice: readonly DieRequest[]): number[] => (asked.push(dice.map((die) => die.sides)), dice.map(() => 2));
+  assert.equal(told(roll(parts, { ...saved('1d8'), rollDice, random: NONE })), 'd8:2? d6:2?');
+  assert.deepEqual(asked, [[8], [6]]);
+  // With explosions, which are asked for after the first throws.
+  assert.deepEqual(withNumber('1d(n)!*2d6!', 6, 20, faces(6, 6, 1, 6, 1, 1)), { source: 'd20:1? d6:1? d6:1?', program: 'd20:2? d6:2? d6:2?', asked: [[6, 6, 20]] });
+});
+
+test('a new explosion of a number that changed takes no number of an old die', () => {
+  // With 4, the 4 explodes too. The dice of before stay, and only its explosion is thrown.
+  assert.deepEqual(withNumber('3d6!>(n)', 5, 4, faces(6, 6, 1, 4, 3)), { source: 'd6:6= d6:1= d6:4= d6:1? d6:3=', program: 'd6:6= d6:1= d6:4= d6:2? d6:3=', asked: [[6]] });
 });
 
 test('a table gives the same row, and is picked again when its cell changed or its part did', () => {

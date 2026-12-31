@@ -78,6 +78,8 @@ class Replay {
       this.values.push(value);
       return value;
     } catch (error) {
+      // The attempt stopped here to ask for a die: the source gave nothing.
+      if (this.attempt.stopped) throw error;
       this.values.push(Number.NaN);
       this.thrown.set(place, error);
       throw error;
@@ -112,13 +114,15 @@ class Table implements Outside {
   private readonly replay: Replay;
   private readonly works: SharedWork[] = [];
   private worksAt = 0;
-  private readonly groups: { wants: readonly DieRequest[]; numbers: readonly (number | null)[] }[] = [];
+  private readonly groups: { wants: readonly DieRequest[]; numbers: (number | null)[] }[] = [];
   private at = 0;
   private attempt: Attempt = new Attempt();
   private readonly known: Known | null;
   private readonly asks: boolean;
   /** The group the roll waits for, when some of its dice are known: `undefined` for each one that is asked for. */
   private partial: { wants: readonly DieRequest[]; numbers: readonly (number | null | undefined)[] } | null = null;
+  /** Is the roll waiting for dice of groups that are here already, because the numbers they were going to have were dropped? */
+  private dropped = false;
   /** How many dice this attempt got again. */
   given = 0;
 
@@ -188,6 +192,25 @@ class Table implements Outside {
     this.known?.saw(kind, key, value);
   }
 
+  takes(thrownId: number | null): void {
+    this.known?.takes(thrownId);
+  }
+
+  /**
+   * The number that a die of before had, for the next draw; null when the source gives it. When the program throws the dice,
+   * the roll stops for the ones that lost their numbers: they are dice of now (Safeguard S66, docs/safeguards.md).
+   */
+  number(): number | null {
+    const got = (this.known as Known).number();
+    if (typeof got === 'number') return got;
+    if (!this.asks || got.length === 0) return null;
+    this.attempt.dice = got;
+    this.attempt.stopped = true;
+    this.dropped = true;
+    // eslint-disable-next-line @typescript-eslint/only-throw-error
+    throw NOT_LOADED;
+  }
+
   /** At the end of an attempt that gave a result: every die that came is in it. */
   finish(): void {
     if (this.at < this.groups.length) throw changed();
@@ -215,6 +238,23 @@ class Table implements Outside {
       }
       return numberOfFace(answer, sides);
     });
+    if (this.dropped) {
+      const late = new Map(wants.map(({ thrownId }, i) => [thrownId, numbers[i]]));
+      // Only the last time that each die was asked for: the faces of before were used.
+      for (let at = this.groups.length - 1; at >= 0 && late.size > 0; at--) {
+        const group = this.groups[at];
+        group.wants.forEach(({ thrownId }, i) => {
+          const number = late.get(thrownId);
+          if (number === undefined) return;
+          group.numbers[i] = number;
+          late.delete(thrownId);
+        });
+      }
+      // What the attempts share has the numbers of before.
+      this.works.length = 0;
+      this.dropped = false;
+      return;
+    }
     const { partial } = this;
     if (!partial) {
       this.groups.push({ wants, numbers });
@@ -262,7 +302,7 @@ export class Attempts {
     const { settings, known = null } = input;
     const source = sourceOf(settings.random);
     // A part that did not change gets the numbers it had, and takes none from the source.
-    this.replay = new Replay(known ? () => known.number() ?? source() : source);
+    this.replay = new Replay(known ? () => (this.table as Table).number() ?? source() : source);
     this.table = settings.rollDice || known ? new Table(settings.limits.steps, this.replay, known, settings.rollDice !== undefined) : null;
   }
 

@@ -36,7 +36,7 @@ export function flat<T>(lists: Iterable<readonly T[]>): T[] {
 }
 
 /** The digits of a `d66%`, or null for any other type. */
-const digitsOf = (type: string): number[] | null => (/^d\d+%$/.test(type) ? [...type.slice(1, -1)].map(Number) : null);
+export const digitsOf = (type: string): number[] | null => (/^d\d+%$/.test(type) ? [...type.slice(1, -1)].map(Number) : null);
 
 /** The type of the dice whose faces go from `min` to `max`. */
 export function rangeType(min: number, max: number): string {
@@ -136,6 +136,18 @@ export function writtenIn(root: FormulaNode, text: string): Written {
     for (let i = children.length - 1; i >= 0; i--) todo.push({ node: children[i], inside: inside || i >= args, called });
   }
   return { terms, calls, names, calculated };
+}
+
+/** The type of the dice of every term under `root`, by where the term starts. A term whose faces are calculated has none. Safeguard S22 (docs/safeguards.md): a list of what is left, not recursion. */
+export function typesIn(root: FormulaNode): Map<number, string> {
+  const types = new Map<number, string>();
+  const todo: FormulaNode[] = [root];
+  for (let node = todo.pop(); node !== undefined; node = todo.pop()) {
+    const type = node.type === 'dice' ? typeOf(node) : null;
+    if (type !== null) types.set(node.start, type);
+    for (const child of childrenOf(node)) todo.push(child);
+  }
+  return types;
 }
 
 /** The parts of the sum of a formula, from the first to the last. */
