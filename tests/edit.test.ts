@@ -307,6 +307,15 @@ test('when the saved formula itself changed, its dice are rolled: no face goes t
   assert.deepEqual(asked.map((die) => die.sides), [6, 6, 8]);
 });
 
+test('when a saved formula is now a number, its dice go to no other die (Safeguard S66)', () => {
+  const parts = edit(roll('attack*1d6', { ...saved('2d6'), random: script(faces(6, 6, 1, 3)) }));
+  const now: RollOptions = { resolve: () => 3 };
+  assert.deepEqual(roll(parts, { ...now, random: script(faces(6, 4)) }).dice.map((die) => [die.value, die.reused]), [[4, false]]);
+  const asked: DieRequest[] = [];
+  assert.equal(roll(parts, { ...now, rollDice: (dice) => (asked.push(...dice), dice.map(() => 2)) }).total, 6);
+  assert.deepEqual(asked.map((die) => die.sides), [6]);
+});
+
 test('a number that changed is used, and the dice stay', () => {
   const at = (level: number): RollOptions => ({ resolve: () => level });
   const parts = edit(roll('(1d6+level)*2+(level)d6', { ...at(2), random: script(faces(6, 4, 5, 6)) }));
