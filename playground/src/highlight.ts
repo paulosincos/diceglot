@@ -63,16 +63,30 @@ const WORDS: Record<NotationName, Words> = {
   },
 };
 
+type Notes = Outcome['notes'];
+
+/**
+ * Is a `mixed` of this roll a messy critical of `hunger`? The function gives it for a 10 on a Hunger die, with no die on
+ * its lowest face. With a failure in the same roll, it can also be the two together.
+ */
+function isMessy(notes: Notes): boolean {
+  const has = (code: string): boolean => notes.some((note) => note.code === code);
+  return has('messyCritical') && !has('bestialFailure') && !has('criticalFailure');
+}
+
 /** The word that says what a color says, because color alone is not enough (WCAG 1.4.1). */
-export function highlightWord(highlight: Highlight, notation: string): string | null {
-  return highlight === null ? null : WORDS[notation as NotationName].badge[highlight];
+export function highlightWord(highlight: Highlight, notation: string, notes: Notes): string | null {
+  if (highlight === null) return null;
+  return highlight === 'mixed' && isMessy(notes) ? 'dice: messy critical' : WORDS[notation as NotationName].badge[highlight];
 }
 
 /** What the badges on the screen mean, in one text for all of them, or null when there is no badge. */
-export function highlightHelp({ value, highlight, notation }: Pick<Outcome, 'value' | 'highlight' | 'notation'>): string | null {
+export function highlightHelp({ value, highlight, notation, notes }: Pick<Outcome, 'value' | 'highlight' | 'notation' | 'notes'>): string | null {
   // The page shows the badge of each item of a list, and not the one of the whole list.
   const shown = value.kind === 'list' ? value.items.map((item) => item.highlight) : [highlight];
   const { help, end } = WORDS[notation as NotationName];
-  const sides = (['max', 'min'] as const).filter((side) => shown.includes(side) || shown.includes('mixed'));
-  return sides.length === 0 ? null : [...sides.map((side) => help[side]), end].join(' ');
+  const messy = shown.includes('mixed') && isMessy(notes);
+  const sides = (['max', 'min'] as const).filter((side) => shown.includes(side) || (shown.includes('mixed') && !(messy && side === 'min')));
+  if (sides.length === 0) return null;
+  return [...sides.map((side) => help[side]), ...(messy ? ['Messy critical: one of the 10 is on a Hunger die.'] : []), end].join(' ');
 }

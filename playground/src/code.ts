@@ -59,6 +59,11 @@ export function installFor(state: State, version: string): string {
   return ['npm install', ...packages].join(' ').replace(/ diceglot(?= |$)/, version.includes('-') ? ' diceglot@next' : '$&');
 }
 
+/** The first line of the code: what to install. The page of the main branch (`next`) can use what no version on npm has yet. */
+export function installLine(state: State, version: string, next: boolean): string {
+  return `// ${installFor(state, version)}${next ? ` (this page is newer than diceglot ${version}: something new here needs the next version)` : ''}`;
+}
+
 /** The imports, one line for each package. */
 function importsOf(state: State): string[] {
   const names = new Map([['diceglot', ['createEngine', 'random']]]);
