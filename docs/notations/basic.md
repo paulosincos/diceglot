@@ -2,7 +2,7 @@
 
 The arithmetic that everyone knows, with dice in it, such as `1d6+2` and `(1d6+2)*2`, and nothing else. A program picks it with `notation: basic`. It is for a program that wants simple formulas only, and for a player who has never written one: everything it reads is on this page.
 
-It is not the notation of another program. It is the part that dice rollers have in common. A formula that is right here gives the same roll in Dice Roller, and in RPG Dice Roller too when it reads it: that one refuses a `D` in upper case, a `+` at the start, `0d6` and `02d6`.
+It is not the notation of another program. It is the part that dice rollers have in common. A formula that is right here gives the same roll in Dice Roller, and in RPG Dice Roller too when it reads it: that one refuses a `D` in upper case, a `+` that is a sign (`+1d6`, `2*(+3)`), and a number of dice or of faces that starts with 0 (`0d6`, `02d6`, `1d06`).
 
 What all the notations share (limits, highlight, average, breakdown) is on the [notations page](index.md), and the [cheat sheet](../cheatsheet.md) puts the most used formulas side by side.
 

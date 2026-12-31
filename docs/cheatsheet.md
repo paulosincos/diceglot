@@ -1,6 +1,6 @@
 # Cheat sheet
 
-One page for players: the formulas you will use most, side by side. Each row says what the formula does, and "Try it" opens the [playground](https://paulosincos.github.io/diceglot/) with the formula ready to roll. For the full rules, follow the link of each notation: [Dice Roller](notations/diceroller.md) and [RPG Dice Roller](notations/rpgdiceroller.md). New to the words? See the [glossary](glossary.md). To choose a notation, see the [notations page](notations/index.md).
+One page for players: the formulas you will use most, side by side. Each row says what the formula does, and "Try it" opens the [playground](https://paulosincos.github.io/diceglot/) with the formula ready to roll. For the full rules, follow the link of each notation: [Basic](notations/basic.md), [Dice Roller](notations/diceroller.md) and [RPG Dice Roller](notations/rpgdiceroller.md). New to the words? See the [glossary](glossary.md). To choose a notation, see the [notations page](notations/index.md).
 
 ## Basic
 

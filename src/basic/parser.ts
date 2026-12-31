@@ -14,6 +14,8 @@ import { DiceError, TextReader, isDigit, message } from '../kit.ts';
 import type { FormulaNode, Notation, ReadContext, Reading } from '../kit.ts';
 
 function parseBasic(text: string, { build, limits }: ReadContext): Reading {
+  // Safeguard S5 and Safeguard S21 (docs/safeguards.md): the length is checked first, before anything is read.
+  if (text.length > limits.length) throw new DiceError(message('tooLong', { max: limits.length }));
   const reader = new TextReader(text);
   let depth = 0;
 

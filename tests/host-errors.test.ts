@@ -178,7 +178,7 @@ test('a callback that returns the wrong shape throws a TypeError that names it',
   const wrong: [string, Partial<RollOptions>, RegExp][] = [
     ['forca', { resolve: (() => ({ notation: 'plain' })) as never }, /^resolve returned \{"notation":"plain"\} for "forca"; it must return a number, \{ formula, notation \}, \{ error \} or undefined\.$/],
     ['forca', { resolve: (() => '1d6') as never }, /^resolve returned "1d6" for "forca"/],
-    ['forca', { resolve: () => ({ formula: '1d6', notation: 'x' }) }, /^resolve, for "forca": There is no notation with the name "x" here; there is "plain", "obsidiandiceroller", "rpgdiceroller", "signs"\. Import it/],
+    ['forca', { resolve: () => ({ formula: '1d6', notation: 'x' }) }, /^resolve, for "forca": There is no notation with the name "x" here; there is "plain", "obsidiandiceroller", "rpgdiceroller", "signs", "basic"\. Import it/],
     ['[[Armas]]', { table: (() => 5) as never }, /^table returned 5 for "Armas"/],
     ['[[Armas]]', { table: (() => 'Armas') as never }, /^table returned "Armas" for "Armas"/],
     ['[[Armas]]', { table: () => ({ pick: () => 7 }) as never }, /^pick returned 7 for "Armas"/],

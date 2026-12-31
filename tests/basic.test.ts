@@ -164,7 +164,7 @@ test('what it reads gives the same roll as in the two other notations of the pac
   };
   for (const formula of ['1d6+2', 'd20', '1d8 + 2d6 - 1', '-1d4+10', '10-3-2', '3d10-1d4+7', '(1d6+2)*2', '1d6/2', '10/3', '((1d6+1)*2-3)/4 + 1d4', '-2*3', '-(1d6-3)*2']) same(formula, ['rpgdiceroller', 'obsidiandiceroller']);
   // What the page says that RPG Dice Roller refuses.
-  for (const formula of ['2D6', '+1d6', '0d6', '02d6']) {
+  for (const formula of ['2D6', '+1d6', '2*(+3)', '0d6', '02d6', '1d06']) {
     same(formula, ['obsidiandiceroller']);
     assert.equal(all.tryRoll(formula, { notation: 'rpgdiceroller' }).ok, false, formula);
   }

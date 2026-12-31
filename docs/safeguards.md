@@ -64,7 +64,7 @@ Rules:
 - **Rule:** Every notation refuses a formula over 1 000 characters (`limits.length`, S17) with `tooLong`, before reading it.
 - **Why:** Reading and rolling a long formula costs time and stack, and a person never writes one that long.
 - **Evidence:** A formula of 1 001 characters gives `tooLong` and no work is done (2026-12-20).
-- **Where:** `src/limits.ts`, `src/diceroller/parser.ts`, `src/rpgdiceroller/parser.ts`
+- **Where:** `src/limits.ts`, `src/diceroller/parser.ts`, `src/rpgdiceroller/parser.ts`, `src/basic/parser.ts`
 - **Guarded by:** `tests/limits.test.ts` "a formula over 1000 characters is too long, in the plain notation and in Dice Roller"
 - **Changing it:** Measure again the time and the memory of the slowest formula that reaches the limit, in Node 22 and in a browser. A lower limit makes valid formulas fail, and a higher one lets more work through: both are a major version (`docs/versioning.md`).
 - **Decisions:** from the start; D16 makes it configurable
@@ -256,8 +256,8 @@ Rules:
 - **Rule:** `readWith` checks `limits.length` before a notation gets the text, and every parser of the package checks it before anything else too: the Dice Roller one before it builds the clean text and its map, and with `notation: 'auto'` the door checks it before it asks `detects`. A formula that is too long for the first notation is not read again with the other one to suggest `otherNotation`.
 - **Why:** A text of 1 MB should cost microseconds to refuse, not the time to read it: the Dice Roller notation built its map first, and `failure` read the formula again with the other notation.
 - **Evidence:** 1 MB of text took 97 ms to give `tooLong` in the Dice Roller notation and 165 ms to pass `check` in the notation of dice of symbols of the first engine; now every notation refuses it in under 50 ms, and the formula of the roll is read once (`readCounts.main` is 1) (2026-12-20).
-- **Where:** `src/readers.ts`, `src/diceroller/parser.ts`, `src/engine.ts`
-- **Guarded by:** `tests/limits.test.ts` "a formula of 1 000 000 characters is too long at once, in every notation, and the other notation is not tried"; `tests/limits-config.test.ts` "'auto' refuses a formula of 1 000 000 characters at once, and reads signs and plain formulas by their look"
+- **Where:** `src/readers.ts`, `src/diceroller/parser.ts`, `src/rpgdiceroller/parser.ts`, `src/basic/parser.ts`, `src/engine.ts`
+- **Guarded by:** `tests/build.test.ts` "each notation checks the length on its own too, before it reads (Safeguard S21)"; `tests/limits.test.ts` "a formula of 1 000 000 characters is too long at once, in every notation, and the other notation is not tried"; `tests/limits-config.test.ts` "'auto' refuses a formula of 1 000 000 characters at once, and reads signs and plain formulas by their look"
 - **Changing it:** Measure again a text of 1 MB in every notation and in `'auto'`. Reading the other notation of a text that is too long only brings back the cost.
 - **Decisions:** none
 - **Status:** active
