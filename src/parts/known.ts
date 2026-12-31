@@ -175,9 +175,11 @@ export class Known {
     const part = this.current;
     if (!part?.arranged.whole) return;
     const { names, tables } = part.arranged.read.rolled as NonNullable<Arranged['read']['rolled']>;
-    if ((kind === 'name' ? names : tables).some(([name, before]) => name === key && before === value)) return;
+    const before = (kind === 'name' ? names : tables).filter(([name]) => name === key);
+    if (before.some(([, was]) => was === value)) return;
     // A number that changed may say how many dice there are, or how many faces they have. With one type of dice, `number` sees if each one is still of that type.
-    if (typeof value === 'number' && part.types) part.moved = true;
+    // A saved formula that is now a number had dice of its own, and nobody else can take them.
+    if (typeof value === 'number' && part.types && !before.some(([, was]) => typeof was === 'string')) part.moved = true;
     else part.broken = true;
   }
 
