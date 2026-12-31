@@ -88,3 +88,20 @@ test('with dice from outside, nobody is asked for a die that `among: kept` does 
   assert.equal(asked('kept'), 5);
   assert.equal(asked('all'), 6);
 });
+
+test('a sort after a group reaches the dice of a saved formula, and each use of it has its own order', () => {
+  const engine = createEngine({
+    resolve: (name) => (name === 'saved' ? { formula: 'saved', notation: 'made' } : undefined),
+    notation: {
+      name: 'made',
+      read: (text, { build }) => {
+        const node = (start: number, end: number): FormulaNode => build.name({ name: 'saved', start, end });
+        if (text === 'saved') return { tree: build.dice({ count: build.number({ value: 2, start: 0, end: 1 }), faces: 6, start: 0, end: 5 }), end: 5 };
+        const sorted = build.group({ args: [{ expr: node(1, 2), start: 1, end: 2 }], steps: [{ type: 'sort', order: 'desc' }], stepsStart: 3, start: 0, end: 5 });
+        return { tree: build.binary({ op: '+', left: sorted, right: node(6, 7) }), end: 7 };
+      },
+    },
+  });
+  const outcome = engine.roll('{a}sd+a', { random: random.sequence([1, 6, 2, 5].map((value) => (value - 0.5) / 6)) });
+  assert.equal(outcome.breakdown, '{[6, 1]}+[2, 5]');
+});

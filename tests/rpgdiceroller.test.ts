@@ -52,6 +52,9 @@ test('s after a group puts the dice of each expression in order, and not the exp
   assert.equal(four('{4d6sa}sd'), '{[6, 5, 3, 1]}');
   assert.equal(four('{4d6}kh3sd'), '{[6, 5, 3, 1d]}');
   assert.equal(six('{4d6}sd + 2d6'), '{[6, 5, 3, 1]} + [2, 4]');
+  // Inside a function and parentheses too.
+  assert.equal(four('{abs(4d6)}sd'), '{abs([6, 5, 3, 1])}');
+  assert.equal(six('{max(2d6, 1) + (4d6)}s'), '{max([3, 5], 1) + ([1, 2, 4, 6])}');
   // Only the text changes: the dice of the result stay as they fell.
   assert.deepEqual(roll('{4d6}sd', 6, 3, 5, 1, 6).dice.map((die) => die.value), [3, 5, 1, 6]);
 });

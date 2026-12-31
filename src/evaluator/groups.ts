@@ -227,7 +227,7 @@ export function rollGroup(node: GroupNode, scope: Scope, level: number, traced: 
 
   if (!Number.isFinite(total)) throw new DiceError(message('notFinite'));
   if (rules.counted) for (const die of dice) die.counted = true;
-  for (const step of node.steps) if (step.type === 'sort') sortDice(scope, from, step.order);
+  for (const step of node.steps) if (step.type === 'sort') sortDice(scope.snippets, step.order, from);
   // To the outside, the group is a single piece worth its total, and 0 if an outer group discards it.
   const whole: Unit = { value: total, kept: true, dice };
   const item: RolledItem = { value: numberValue(total), dice };

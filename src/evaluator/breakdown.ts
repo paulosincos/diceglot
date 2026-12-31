@@ -72,9 +72,9 @@ export function addDiceSnippet(scope: Scope, node: Span, dice: readonly Die[], n
   scope.snippets.push(snippet);
 }
 
-/** `{4d6 + 2d8}sd`: puts in order the dice of each term of the group. `from` is how many snippets there were before it. */
-export function sortDice(scope: Scope, from: number, order: 'asc' | 'desc'): void {
-  for (let i = from; i < scope.snippets.length; i++) scope.snippets[i].sort?.(order);
+/** `{4d6 + 2d8}sd`: puts in order the dice of each term of the group, inside a function or a saved formula too. `from` is how many snippets there were before it. */
+export function sortDice(snippets: readonly Snippet[], order: 'asc' | 'desc', from = 0): void {
+  for (let i = from; i < snippets.length; i++) snippets[i].sort?.(order);
 }
 
 /** The text from `start` to `end` leaves the breakdown: the modifiers of a group. */
@@ -97,7 +97,12 @@ export function addFormulaSnippet(scope: Scope, node: Span, inner: Scope, parent
     const text = render(inner.text, inner.snippets, room, output);
     return trim ? text.trim() : text;
   };
-  scope.snippets.push({ start: node.start, end: node.end, text: (room) => (parenthesized ? `(${shown(room - 2)})` : shown(room)) });
+  scope.snippets.push({
+    start: node.start,
+    end: node.end,
+    text: (room) => (parenthesized ? `(${shown(room - 2)})` : shown(room)),
+    sort: (order) => sortDice(inner.snippets, order),
+  });
 }
 
 /**
@@ -124,6 +129,9 @@ export function addCallSnippets(scope: Scope, node: Extract<FormulaNode, { type:
           parts.push(part);
         }
         return parts.join('; ');
+      },
+      sort: (order) => {
+        for (const snippets of rollings[index]) sortDice(snippets, order);
       },
     });
   });
