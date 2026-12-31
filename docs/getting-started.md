@@ -141,7 +141,7 @@ Each engine goes on from where it was, so two engines with the same seed give th
 - [Results](guides/results.md): the dice, the trace and the draws of a roll.
 - [Configuration](guides/configuration.md): engines, the global configuration and limits.
 - [Random numbers](guides/random.md): seeds, saved state and tests.
-- [Names and tables](guides/names-and-tables.md): saved formulas and tables of notes.
+- [Names and tables](guides/names-and-tables.md): saved formulas and tables of your program.
 - [Editing a roll](guides/editing-a-roll.md): change a roll that was made, and keep its dice.
 - [Notations](notations/index.md): everything a formula can say, written for players too.
 - The [glossary](glossary.md) explains the words.

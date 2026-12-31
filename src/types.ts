@@ -394,7 +394,7 @@ export type TraceNode =
       /** The saved formula, rolled; null when the name is a number. */
       formula: TraceFormula | null;
     })
-  /** A table, `[[Note#Heading]]`. */
+  /** A table, such as `[[Weapons]]`. */
   | (TraceNodeBase & {
       kind: 'table';
       target: string;
@@ -404,7 +404,7 @@ export type TraceNode =
       /** The cell read as a formula, rolled; null for a number or a text. */
       formula: TraceFormula | null;
     })
-  /** An inline roll, `[[2d6]]`. */
+  /** An inline roll, such as `[[2d6]]`. */
   | (TraceNodeBase & { kind: 'inline'; expr: TraceNode })
   /** Dice of symbols, such as `2g1y`. */
   | (TraceNodeBase & {

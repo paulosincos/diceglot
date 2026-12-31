@@ -70,7 +70,7 @@ if (!result.ok && result.error.code === 'unknownName') {
 
 A message can hold another one. `savedFormula` (a saved formula that failed), `tableCell` (a formula inside a table cell that failed) and `part` (a part of a [list of parts](editing-a-roll.md) that failed) carry the message of the failure in `vars.message`, so a program can show where it happened and why.
 
-The `notes` of an outcome are messages too (`stuntPoints`, `criticalFailure`).
+The `notes` of an outcome are messages too: [these ones](#notes-of-an-outcome).
 
 ## Your own words
 
@@ -119,6 +119,8 @@ new DiceError('Give an even number.').code; // → 'text'
 ## The codes
 
 Each code, the values it carries, and its English text, in groups. A value written as `<name>` is replaced by the text, and a number by the number.
+
+The codes are the same for every notation, and some of them come only from notations of other packages: `usePower`, `textLooksLikeDice`, `repeatedModifier`, `unknownCondition`, `failureAlone` and `tableShape`.
 
 ### Reading a formula
 
@@ -215,11 +217,11 @@ Each one comes from a limit ([Configuration](configuration.md#limits)).
 
 | Code | Values | English text |
 | --- | --- | --- |
-| `stuntPoints` | `points` | `<points>` Stunt Points. |
-| `criticalFailure` | | Critical failure. |
-| `criticalSuccess` | | Critical success. |
-| `messyCritical` | | Messy critical. |
-| `bestialFailure` | | Bestial failure. |
+| `stuntPoints` | `points` | `<points>` Stunt Points |
+| `criticalFailure` | | Critical failure |
+| `criticalSuccess` | | Critical success |
+| `messyCritical` | | Messy critical |
+| `bestialFailure` | | Bestial failure |
 
 ## See also
 

@@ -1,5 +1,5 @@
 /**
- * What a result has besides the five fields of 0.1.1: `ok`, `formula`,
+ * What a result has besides its value and how it was rolled: `ok`, `formula`,
  * `notation`, `comment`, `total`, `totals` and `text`.
  */
 import assert from 'node:assert/strict';

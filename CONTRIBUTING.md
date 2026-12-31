@@ -35,6 +35,7 @@ The parity net keeps each notation doing what its reference does: the Dice Rolle
 - `tests/parity-*.test.ts` compare the rolls with the files of `tests/fixtures/`: examples of the documentation, what the code of the plugin does, rolls recorded from the library (`scripts/record-rpg-dice-roller.mjs`), and rolls recorded from the engine that diceglot started from. The [README of the fixtures](tests/fixtures/README.md) explains each file.
 - The files in `tests/frozen.json` are frozen. A change to one needs a justified parity fix, and the list changes in the same commit.
 - Add a new test in a new file, never in a frozen one.
+- If a recorded result and a page of the documentation disagree, the maintainer decides which one is right. Do not choose a side by yourself.
 
 What the engine can do and no notation of the package writes, such as tables and inline rolls, is tested with two notations made for that, `tests/plain.ts` and `tests/signs.ts`.
 

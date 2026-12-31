@@ -7,10 +7,11 @@
 - For who writes a function: a `RolledDie` has `counted`, true for a die of a count, as in `4d10>=6`, and false for a die of a sum.
 - Fixed: `wild` did not see a critical failure when the number of trait dice was even, as in an attack with two dice. The wild die shows a 1, and so do more than half of all the dice, **the wild die included**: with two trait dice, a 1 on one of them and on the wild die is enough. The totals do not change. The [guide](docs/guides/what-the-engine-does.md#savage-worlds-with-wild) has a table.
 - Fixed: `wild` with more dice than the limit of results says so (`tooManyResults`), and not that the function is wrong.
-- Fixed, only for a notation of your own: with `sorts: 'dice'`, the 1 of an explosion could count as a natural 1 in `wild`; and with `negativeCount: 'subtract'`, `each`, `wild` and `hunger` lost the sign of the dice that are subtracted.
+- Fixed, only for a notation of your own: with `sorts: 'dice'`, the 1 of an explosion could count as a natural 1 in `wild`; and with `negativeCount: 'subtract'`, `each` and `wild` lost the sign of the dice that are subtracted.
 - The README and the playground have the notations of two Discord bots, each one from a package of its own: [diceglot-avrae](https://github.com/paulosincos/diceglot-avrae) and [diceglot-rollem](https://github.com/paulosincos/diceglot-rollem). Nothing changes in the package.
 - Only for who works on the package: the playground has a looser ceiling of size, 300 kB, and its build fails when a file is in it twice (S38, D80).
 - New message codes: `onlyD10`, `criticalSuccess`, `messyCritical` and `bestialFailure`.
+- The documentation was read again from start to end. It talks of the tables of your program, and not of notes, and it says that Dice Roller does not count the use of a saved formula as a die (S1), and which error codes come only from other packages.
 - Only for who works on the package: the tests of S24 count the work of a roll, and not its milliseconds, so they give the same answer on any computer.
 
 ## 2.2.3

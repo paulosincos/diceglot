@@ -90,7 +90,7 @@ test('long chains that stay under the limits do not overflow', () => {
   assert.equal(code('(' + '1+'.repeat(100) + '1)d6', 'obsidiandiceroller'), null);
 });
 
-// The cost of a roll: steps, output, the memo of readings and the loops that took the recursion out (phase 2).
+// The cost of a roll: steps, output, the memo of readings and the loops that took the recursion out.
 
 /** Rolls through the inside of the package, to try limits that the loose functions do not take yet. Gives the outcome or the error code. */
 function inside(formula: string, config: DiceConfig = {}, notation: string = 'plain'): { outcome?: Outcome; code?: string } {
@@ -171,7 +171,7 @@ test('output: a breakdown over the limit stops the roll, and a table cell of tex
   const ok = 'a'.repeat(99_000);
   const fits = inside('[[T]]', { table: () => ({ pick: () => ({ text: ok }) }) });
   assert.equal(fits.code, undefined);
-  // The same cell, rolled 100 times, would write a breakdown of 9 900 000 characters in 0.1.1: the second turn stops it.
+  // The same cell, rolled 100 times, would write a breakdown of 9 900 000 characters with no limit: the second turn stops it.
   const { value: many, ms: manyMs } = timed(() => inside('repeat(100, [[T]])', { table: () => ({ pick: () => ({ text: ok }) }) }));
   assert.equal(many.code, 'tooMuchOutput');
   assert.ok(manyMs < 2000, `${manyMs} ms`);

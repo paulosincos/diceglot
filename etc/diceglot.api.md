@@ -333,8 +333,8 @@ export type FormulaNode = (Span & ({
     args: readonly FormulaArg[];
 }
 /**
-* A table, such as `[[Note#Heading]]` or `[[Note#Heading|2]]`. `name` is what the program is asked for
-* (`Note#Heading`), and `column` is the number of the column, from 1, or null.
+* A table, such as `[[Weapons]]` or `[[Weapons|2]]`. `name` is what the program is asked for
+* (`Weapons`), and `column` is the number of the column, from 1, or null.
 */
 | {
     type: 'table';
@@ -1258,7 +1258,7 @@ export type TraceNode =
     name: string;
     formula: TraceFormula | null;
 })
-/** A table, `[[Note#Heading]]`. */
+/** A table, such as `[[Weapons]]`. */
 | (TraceNodeBase & {
     kind: 'table';
     target: string;
@@ -1266,7 +1266,7 @@ export type TraceNode =
     cell: number;
     formula: TraceFormula | null;
 })
-/** An inline roll, `[[2d6]]`. */
+/** An inline roll, such as `[[2d6]]`. */
 | (TraceNodeBase & {
     kind: 'inline';
     expr: TraceNode;

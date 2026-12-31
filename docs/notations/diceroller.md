@@ -58,7 +58,7 @@ rollTotal('1d66%', { notation: obsidiandiceroller, average: true }); // → 38.5
 3. **A clear defect is not copied:** what goes against the documentation, makes the total zero or silently ignores what was written. Each one is in the table below, with the reason in [parity-diceroller-source.json](https://github.com/paulosincos/diceglot/blob/main/tests/fixtures/parity-diceroller-source.json).
 4. **What it refuses or breaks** can be an extension of ours: `-1d6`, `2^-1`, `1.5`, `dF`, `dS`, `(1d4)dF`, `4d6sdl1`, `>d6`.
 
-The examples of the documentation and what the code gives where it is silent are the tests of [parity-diceroller-source.test.ts](https://github.com/paulosincos/diceglot/blob/main/tests/parity-diceroller-source.test.ts). The other two parity files only prove that nothing changed since Dice Rolls 0.3.0, and are not the reference (see the [README of the fixtures](https://github.com/paulosincos/diceglot/blob/main/tests/fixtures/README.md)). Where Dice Roller and Dice Rolls differ, this rule decides.
+The examples of the documentation and what the code gives where it is silent are the tests of [parity-diceroller-source.test.ts](https://github.com/paulosincos/diceglot/blob/main/tests/parity-diceroller-source.test.ts). The other parity files of this notation only prove that nothing changed since their results were recorded, and are not the reference (see the [README of the fixtures](https://github.com/paulosincos/diceglot/blob/main/tests/fixtures/README.md)).
 
 ### Differences that stay
 

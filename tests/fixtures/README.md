@@ -18,7 +18,7 @@ In `dice`, `[[3,5], 4]` is a die with faces from 3 to 5 that shows 4, and `names
 
 The three files below are **not parity with Dice Roller**. They prove that nothing changed since the results were recorded, and a formula was only recorded again when parity with Dice Roller 11.4.2 asked for another result.
 
-[parity-diceroller.json](parity-diceroller.json) has the results that Dice Rolls 0.3.0 gives.
+[parity-diceroller.json](parity-diceroller.json) has the results of Dice Rolls 0.3.0, the project that the idea of diceglot came from (see the [credits](../../README.md#credits-and-license)).
 
 | Field | Meaning |
 | --- | --- |
