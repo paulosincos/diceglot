@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.3.0
+
+2026-12-31
+
 - **`basic`:** a third notation in the package, for simple rolls only: the usual arithmetic with dice in it, such as `1d6+2`, `1d8 + 2d6 - 1` and `(1d6+2)*2`. A division is not rounded. Anything else is an error that says where. [Its page](docs/notations/basic.md) has all of it, and the playground and the command line example have it too.
 - `hunger(4d10, 2d10)` is a test of Vampire, fifth edition, with normal dice and Hunger dice, and a third argument is the difficulty. It counts the pairs of 10, and says when the test is a critical, a messy critical or a bestial failure. The [functions](docs/guides/what-the-engine-does.md#vampire-with-hunger) explain it, and the playground has an example.
 - For who writes a function: `arg.number()` rolls an argument and gives its only number, as `value`, and the whole result with its dice, as `item`. A list or a text in its place fails the formula (D81). The [guide](docs/guides/extending.md#a-function-that-rolls-evaluate) has an example.
