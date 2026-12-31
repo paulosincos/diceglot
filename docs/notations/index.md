@@ -51,6 +51,7 @@ Every result has a highlight: `max` (green), `min` (red), `mixed` (blue) or none
 1. **Critical success:** the final value of the die is the highest face or, if it has `cs`, it meets one of the `cs`.
 2. **Critical failure:** the final value is the lowest face or, if it has `cf`, it meets one of the `cf`.
 3. Only successes give `max`; only failures give `min`; both, on the same die or on different dice, give `mixed`.
+4. **A function can give a highlight of its own,** as `wild` and `hunger` do. It takes the place of the one of the dice, and a [note](../guides/errors.md#notes-of-an-outcome) says what happened.
 
 - **`cs` replaces the default critical,** and `cf` the default failure. In `1d20cs=10`, the 20 is not critical, but the 1 is still a failure.
 - **A Fate die** is only critical with `cs` or `cf`.
@@ -101,7 +102,7 @@ A formula from a stranger could keep a computer busy, so every roll has limits. 
 
 | Limit | Value | Error |
 | --- | --- | --- |
-| dice per formula, with explosions, rerolls and saved formulas. Each rolled argument, each saved formula used and each table drawn also count 1. | 10,000 | `tooManyDice` |
+| dice per formula, with explosions, rerolls and saved formulas. Each rolled argument, each table drawn and each saved formula used also count 1. In Dice Roller, a saved formula does not count, and its dice do. | 10,000 | `tooManyDice` |
 | results in a list | 100 | `tooManyResults` |
 | size of the formula | 1,000 characters | `tooLong` |
 | expressions inside expressions, counting the signs | 100 | `tooDeep` |
@@ -113,4 +114,4 @@ A result that is not a finite number gives `notFinite`.
 
 ### Where the rules come from
 
-The rules of the pages of the notations are checked by tests, against the documentation of the plugin and rolls recorded from the library: see the [test data](https://github.com/paulosincos/diceglot/blob/main/tests/fixtures/README.md). If a case and the text disagree, the maintainers decide which one is right: do not choose a side by yourself.
+The rules of the pages of the notations are checked by tests, against the documentation of the plugin and rolls recorded from the library: see the [test data](https://github.com/paulosincos/diceglot/blob/main/tests/fixtures/README.md).

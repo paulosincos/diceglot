@@ -1,6 +1,6 @@
 # Names and tables
 
-A formula can mention things that only your program knows: a name (`attack+dex`) or a table of a note (`1d6+[[Weapons#Damage]]`). diceglot does not know them. It asks your program, through two functions of the configuration: `resolve` for names and `table` for tables. This guide says how, and how `rollAsync` waits when they answer late.
+A formula can mention things that only your program knows: a name (`attack+dex`) or a table (`1d6+[[Weapons#Damage]]`). diceglot does not know them. It asks your program, through two functions of the configuration: `resolve` for names and `table` for tables. This guide says how, and how `rollAsync` waits when they answer late.
 
 The notation says whether it has names and tables. Dice Roller has names, and RPG Dice Roller and Basic have neither. In the examples, `myNotation` is the [example notation](https://github.com/paulosincos/diceglot/tree/main/examples/my-notation) of [Write a notation](writing-a-notation.md), which has both.
 
@@ -67,7 +67,7 @@ Some points about saved formulas:
 
 ## Tables: `table`
 
-A formula can name a table of a note: `1d6+[[Weapons#Damage]]`. The text inside the brackets is the **target**. The `table(target, context)` of the configuration finds it, and gives:
+A formula can name a table that your program has: `1d6+[[Weapons#Damage]]`. The text inside the brackets is the **target**, and it means what your program wants: the name of a table, a file, or a file and a part of it. The `table(target, context)` of the configuration finds it, and gives:
 
 - a `TableSource`, an object with `pick(random, column)`: it draws one row with a single use of `random`, and gives the cell, `{ text }`, or `{ text, formula }` when the program reads the whole cell as a roll of its own;
 - `{ error }` to fail the roll with a text;
@@ -111,7 +111,7 @@ result.total; // → null
 
 ## Async loading with rollAsync
 
-`table` and `resolve` may return a `Promise`, for a program that reads notes or a database. `roll` cannot wait, so it throws a `TypeError` that says to use `rollAsync`. `rollAsync(formula, options)` reads the tables and the saved formulas the formula needs, and then gives the **same result** that `roll` would give with everything in hand:
+`table` and `resolve` may return a `Promise`, for a program that reads files or a database. `roll` cannot wait, so it throws a `TypeError` that says to use `rollAsync`. `rollAsync(formula, options)` reads the tables and the saved formulas the formula needs, and then gives the **same result** that `roll` would give with everything in hand:
 
 ```ts
 import { configure, random, rollAsync } from 'diceglot';
@@ -119,11 +119,11 @@ import { myNotation } from './my-notation.ts';
 
 configure({ notation: myNotation });
 
-const notes: Record<string, string[]> = { 'Weapons#Damage': ['2', '1d4+1', 'a nasty cut'] };
+const tables: Record<string, string[]> = { 'Weapons#Damage': ['2', '1d4+1', 'a nasty cut'] };
 
-// Your own code: read a note from a file, a database or the network.
+// Your own code: read a table from a file, a database or the network.
 async function readRows(target: string): Promise<string[] | undefined> {
-  return notes[target];
+  return tables[target];
 }
 
 const table = async (target: string) => {
@@ -186,7 +186,7 @@ rollWithTables('1d6+[[Arms#Damage]]', random.seeded(7)).total; // → 8
 | `selfRef` | A saved formula uses itself. |
 | `noTables` | A formula has a table and the configuration has no `table`. |
 | `tableNotLoaded` | `table` gave `undefined`. |
-| `tableShape` | The text of a link has no note and no section, or a column that is not a whole number from 1. |
+| `tableShape` | What is in the brackets does not name a table, or has a column that is not a whole number from 1. The notation says which names it takes. |
 | `tableCell` | A formula inside a table cell failed. It holds the message of the failure. |
 | `averageTable` | A table with `average` on: a table has no average. |
 | `tooManyNames` | More saved formulas and cells were used than `limits.names`. |

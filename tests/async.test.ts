@@ -1,5 +1,5 @@
 /**
- * `rollAsync` and `tryRollAsync` (phase 5, decisions D23, D24, D36 and D52): a roll whose names and tables arrive late
+ * `rollAsync` and `tryRollAsync` (decisions D23, D24, D36 and D52): a roll whose names and tables arrive late
  * gives the result of the roll that is not asynchronous, with the same random numbers.
  *
  * Safeguard S32, S33, S34 and S35 (docs/safeguards.md) are what these tests protect.

@@ -87,7 +87,7 @@ engine.roll('1d66%', { notation: 'obsidiandiceroller' }).notation; // → 'obsid
 | Results | A total, a line of text, the dice with their faces, a tree that says how each part was worked out, every random number used, and an id for the roll and for each thrown die. | [Results](docs/guides/results.md) |
 | Configuration | Layers (package, global, engine, call), `configure`, `createEngine`, limits for formulas of people you do not trust. | [Configuration](docs/guides/configuration.md) |
 | Random numbers | Seeds, a saved state, `fork`, Web Crypto, fixed sequences for tests, and replay. | [Random numbers](docs/guides/random.md) |
-| Names and tables | Saved formulas, tables of a note, inline rolls, and `rollAsync` for tables that load late. | [Names and tables](docs/guides/names-and-tables.md) |
+| Names and tables | Saved formulas, tables of your program, inline rolls, and `rollAsync` for tables that load late. | [Names and tables](docs/guides/names-and-tables.md) |
 | Dice from outside | Bring your own dice: with `rollDice`, 3D dice roll on the screen, or a person types the faces, and the engine does the rest of the formula, explosions and rerolls included. | [Dice from outside](docs/guides/dice-from-outside.md) |
 | Editing a roll | Change a roll that was made, such as one more `d6`, a `kh1` or another bonus: the dice that fell stay, a preview says where each one goes, and only what is missing is rolled. | [Editing a roll](docs/guides/editing-a-roll.md) |
 | Your own notation | A function that reads a text and makes a tree; the engine does the rest: the roll, the result, the limits and the edits. | [Write a notation](docs/guides/writing-a-notation.md) |
@@ -117,4 +117,4 @@ Ideas for what comes next, in no order. They are directions, not promises or dat
 
 Made for [Flex Dice Roller](https://github.com/paulosincos/flex-dice-roller), an Obsidian plugin. The idea of it came from [Dice Rolls](https://github.com/perezamadorluisenrique-gif/dice-rolls) by Siulved54. It is under the [MIT license](https://github.com/paulosincos/diceglot/blob/main/LICENSE).
 
-diceglot is an independent project. It is not affiliated with, endorsed by or sponsored by Roll20 or Foundry Gaming LLC, or by the owners of Avrae, Rollem, Genesys, Star Wars, Dice Roller or RPG Dice Roller. These names are trademarks of their respective owners, and are used only to say which notations can be read, here or with another package.
+diceglot is an independent project. It is not affiliated with, endorsed by or sponsored by Roll20 or Foundry Gaming LLC, or by the owners of Avrae, Rollem, Genesys, Star Wars, Dice Roller, RPG Dice Roller, Savage Worlds, Call of Cthulhu or Vampire: The Masquerade. These names are trademarks of their respective owners, and are used only to say which notations can be read, here or with another package, and which games a function is for.

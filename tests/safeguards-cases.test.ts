@@ -25,7 +25,7 @@ test('the package is ESM only with one entry and one type file', () => {
   assert.equal(exportsMap['./package.json'], './package.json');
 });
 
-/** The dev dependencies a phase of the plan allows. A phase that installs another one adds its name here. */
+/** The dev dependencies that a decision allowed. A decision that brings another one adds its name here (S58). */
 const DEV_DEPENDENCIES = [
   '@arethetypeswrong/cli',
   '@eslint/js',
@@ -53,7 +53,7 @@ test('the package has no runtime dependencies, no side effects and only the list
   assert.equal(pkg.sideEffects, false);
   const names = Object.keys(pkg.devDependencies as object);
   const unknown = names.filter((name) => !DEV_DEPENDENCIES.includes(name));
-  assert.equal(unknown.join(', '), '', 'These dev dependencies are not in the closed list of S58: only the file of a phase may add one.');
+  assert.equal(unknown.join(', '), '', 'These dev dependencies are not in the closed list of S58: only a decision that names it may add one.');
   assert.deepEqual([...names].sort(), [...DEV_DEPENDENCIES].sort());
 });
 

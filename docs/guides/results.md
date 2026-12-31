@@ -97,7 +97,7 @@ rollTotal('2d6+3', { random: random.seeded(7) }); // → 12
 | `'number'` | `value` | Almost every formula. |
 | `'text'` | `text` | A table cell that is only text. |
 | `'tally'` | `items`: `{ symbol, count }` | Dice of symbols, such as the ones of [diceglot-narrative](https://github.com/paulosincos/diceglot-narrative). The notation says which symbols there are. |
-| `'list'` | `items`: `{ value, highlight, label? }` | Several results, such as `repeat(3, 1d6)` or `6{4d6kh3}`. |
+| `'list'` | `items`: `{ value, highlight, label? }` | Several results, such as `repeat(3, 1d6)` or `each(3d6)`. |
 
 ```ts
 import { createEngine, random } from 'diceglot';
@@ -109,7 +109,7 @@ engine.roll('repeat(2, 1d6)').value; // → { kind: 'list', items: [{ value: { k
 
 Show a symbol in your own words with `symbolName` in the [configuration](configuration.md). Write a `switch` on `kind` with a `default` branch: a new `kind` can come in a minor version (see below).
 
-`highlight` says whether a natural die was at its largest face (`'max'`), at its smallest (`'min'`), or both in one result (`'mixed'`). A program can use it to color the total.
+`highlight` says whether a natural die was at its largest face (`'max'`), at its smallest (`'min'`), or both in one result (`'mixed'`). A function can give a highlight of its own, and then a note says what it means: a messy critical of [`hunger`](what-the-engine-does.md#vampire-with-hunger) is `'mixed'` with no die at its smallest face. A program can use it to color the total.
 
 ## Dice
 

@@ -1,5 +1,5 @@
 /**
- * Rolls a table, `[[Note#Heading]]`. The program has read the table
+ * Rolls a table, such as `[[Weapons]]`. The program has read the table
  * already (`DiceConfig.table`); here a row is picked and its cell is read:
  *
  * 1. a cell that comes with a `formula` is that formula;

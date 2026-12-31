@@ -233,8 +233,8 @@ export type FormulaNode =
         | { type: 'group'; args: readonly FormulaArg[]; steps: readonly Step[]; stepsStart: number | null }
         | { type: 'call'; name: string; args: readonly FormulaArg[] }
         /**
-         * A table, such as `[[Note#Heading]]` or `[[Note#Heading|2]]`. `name` is what the program is asked for
-         * (`Note#Heading`), and `column` is the number of the column, from 1, or null.
+         * A table, such as `[[Weapons]]` or `[[Weapons|2]]`. `name` is what the program is asked for
+         * (`Weapons`), and `column` is the number of the column, from 1, or null.
          */
         | { type: 'table'; name: string; column: number | null }
         /**

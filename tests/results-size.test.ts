@@ -99,7 +99,7 @@ function retained(): number {
 }
 
 test('a result of 10000d6 with detail none keeps at most 168 KB', () => {
-  // 4 times the 42 KB measured in the planning, which one roll of the frozen engine keeps (about 30 KB by this method) plus the draws (one number for each die) and the text.
+  // 4 times 42 KB, which is what one roll of the engine that diceglot started from kept (about 30 KB by this method) plus the draws (one number for each die) and the text.
   const bytes = retained();
   assert.ok(bytes <= 168 * 1024, `${(bytes / 1024).toFixed(1)} KB`);
   // And the measure is not empty: the result keeps its draws at least, one number of 8 bytes for each die.

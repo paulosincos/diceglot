@@ -96,7 +96,7 @@ asked[1]; // → 'explosion of 0, explosion of 2'
 asked[2]; // → 'explosion of 2'
 ```
 
-- The **first call** has the first throw of every part of the formula that is sure to roll: the operands, what is in parentheses, in a `{}` group and in a `[[ ]]`, when the number of dice and of faces is written as a number.
+- The **first call** has the first throw of every part of the formula that is sure to roll: the operands, what is in parentheses, in a group and in an inline roll, when the number of dice and of faces is written as a number.
 - Then the explosions and the rerolls come, one part of the formula at a time, a round in each call.
 - What depends on something else comes in a call of its own, when its turn comes: a calculated number of dice or faces (`(1d4)d6`), a target that rolls (`!>1d4`), the rerolls of `u`, a modifier of yours, a saved formula, the cell of a table, and what is inside a function. `repeat(6, 4d6kh3)` makes six calls, because it is the function that decides what rolls.
 
