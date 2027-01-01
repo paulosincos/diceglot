@@ -84,6 +84,8 @@ Some decisions limit something on purpose, for security, stability, performance,
 
 **No safeguard leaves or loosens on the way to something else**: not to make a test pass, not to fit a size budget, not in a cleanup. Changing one is a change of its own, which names its id, measures again what its entry says to measure, and updates the entry and the CHANGELOG. A limit that a change finds or creates gets the next id.
 
+When a safeguard, a frozen file, parity or compatibility holds back a better answer, the pull request adds an entry to [docs/compromises.md](docs/compromises.md). It says what we wanted, what stopped it, what we did and what would have to change, so it can be looked at again later.
+
 ## Releasing a version
 
 Only the owner of the repository releases. The steps:
