@@ -166,6 +166,22 @@ function readAlone(text: string, index: number, settings: Settings): { tree: For
   }
 }
 
+/**
+ * The parts that are a copy of one before them: the same numbers of the same roll. Safeguard S66 (docs/safeguards.md): a die
+ * that fell is used once, so the first one has the dice, and the others are as a part that is new. A program may give one
+ * `rollId` to many rolls, so the random numbers and the faces are compared too.
+ */
+function copiesIn(parts: readonly RollPart[]): boolean[] {
+  const seen = new Set<string>();
+  return parts.map(({ rolled }) => {
+    if (!rolled || rolled.draws.length === 0) return false;
+    const key = JSON.stringify([rolled.rollId, rolled.draws, rolled.thrown, rolled.faces]);
+    const again = seen.has(key);
+    seen.add(key);
+    return again;
+  });
+}
+
 /** Where the text of a part is in the formula. */
 interface Place {
   readonly start: number;
@@ -290,10 +306,11 @@ export function readParts(given: readonly unknown[], base: Settings, chosen: boo
   const { terms, ...rest } = writtenIn(tree.node, formula);
   const nodes = sumOf(tree.node);
   const joined = isJoined(nodes, places.filter(({ start, end }) => end > start));
+  const copies = copiesIn(given);
   let term = 0;
   let node = 0;
   const parts = pieces.map((piece, i): ReadPart => {
-    const { dice = [], rolled = null } = given[i];
+    const { dice = [], rolled = null } = copies[i] ? {} : given[i];
     const one = alone[i];
     const { end, wrapped } = places[i];
     const first = term;

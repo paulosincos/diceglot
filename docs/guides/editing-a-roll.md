@@ -45,6 +45,7 @@ Some formulas are one part, whole: the ones of a notation that writes a sum with
 - **`dice` is what fell, and editing does not change it.** So nothing is lost while a person types: write the old text again, and the old roll is back.
 - **A part with an empty text is out of the formula**, but its dice stay in the list. To throw them away for good, take the part out of the list.
 - **The list can be in any order.** A new part goes where you put it, and a part that moves takes its dice along, with nothing rolled. Only `'all'`, below, gives the dice again by the new order.
+- **A part that is in the list twice has its dice once**, in the first place. The other one is rolled, as a new part. So a button that duplicates a line gives new dice.
 - **The parts are plain JSON.** They can be saved and sent to another computer, and no function of diceglot changes them.
 - **Dice of symbols are one part**, because they have no signs. A new part, such as `{ text: '1g' }`, is put beside it, with a space.
 
@@ -124,7 +125,7 @@ It cannot know if a die will explode or be rolled again. And when `unknown` is t
 
 ### Choosing the die that leaves
 
-From `3d6` to `2d6`, the last die leaves. To choose another one, give it `out: true`, and it is not used anywhere. With the same text, a die that is `out` is rolled again:
+From `3d6` to `2d6`, the last die leaves. To choose another one, give it `out: true`, and it is not used anywhere. With the same text, a die that is `out` is rolled again. The part is then one that changed, so what is [only kept with the same text](#names-tables-and-calculated-dice), such as the dice of a saved formula in it, is rolled again too:
 
 ```ts
 import { configure, edit, random, roll, rpgdiceroller } from 'diceglot';
@@ -143,7 +144,7 @@ roll(parts).breakdown; // → '[3, 6]'
 A list of parts goes wherever a formula goes: `roll`, `tryRoll`, `rollTotal`, `rollAsync`, `tryRollAsync` and `check`. The result is an `Outcome` like any other. It can be [replayed](random.md#recording-and-replaying) with `draws`, and edited again.
 
 - **`reused`**, in each die of `outcome.dice`, is true when the die was made only of old throws, so a table can see that the roll was edited.
-- **An old die keeps its number in `thrownIds`**, and a new one gets a number that no die of the first roll had. When a number of your program changed, [the face says which old die it is](#names-tables-and-calculated-dice).
+- **An old die keeps its number in `thrownIds`**, and a new one gets a number that no die of the first roll had. This is from one result to the next: when you edit the new result, a new die may take the number of one that left before. To know a die in a chain of edits, keep the `rollId` of its result too. When a number of your program changed, [the face says which old die it is](#names-tables-and-calculated-dice).
 - **With [`rollDice`](dice-from-outside.md)**, your program is asked only for the dice that are missing.
 - **The notation** is the one that read the first roll, unless the call has another. The list says it (`rolled.notation`), so when the list comes from a person you do not trust, give `notation` in the call.
 - **A part that takes no sign beside it gets parentheses**, when the notation needs them: a `7d10>>8` with a new part `1` is rolled as `(7d10>>8)+1`. Two formulas that the notation reads in a sum are only joined, so put the parentheses yourself around a part that has to stay whole, such as a comparison.
@@ -180,4 +181,4 @@ The result is one part again.
 
 `edit` reads the formula with the functions, the modifiers and the limits of the engine. When they are not in the global configuration, use the methods of the engine that rolled: `engine.edit(outcome)`.
 
-A list with something that `edit` did not give is a `TypeError` too: a part with no `text`, or a face that the die does not have. But diceglot cannot tell if someone changed a face for another one of the same die. In a game with people you do not trust, keep the parts on the server.
+A list with something that `edit` did not give is a `TypeError` too: a part with no `text`, or a face that the die does not have. But diceglot cannot tell if someone changed a face for another one of the same die. The numbers in `rolled.draws` also say which row of a table and which symbols fell, and `reused` says nothing of those: it is only about dice with numbers. When the faces and these numbers do not agree, `preview` shows the faces, and the roll of a part that did not change follows the numbers. In a game with people you do not trust, keep the parts on the server.
