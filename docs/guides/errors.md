@@ -120,7 +120,7 @@ new DiceError('Give an even number.').code; // → 'text'
 
 Each code, the values it carries, and its English text, in groups. A value written as `<name>` is replaced by the text, and a number by the number.
 
-The codes are the same for every notation, and some of them come only from notations of other packages: `usePower`, `textLooksLikeDice`, `repeatedModifier`, `unknownCondition`, `failureAlone`, `tableShape`, `afterCalculation`, `onlyNumber`, `neverEnds`, `writtenNumber`, `timesRange`, `comparisonLast`, `twoResults`, `onlyDiceBefore`, `diceAtLeast`, `diceExactly` and, in the notes, `notRolled`.
+The codes are the same for every notation, and some of them come only from notations of other packages: `modifierDice`, `neverMatches`, `usePower`, `textLooksLikeDice`, `repeatedModifier`, `unknownCondition`, `failureAlone`, `tableShape`, `afterCalculation`, `onlyNumber`, `neverEnds`, `writtenNumber`, `timesRange`, `comparisonLast`, `twoResults`, `onlyDiceBefore`, `diceAtLeast`, `diceExactly` and, in the notes, `notRolled`.
 
 Every error of the engine, and of the notations of its author, has a code of its own ([S70](../safeguards.md#s70-every-error-of-the-engine-and-of-a-notation-has-a-code)). The code `text` is only for a text that comes from your program, such as the one that a function of yours gives to `ctx.fail`.
 
@@ -159,6 +159,7 @@ Every error of the engine, and of the notations of its author, has a code of its
 | `failureAlone` | `pos` | "f" at position `<pos>` only works with a success target, such as 3d6>4f1. |
 | `groupShape` | | A group can only count successes for one set of dice. Separate the others with commas. |
 | `modifierGroup` | `name` | `<name>` only works on dice, not on a group. |
+| `modifierDice` | `name`, `pos`, `dice` | "`<name>`" at position `<pos>` does not work on `<dice>`. |
 | `afterCalculation` | `name`, `pos` | "`<name>`" at position `<pos>` is after a calculation. It works on dice and on sets: for a set of one, write a comma before the ")". |
 | `onlyNumber` | `text`, `name`, `pos` | "`<text>`" at position `<pos>`: "`<name>`" takes only a number, such as `<name>`2. |
 | `neverEnds` | `text`, `pos`, `once` | "`<text>`" at position `<pos>` would never end: there is always a highest and a lowest die. Use "`<once>`" to roll it again once. |
@@ -232,6 +233,7 @@ Each one comes from a limit ([Configuration](configuration.md#limits)).
 | Code | Values | English text |
 | --- | --- | --- |
 | `notRolled` | `text`, `pos` | "`<text>`" at position `<pos>` is in the comment, and it was not rolled. |
+| `neverMatches` | `text`, `pos` | "`<text>`" at position `<pos>` does nothing: these dice have no such face. |
 | `stuntPoints` | `points` | `<points>` Stunt Points |
 | `criticalFailure` | | Critical failure |
 | `criticalSuccess` | | Critical success |

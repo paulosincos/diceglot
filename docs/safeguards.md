@@ -709,13 +709,13 @@ Rules:
 ### S59. The contract of the extensions is checked
 
 - **Kind:** stability
-- **Rule:** An external modifier only receives and only changes the pieces of its own dice; a piece that is discarded is not drawn again; `reroll` and `score` after a group are refused. The return of a function is checked (`functionResult`, a number that is not finite, a die of another roll, a die whose `value` or `kept` the function changed).
+- **Rule:** An external modifier only receives and only changes the pieces of its own dice; a piece that is discarded is not drawn again nor marked; `reroll`, `score` and `mark` after a group are refused. The return of a function is checked (`functionResult`, a number that is not finite, a die of another roll, a die whose `value` or `kept` the function changed).
 - **Why:** An extension is code of another author. Without the checks, it could break the totals, the highlight or the limits of the roll.
 - **Evidence:** The tests below try each wrong use (2026-12-20).
 - **Where:** `src/evaluator/custom.ts`, `src/evaluator/groups.ts`, `src/evaluator/calls.ts`
-- **Guarded by:** `tests/functions.test.ts` "a function that changes a die it received gives an invalid result (Safeguard S59)"; `tests/modifiers.test.ts` "a piece that is not one of the dice of the modifier is refused"; `tests/modifiers.test.ts` "a piece that is discarded cannot be drawn again, and discarding it twice is not an error"; `tests/modifiers.test.ts` "reroll and score after a group are errors of the modifier, and fail reaches the user"; `tests/functions.test.ts` "an invalid return becomes functionResult"
+- **Guarded by:** `tests/functions.test.ts` "a function that changes a die it received gives an invalid result (Safeguard S59)"; `tests/modifiers.test.ts` "a piece that is not one of the dice of the modifier is refused"; `tests/modifiers.test.ts` "a piece that is discarded cannot be drawn again, and discarding it twice is not an error"; `tests/modifiers.test.ts` "reroll and score after a group are errors of the modifier, and fail reaches the user"; `tests/modifiers.test.ts` "a modifier marks a die as a success or a failure, and only a die that is kept (Safeguard S59)"; `tests/functions.test.ts` "an invalid return becomes functionResult"
 - **Changing it:** A looser check can let a result through that is not a number: a major version if a formula that failed now rolls.
-- **Decisions:** from the start; D90
+- **Decisions:** from the start; D90, D105
 - **Status:** active
 
 ### S60. The playground never turns text of the screen or of the link into HTML or code

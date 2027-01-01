@@ -171,7 +171,7 @@ What `apply` gets:
 - `arg.number` is the number written after the name, and `arg.test(value)` says whether a value meets the condition, with its target already rolled. Both are `null` when they were not written;
 - `dice.kept` lists the pieces that still count, and each has `value`, `min` and `max`;
 - `dice.average` is true when the roll is an average. Only a modifier with `average: true` runs in one;
-- `dice.discard(piece)` takes a piece out of the total, `dice.reroll(piece)` rolls it again, `dice.score(points)` changes the points of each die, and `dice.fail(message)` fails the formula. `reroll` and `score` do not work on a group.
+- `dice.discard(piece)` takes a piece out of the total, `dice.reroll(piece)` rolls it again, `dice.score(points)` changes the points of each die, `dice.mark(piece, 'success')` or `'failure'` marks a die in the breakdown and in `outcome.dice`, and `dice.fail(message)` fails the formula. `reroll`, `score` and `mark` do not work on a group.
 
 Rules:
 

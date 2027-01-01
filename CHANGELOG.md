@@ -50,6 +50,8 @@
 - Docs: the [average](docs/notations/index.md#average) says what it ignores, and when it is not the average of many rolls. The guide of [extensions](docs/guides/extending.md#functions-and-modifiers-in-an-average) says what a function that throws dice does in one.
 - Docs: [Editing a roll](docs/guides/editing-a-roll.md) says what a die that is `out` does to the rest of its part, that a number of `thrownIds` is of one edit, and what a person can change in a list of parts.
 - Docs: the examples of [names and tables](docs/guides/names-and-tables.md) use a `Map`. With a plain object, a formula with the name `constructor` made `tryRoll` throw. **If your `resolve` or your `table` looks a name up in a plain object, change it.**
+- A modifier of a program can mark a die as a success or a failure, with `dice.mark(piece, 'success')` (D105). The breakdown and `outcome.dice` show it, as they do for a count.
+- New message codes for the notations of other packages: `modifierDice`, for a modifier that is not for these dice, and the note `neverMatches`, for a condition that no face meets (D105).
 
 ## 2.5.2
 

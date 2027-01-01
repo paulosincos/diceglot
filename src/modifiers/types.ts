@@ -76,6 +76,11 @@ export interface ModifierDice {
   reroll(piece: Piece): void;
   /** The total becomes the sum of `points` for each die kept, in place of its value. The last call wins. */
   score(points: (value: number) => number): void;
+  /**
+   * Marks a die that is still kept as a success (`*`) or as a failure (`-`), as a count does, in the breakdown and in `Outcome.dice`. It
+   * changes no total: that is for `score`. Nothing is marked in an average.
+   */
+  mark(piece: Piece, as: 'success' | 'failure'): void;
   /** A message the user can read. */
   fail(message: string | DiceMessage): never;
 }

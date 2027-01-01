@@ -21,7 +21,7 @@ export function ranked<T extends { value: number }>(dice: readonly T[], order: '
 }
 
 /** Adds a mark to a die. What happens to it many times shows only once. */
-export function markOnce(die: Die, mark: '!' | 'r' | 'u'): void {
+export function markOnce(die: Die, mark: '!' | 'r' | 'u' | '*' | '-'): void {
   if (die.marks.indexOf(mark) < 0) die.marks += mark;
 }
 
@@ -108,6 +108,9 @@ function customStep(ctx: DiceContext, state: DiceState, step: StepOf<'custom'>):
       },
       score: (points) => {
         state.score = (die) => points(die.value);
+      },
+      mark: (die, as) => {
+        if (!ctx.average) markOnce(die, as === 'success' ? '*' : '-');
       },
     },
   );
