@@ -183,7 +183,9 @@ for (const redistribute of MODES) {
         for (const die of said.flatMap((part) => part.dice)) assert.ok(die.state !== 'discarded' || !open.has(die.die) || out.has(facesOf(die)), `a die is left and its place is rolled: ${why}`);
       }
 
-      const toRoll = (list: ReturnType<DiceEngine['preview']>): number => list.reduce((sum, part) => sum + part.dice.filter((die) => die.state === 'new').length, 0);
+      // A `d66%` is one die of the part, and two that are thrown: one for each digit that has more than one face.
+      const thrown = ({ die }: PreviewDie): number => (/^d\d+%$/.test(die) ? [...die.slice(1, -1)].filter((digit) => digit > '1').length : 1);
+      const toRoll = (list: ReturnType<DiceEngine['preview']>): number => list.reduce((sum, part) => sum + part.dice.filter((die) => die.state === 'new').reduce((all, die) => all + thrown(die), 0), 0);
       assert.ok(toRoll(said) <= toRoll(engine.preview(list, { redistribute: 'none' })), `to give the dice again never leaves more to roll: ${why}`);
 
       // The roll, and the same roll in the other ways.
@@ -222,15 +224,12 @@ for (const redistribute of MODES) {
         assert.equal(typeof die.reused, 'boolean', why);
         if (die.reused) assert.ok(die.thrownIds.every((n) => old.has(n)), why);
       }
-      // A die that a function of the program rolls on its own (`ctx.rollDie`) is in no term, and `preview` does not count it.
-      const known = !said.some((part) => part.unknown || part.text.includes('handful'));
+      const known = !said.some((part) => part.unknown);
       const fresh = toRoll(said);
       if (known) {
-        assert.equal(asked.filter((die) => die.reason === 'throw').length >= fresh, true, why);
-        const each = said.flatMap((part) => part.dice).some((die) => die.die.endsWith('%'));
-        if (!each) assert.equal(asked.filter((die) => die.reason === 'throw').length, fresh, `it rolls the dice preview said: ${why}`);
-        // A die with one face takes a number that changes nothing, and is not asked for.
-        const oneFace = got.dice.some((die) => die.thrownIds.length === 0) || each;
+        assert.equal(asked.filter((die) => die.reason === 'throw').length, fresh, `it rolls the dice preview said: ${why}`);
+        // A die with one face, or a digit with one, takes a number that changes nothing, and is not asked for.
+        const oneFace = got.dice.some((die) => die.thrownIds.length === 0) || said.some((part) => part.dice.some((die) => /^d\d*[01]\d*%$/.test(die.die)));
         assert.ok(oneFace ? taken >= asked.length : taken === asked.length, `the source gives only what is missing, ${taken} and ${asked.length}: ${why}`);
       }
       const replay = engine.roll(got.formula, { notation: got.notation, random: random.sequence(got.draws) });

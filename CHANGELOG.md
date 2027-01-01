@@ -17,6 +17,9 @@
 - Fixed: in a list of parts, one that takes no sign beside it, such as the `7d10>>8` of another package, is read in parentheses. Before, a new part beside it was an error.
 - Fixed: the parts of dice of symbols have a space between them, in the roll and in its `formula`. Before, `1s` and `b` were put together as `1sb`, which is one die of another kind. An error in one of them says its part, with the code `part`. **For who writes a notation with `hasSum: false`:** it has to take a space between two parts.
 - Fixed: the part that `edit` gives for dice of symbols does not have the comment of the formula.
+- Fixed: `preview` shows the dice that a function throws by itself, such as the ones of `bonus(2)`. Before, it showed none, with `unknown: false`.
+- Fixed: `preview` says `unknown: true` for `repeat(1d2, 1d6)`, where a die says how many dice there are. Before, it tried the part twice, and two tries that agreed by chance were enough.
+- Fixed: when a `repeat(1d4, 2d6)` is edited, each time keeps its dice. Before, only the first one did, and the others were rolled again.
 - Docs: the examples of [names and tables](docs/guides/names-and-tables.md) use a `Map`. With a plain object, a formula with the name `constructor` made `tryRoll` throw. **If your `resolve` or your `table` looks a name up in a plain object, change it.**
 
 ## 2.5.2

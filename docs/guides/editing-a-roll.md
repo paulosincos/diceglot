@@ -81,7 +81,7 @@ In these examples, `?` marks a die that was rolled now:
 4. **A die that moves takes its explosions along** when the new term explodes. If it does not, they are given again as any other die.
 5. **An explosion that is born now is always rolled**, even when an old die is left: nobody knows about it before the roll.
 6. **When a part has many terms of dice**, they are matched in order: first the ones with the same text, and then the ones that keep more dice.
-7. **When a function rolls many times**, each time keeps its dice: from `repeat(3, 2d6)` to `repeat(4, 2d6)`, only the fourth is rolled.
+7. **When a function rolls many times**, each time keeps its dice: from `repeat(3, 2d6)` to `repeat(4, 2d6)`, only the fourth is rolled. In a `repeat(1d4, 2d6)` too, the die that says how many times it is stays, and so do the others.
 
 ## Before the roll: `preview`
 
@@ -118,9 +118,9 @@ error?.code; // → 'part'
 error?.text; // → 'Part 2: The die at position 2 needs its faces, such as d6.'
 ```
 
-`preview` does not call `resolve`, `table` or `rollDice`. To count the dice of a function, such as `repeat`, it runs the function with random numbers of its own.
+`preview` does not call `resolve`, `table` or `rollDice`. To count the dice of a function, such as `repeat`, it runs the function a few times, with random numbers of its own, and `unknown` is true when they do not give the same dice. The dice that a function throws by itself, as `bonus` does, are in the preview too.
 
-It cannot know if a die will explode or be rolled again. And when `unknown` is true, the part has something else that only the roll tells, such as a saved formula, a table or `(1d4)d6`, or [one call rolls the whole sum](#when-one-call-rolls-the-whole-sum).
+It cannot know if a die will explode or be rolled again. And when `unknown` is true, the part has something else that only the roll tells, such as a saved formula, a table or `(1d4)d6`, or a function that lets a die say how many dice there are, as in `repeat(1d4, 2d6)`, or [one call rolls the whole sum](#when-one-call-rolls-the-whole-sum).
 
 ### Choosing the die that leaves
 

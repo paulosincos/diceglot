@@ -21,7 +21,7 @@ export interface WrittenTerm {
 export interface Written {
   /** In the order of the text. */
   readonly terms: readonly WrittenTerm[];
-  /** Does a function have terms of dice in its arguments? It may roll them many times. */
+  /** Does it have a function? It may roll its arguments many times, and throw dice of its own. */
   readonly calls: boolean;
   readonly names: readonly string[];
   /** Does it have a table, or dice that depend on others: a calculated count or calculated faces, or a target that is rolled? */
@@ -137,10 +137,10 @@ export function writtenIn(root: FormulaNode, text: string): Written {
   let calls = false;
   let calculated = false;
   // `inside`: in a count, in faces or in a target, where a die is not one of the dice of the part.
-  const todo: { node: FormulaNode; inside: boolean; called: boolean }[] = [{ node: root, inside: false, called: false }];
+  const todo: { node: FormulaNode; inside: boolean }[] = [{ node: root, inside: false }];
   for (let next = todo.pop(); next !== undefined; next = todo.pop()) {
     const { node, inside } = next;
-    const called = next.called || node.type === 'call';
+    calls ||= node.type === 'call';
     if (node.type === 'name') names.push(node.name);
     else if (node.type === 'table') calculated = true;
     else if (node.type === 'symbols') {
@@ -151,13 +151,12 @@ export function writtenIn(root: FormulaNode, text: string): Written {
       if (inside || count === null || node.faces.type === 'expr') calculated = true;
       else if (type !== null) {
         terms.push({ node, type, text: text.slice(node.start, node.end), count, explodes: explodes(node) });
-        calls ||= called;
       }
     }
     // In a group, what comes after the arguments is a target of its modifiers.
     const args = node.type === 'group' ? node.args.length : node.type === 'dice' ? 0 : Infinity;
     const children = childrenOf(node);
-    for (let i = children.length - 1; i >= 0; i--) todo.push({ node: children[i], inside: inside || i >= args, called });
+    for (let i = children.length - 1; i >= 0; i--) todo.push({ node: children[i], inside: inside || i >= args });
   }
   return { terms, calls, names, calculated };
 }

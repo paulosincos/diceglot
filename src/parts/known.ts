@@ -196,7 +196,7 @@ export class Known {
     const rolled: PartRolled = { text: '', notation: '', rollId: '', terms: [], draws: all((one) => one.draws), faces: [], thrown: [], free: 0, names: all((one) => one.names), tables: all((one) => one.tables), block: true };
     const read: Arranged['read'] = { op: '+', text: '', dice, rolled, written: { terms: [], calls: false, names: [], calculated: false }, alone: null, nodes: [], terms: [] };
     const part: Part = {
-      arranged: { read, whole: true, seats: [], turns: [], varies: false, joined: true, discarded: [] },
+      arranged: { read, whole: true, seats: [], turns: [], varies: false, own: [], joined: true, discarded: [] },
       at: 0,
       owed: new Map(),
       broken: false,
