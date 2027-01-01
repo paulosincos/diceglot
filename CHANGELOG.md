@@ -53,6 +53,9 @@
 - A modifier of a program can mark a die as a success or a failure, with `dice.mark(piece, 'success')` (D105). The breakdown and `outcome.dice` show it, as they do for a count.
 - New message codes for the notations of other packages: `modifierDice`, for a modifier that is not for these dice, and the note `neverMatches`, for a condition that no face meets (D105).
 - For who writes a notation: `read` can give `closed: true`, for a formula that takes nothing beside it without parentheses, such as a comparison (D106). In a list of parts, the engine puts it in parentheses. Without it, a new `1d4` beside `1d20 + 4 >= 14` went in the target, and the total was wrong with no error.
+- The package has the example notation, `examples/my-notation/my-notation.ts`, which the guides use (D107). It reads what a modifier of the program takes, a number or a condition.
+- The examples in the comments of the API work as they are (D108).
+- The documentation says what was missing or wrong: the number after `r` in Dice Roller is how many times, and not a face; a target on a group of RPG Dice Roller compares the total; the texts of a result are as the person typed them, so they are never HTML; a letter of a name has no accent; and the Stunt dice.
 
 ## 2.5.2
 

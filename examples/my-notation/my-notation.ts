@@ -5,11 +5,12 @@
 //   formula  := sum [ '#' comment ]
 //   sum      := value ( ('+' | '-') value )*
 //   value    := number | dice | name | name '(' sum ( ',' sum )* ')' | '[[' table ']]' | '(' sum ')'
-//   dice     := [count] 'd' faces ( 'kh' number | 'kl' number | modifier of the program )*
+//   dice     := [count] 'd' faces ( 'kh' number | 'kl' number | modifier [ number | condition ] )*
+//   modifier and condition are of the program: `skip6`, `top>4`
 //
 // Safeguard S55 (docs/safeguards.md): the example imports the package by its name, and never reads src/.
 import { DiceError, isDigit, isNameStart, message, TextReader } from 'diceglot';
-import type { FormulaArg, FormulaNode, Notation, ReadContext, Reading, StepInput } from 'diceglot';
+import type { Comparison, FormulaArg, FormulaNode, Notation, ReadContext, Reading, StepInput, Target } from 'diceglot';
 
 class MyParser {
   private readonly reader: TextReader;
@@ -96,7 +97,25 @@ class MyParser {
     if (name === 'kh' || name === 'kl') return { type: 'keep', which: name === 'kh' ? 'high' : 'low', count: reader.readInteger() ?? 1 };
     const modifier = context.modifiers.get(name);
     if (!modifier) throw new DiceError(message('unknownModifier', { name, pos: start + 1 }));
-    return { type: 'custom', name, modifier, number: modifier.takes === 'number' ? reader.readInteger() : null };
+    // `build` says what is wrong when the modifier needs what is not there.
+    if (modifier.takes === 'number') return { type: 'custom', name, modifier, number: reader.readInteger() };
+    return { type: 'custom', name, modifier, target: modifier.takes === 'target' ? this.target() : null };
+  }
+
+  /** The condition of a modifier, as the `>4` of `top>4`. A number alone, as in `top4`, is `=`. */
+  private target(): Target | null {
+    const { reader } = this;
+    const start = reader.position;
+    const op = (/^(?:[<>]=?|=)/.exec(reader.rest())?.[0] ?? '') as Comparison | '';
+    reader.position += op.length;
+    const from = reader.position;
+    const value = reader.readInteger();
+    if (value === null) {
+      if (op !== '') throw new DiceError(message('conditionNumber', { condition: op }));
+      return null;
+    }
+    const end = reader.position;
+    return { op: op || '=', value: this.context.build.number({ value, start: from, end }), start, end };
   }
 
   /** A name that `resolve` gives, or a call of a function. */

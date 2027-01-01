@@ -1,11 +1,12 @@
 /**
- * The documentation is tested: every code block of `README.md` and `docs/**\/*.md` runs, passes the
+ * The documentation is tested: every code block of `README.md`, of `docs/**\/*.md` and of the `@example` of the comments of `src/` runs, passes the
  * type checker, and imports only from `'diceglot'` and from `./my-notation.ts`, the notation of `examples/my-notation/`; every relative link points to a file of `docs/`.
  *
  * How a block is read:
  * - a block marked ` ```ts no-run ` is not run (for a piece that is not complete), and the type checker still reads it;
  * - a line `expression; // → value` becomes `assert.deepStrictEqual(expression, value);`;
  * - `from 'diceglot'` is the source of the package, so the test needs no build;
+ * - a block of an `@example` has no import of `'diceglot'`, as in an editor, so the test imports the names it uses (D108);
  * - a block that gives a value uses a seed or `random.sequence`, so the value is always the same.
  */
 import assert from 'node:assert/strict';
@@ -15,7 +16,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { configure } from '../src/index.ts';
+import * as diceglot from '../src/index.ts';
+
+const { configure } = diceglot;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const INDEX_URL = pathToFileURL(join(ROOT, 'src', 'index.ts')).href;
@@ -23,7 +26,8 @@ const INDEX_URL = pathToFileURL(join(ROOT, 'src', 'index.ts')).href;
 /** The notation that the guides use where a formula has a function, a modifier or a table. The package has none that takes the ones of a program. */
 const MY_NOTATION = readFileSync(join(ROOT, 'examples', 'my-notation', 'my-notation.ts'), 'utf8');
 
-type Block = { file: string; line: number; lang: string; noRun: boolean; code: string };
+/** `imports` are the names that the test imports for an `@example`. */
+type Block = { file: string; line: number; lang: string; noRun: boolean; code: string; imports?: readonly string[] };
 
 /** The Markdown files that are tested: the README and everything under `docs/`. */
 function markdownFiles(): string[] {
@@ -58,7 +62,26 @@ function parse(file: string): { blocks: Block[]; prose: { line: number; text: st
 }
 
 const parsed = markdownFiles().map((file) => ({ file, ...parse(file) }));
-const codeBlocks = parsed.flatMap((p) => p.blocks).filter((b) => b.lang === 'ts' || b.lang === 'js');
+
+/** The code of every `@example` of a file of `src/`. */
+function examplesOf(file: string): Block[] {
+  const lines = readFileSync(join(ROOT, file), 'utf8').split(/\r?\n/);
+  const text = (line: string): string => line.replace(/^\s*\* ?/, '');
+  const blocks: Block[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (text(lines[i]) !== '@example') continue;
+    const open = lines.findIndex((line, at) => at > i && text(line).startsWith('```'));
+    const close = lines.findIndex((line, at) => at > open && text(line) === '```');
+    const code = lines.slice(open + 1, close).map(text).join('\n');
+    const imports = Object.keys(diceglot).filter((name) => new RegExp(`(?<![.\\w])${name}\\b(?!:)`).test(code) && !new RegExp(`const (?:${name}\\b|\\{[^}]*\\b${name}\\b)`).test(code));
+    blocks.push({ file, line: open + 1, lang: 'ts', noRun: false, code, imports });
+    i = close;
+  }
+  return blocks;
+}
+
+const examples = (readdirSync(join(ROOT, 'src'), { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).map((f) => 'src/' + f.split('\\').join('/')).sort().flatMap(examplesOf);
+const codeBlocks = [...parsed.flatMap((p) => p.blocks).filter((b) => b.lang === 'ts' || b.lang === 'js'), ...examples];
 const where = (b: Block, line = 0): string => `${b.file}:${b.line + line}`;
 
 /** `expression; // → value` becomes an assertion. A line keeps its number. */
@@ -66,7 +89,7 @@ function withAssertions(code: string): string {
   return code
     .split('\n')
     .map((line) => {
-      const m = /^(\s*)(.+?);\s*\/\/ → (.+)$/.exec(line);
+      const m = /^(\s*(?:if \(.+?\.ok\) )?)(.+?);\s*\/\/ → (.+)$/.exec(line);
       return m ? `${m[1]}__deepEqual(${m[2]}, ${m[3]});` : line;
     })
     .join('\n');
@@ -74,8 +97,9 @@ function withAssertions(code: string): string {
 
 /** The text of the file for a block: one header line, then the code, so that line k of the block is line k + 1 of the file. */
 function fileFor(b: Block, from: string): string {
+  const names = b.imports?.length ? ` import { ${b.imports.join(', ')} } from 'diceglot';` : '';
   const header = "import { deepStrictEqual as __deepEqual } from 'node:assert/strict';";
-  return header + '\n' + withAssertions(b.code).replace(/from\s+'diceglot'/g, `from '${from}'`).replace(/from\s+"diceglot"/g, `from '${from}'`);
+  return (header + names + '\n' + withAssertions(b.code)).replace(/from\s+'diceglot'/g, `from '${from}'`).replace(/from\s+"diceglot"/g, `from '${from}'`);
 }
 
 const scratch = mkdtempSync(join(tmpdir(), 'diceglot-docs-'));
@@ -151,6 +175,27 @@ test('the code blocks pass the type checker', () => {
     });
   assert.equal(problems.join('\n'), '');
   assert.equal(run.status, 0, run.stderr);
+});
+
+test('the examples of the API are found, and each one is of a name that the package exports', () => {
+  assert.ok(examples.length >= 27, `${examples.length} examples`);
+  for (const b of examples) assert.ok(b.code.trim() !== '' && b.imports?.length, where(b));
+});
+
+test('the tsconfig.json of the guide of notations builds the example notation', () => {
+  const guide = parsed.find(({ file }) => file === 'docs/guides/writing-a-notation.md');
+  const config = guide?.blocks.find(({ lang, code }) => lang === 'json' && code.includes('compilerOptions'));
+  assert.ok(config);
+  const dir = join(ROOT, 'temp', 'docs-package');
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(join(dir, 'src'), { recursive: true });
+  writeFileSync(join(dir, 'package.json'), '{ "type": "module" }');
+  writeFileSync(join(dir, 'tsconfig.json'), config.code);
+  writeFileSync(join(dir, 'src', 'my-notation.ts'), MY_NOTATION);
+  writeFileSync(join(dir, 'src', 'index.ts'), "export { myNotation } from './my-notation.ts';\n");
+  const run = spawnSync(process.execPath, [join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', dir, '--pretty', 'false'], { cwd: ROOT, encoding: 'utf8' });
+  assert.equal(run.stdout + run.stderr, '');
+  assert.match(readFileSync(join(dir, 'dist', 'index.js'), 'utf8'), /\.\/my-notation\.js/);
 });
 
 /** The relative links of a file: `[text](target)` and `[id]: target`, outside code blocks and inline code. */
@@ -235,6 +280,7 @@ test('the transform turns a line with an arrow into an assertion and keeps the l
   assert.equal(out[0], 'const a = 1;');
   assert.equal(out[1], "__deepEqual(roll('1d6').total, 4);");
   assert.equal(out[2], "  __deepEqual(check('1+'), { ok: false });");
+  assert.equal(withAssertions("if (!r.ok) r.error.code; // → 'empty'"), "if (!r.ok) __deepEqual(r.error.code, 'empty');");
 });
 
 test('no example looks up a name or a table in a plain object, where constructor is a name too', () => {

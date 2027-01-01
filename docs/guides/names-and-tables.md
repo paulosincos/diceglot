@@ -4,6 +4,8 @@ A formula can mention things that only your program knows: a name (`attack+dex`)
 
 The notation says whether it has names and tables. Dice Roller has names, and RPG Dice Roller and Basic have neither. In the examples, `myNotation` is the [example notation](https://github.com/paulosincos/diceglot/tree/main/examples/my-notation) of [Write a notation](writing-a-notation.md), which has both.
 
+**To run these examples**, copy `my-notation.ts` from the package to your folder. It is in `node_modules/diceglot/examples/my-notation/`. Node 22.18 or later runs TypeScript as it is, but not from `node_modules`, so a copy is needed. In a `tsconfig.json`, turn `allowImportingTsExtensions` on. With a notation of another package that has names and tables, import that one in its place.
+
 ## In short
 
 ```ts
@@ -48,7 +50,7 @@ const result = roll('strike', { resolve: (name) => saved.get(name), random: rand
 result.total; // → 7
 ```
 
-A saved formula keeps **its own notation**, by its name: `weapon` above is read as Dice Roller even though `strike` is not. The notation has to be one that you gave to the engine; if it is not, the roll throws a `TypeError` that names it. A name can be any word that is not a die. `isName(word)` says whether a word can be a name: it is false for `d6`, `dF`, `d20x`, `dS` and `F`, which the notations read as dice, and for anything that does not start with a letter or `_`, or has a character other than a letter, digit or `_`.
+A saved formula keeps **its own notation**, by its name: `weapon` above is read as Dice Roller even though `strike` is not. The notation has to be one that you gave to the engine; if it is not, the roll throws a `TypeError` that names it. A name can be any word that is not a die. `isName(word)` says whether a word can be a name: it is false for `d6`, `dF`, `d20x`, `dS` and `F`, which the notations read as dice, and for anything that does not start with a letter or `_`, or has a character other than a letter, digit or `_`. A **letter** is one from a to z, with no accent: `força` is not a name, and `forca` is. Call `isName` when a person makes a name, and tell them then.
 
 ```ts
 import { isName } from 'diceglot';
@@ -58,6 +60,7 @@ isName('my_attack2'); // → true
 isName('d6'); // → false
 isName('dF'); // → false
 isName('2fast'); // → false
+isName('força'); // → false
 ```
 
 Some points about saved formulas:
@@ -140,8 +143,8 @@ outcome.total; // → 8
 
 How it works:
 
-- It reads the tables and the saved formulas of the formula **before it rolls**, and follows the ones that a table cell or a saved formula names, up to 8 at a time (S33 in [safeguards](../safeguards.md)).
-- It then rolls like `roll`, with the same random numbers in the same order, so the same source gives the same result as `roll` (S34 and S35 in [safeguards](../safeguards.md) say how it stays safe).
+- It reads the tables and the saved formulas of the formula **before it rolls**, and follows the ones that a saved formula names, up to 8 at a time (S33 in [safeguards](../safeguards.md)). What a table cell names is only known when the roll picks the cell, so it is asked for then, one by one.
+- It then rolls like `roll`, with the same random numbers in the same order, so the same source gives the same result as `roll` (S34 and S35 in [safeguards](../safeguards.md) say how it stays safe). Two rolls at the same time that share one source take its numbers in the order in which their loaders answer. To know what each one gives, give each a source of its own: `random: source.fork()`.
 - A loader that rejects rejects the call, but **only when the roll reaches that name**: a table in a branch that the formula never takes is never an error.
 - `signal` (an `AbortSignal`) stops the wait. The call rejects with `signal.reason`, and the loaders get the signal in `context.signal`, so they can stop their own work. A `signal` only works with the async functions: `roll` and `tryRoll` throw a `TypeError` when they get one (S32 in [safeguards](../safeguards.md)).
 - `tryRollAsync` gives a `Failure` for a formula that fails, instead of rejecting with a `DiceError`. A loader that throws still rejects, with a `DiceError` too: to make the formula fail, give `{ error }`.

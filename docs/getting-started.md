@@ -4,13 +4,25 @@ This page takes you from nothing to your first rolls, one step at a time. It use
 
 ## 1. Install
 
-You need Node 22 or later (or a browser, or a Worker). In a folder with a `package.json`:
+You need Node 22 or later (or a browser, or a Worker). Some examples of the guides are in TypeScript, which Node runs as it is from 22.18 on. In a folder with a `package.json`:
 
 ```sh
 npm install diceglot
 ```
 
-diceglot is an ES module. Put `"type": "module"` in your `package.json`, or name your file `dice.mjs`, and use `import`.
+diceglot is an ES module. Put `"type": "module"` in your `package.json`, or name your file `dice.mjs`, and use `import`. In Node 22.12 or later, `require('diceglot')` works too.
+
+On a page with no bundler, an import map says where the package is. A notation of another package imports `diceglot` by its name, so it needs the map too:
+
+```html
+<script type="importmap">
+  { "imports": { "diceglot": "./node_modules/diceglot/dist/index.js" } }
+</script>
+<script type="module">
+  import { createEngine, rpgdiceroller } from 'diceglot';
+  document.body.textContent = createEngine({ notation: rpgdiceroller }).roll('2d6+3').text;
+</script>
+```
 
 ## 2. Your first roll
 

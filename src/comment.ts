@@ -16,8 +16,8 @@ const ANYWHERE = /(^|[^\p{L}\d])(\d+d(?:\d+|%)|[-+*/×÷%^]\s*(?:\d*d(?:\d+|%)|\
  *
  * @example
  * ```ts
- * notesOfComment('1d20 attack + 5', 4)[0].text; // '"+ 5" at position 13 is in the comment, and it was not rolled.'
- * notesOfComment('1d20 attack of 5 orcs', 4); // []
+ * notesOfComment('1d20 attack + 5', 4)[0].text; // → '"+ 5" at position 13 is in the comment, and it was not rolled.'
+ * notesOfComment('1d20 attack of 5 orcs', 4); // → []
  * ```
  * @category Notations
  */

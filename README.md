@@ -83,7 +83,7 @@ engine.roll('1d66%', { notation: 'obsidiandiceroller' }).notation; // → 'obsid
 
 | Feature | What it gives | Guide |
 | --- | --- | --- |
-| Notations | Three in the package, more in packages of their own, or `'auto'` to pick one for each formula. Only the ones you import are in your program. | [Notations](docs/notations/index.md) |
+| Notations | Three in the package, more in packages of their own, or `'auto'`, where a notation that knows a formula by its look reads it, and the first of the list reads the rest. Only the ones you import are in your program. | [Notations](docs/notations/index.md) |
 | Results | A total, a line of text, the dice with their faces, a tree that says how each part was worked out, every random number used, and an id for the roll and for each thrown die. | [Results](docs/guides/results.md) |
 | Configuration | Layers (package, global, engine, call), `configure`, `createEngine`, limits for formulas of people you do not trust. | [Configuration](docs/guides/configuration.md) |
 | Random numbers | Seeds, a saved state, `fork`, Web Crypto, fixed sequences for tests, and replay. | [Random numbers](docs/guides/random.md) |
