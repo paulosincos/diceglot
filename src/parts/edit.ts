@@ -8,6 +8,7 @@ import type { ReadFormula } from '../evaluator/index.ts';
 import type { Notation } from '../notation.ts';
 import { nodeText, traceChildren } from '../trace.ts';
 import type { DieTrace, Outcome, PartDie, RollPart, TraceNode } from '../types.ts';
+import { isOutcome } from './outcome.ts';
 import { flat, listType, positionsOf, rangeType, sumOf, typesIn, writtenIn } from './terms.ts';
 import type { WrittenTerm } from './terms.ts';
 
@@ -42,10 +43,16 @@ interface Fallen {
 /** Why a result cannot be edited: a mistake of the program, not of the formula. */
 const refuse = (why: string): TypeError => new TypeError(`This result cannot be edited: ${why}`);
 
+/** What is not a result, or has another shape. */
+const notOne = (): TypeError => new TypeError('edit takes the result of a roll.');
+
 /** A position in the order the dice were rolled. */
 const byId = (a: DieTrace, b: DieTrace): number => a.id - b.id;
 
-/** The digits of a `d66%` in the text of a term, or null. */
+/** The digits of a `d66%`, by its type, or null. */
+const digitsOf = (type: string): string | null => /^d(\d+)%$/.exec(type)?.[1] ?? null;
+
+/** The same by the text of a term, when nobody can tell its type. */
 const digitsIn = (text: string): string | null => /^[^%]*d(\d+)%/i.exec(text.replace(/\s/g, ''))?.[1] ?? null;
 
 /**
@@ -75,7 +82,8 @@ export function fallenIn(outcome: Outcome, root: TraceNode, terms: readonly Writ
       const turn = term === null ? 0 : (turns.get(term) ?? 0);
       if (term !== null) turns.set(term, turn + 1);
       const here = node.dice.map(({ id }) => outcome.dice[id]).sort(byId);
-      const digits = digitsIn(nodeText(node, text ?? outcome.formula));
+      const type = term !== null ? terms[term].type : next.types?.get(node.start);
+      const digits = type === undefined ? digitsIn(nodeText(node, text ?? outcome.formula)) : digitsOf(type);
       const explosions = new Map<number, DieTrace[]>();
       for (const die of here) {
         dice.push(die);
@@ -88,7 +96,6 @@ export function fallenIn(outcome: Outcome, root: TraceNode, terms: readonly Writ
         }
         const own: DieTrace[] = [];
         explosions.set(die.id, own);
-        const type = term !== null ? terms[term].type : next.types?.get(node.start);
         heads.push({ term, turn, type: type ?? (digits === null ? rangeType(die.min, die.max) : `d${digits}%`), die, explosions: own });
       }
     } else if (node.kind === 'call') {
@@ -206,6 +213,7 @@ function sumOfTrace(root: TraceNode): TraceNode[] {
 
 /** The dice of symbols: `draws` has the position of each face. They are one part, because they have no signs. */
 function symbolDice(outcome: Outcome, terms: readonly WrittenTerm[], symbols: Symbols): PartDie[] {
+  if (terms.reduce((sum, { count }) => sum + count, 0) > outcome.draws.length) throw notOne();
   let at = 0;
   const dice = terms.map(({ type, count }, term) => {
     const faces = symbols.dice[type];
@@ -219,10 +227,9 @@ function symbolDice(outcome: Outcome, terms: readonly WrittenTerm[], symbols: Sy
 
 /** Refuses what is not a whole result of a roll. */
 function checkOutcome(outcome: unknown): asserts outcome is Outcome & { trace: TraceNode } {
-  const { ok, formula, trace, dice, draws, average } = (typeof outcome === 'object' && outcome !== null ? outcome : {}) as Partial<Outcome>;
-  if (ok !== true || typeof formula !== 'string' || !Array.isArray(dice) || !Array.isArray(draws)) throw new TypeError('edit takes the result of a roll.');
-  if (average) throw refuse('it is an average, so no die was rolled.');
-  if (!trace) throw refuse("it has no trace. Roll with detail: 'full'.");
+  if (!isOutcome(outcome)) throw notOne();
+  if (outcome.average) throw refuse('it is an average, so no die was rolled.');
+  if (!outcome.trace) throw refuse("it has no trace. Roll with detail: 'full'.");
 }
 
 /** The parts of `outcome`. `read` reads its formula with the notation that read it, one of `notations`, and `readSaved` a formula that it used. */

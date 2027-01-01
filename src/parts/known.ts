@@ -138,6 +138,8 @@ export class Known {
   private readonly kept = new Map<Part, Map<number, number>>();
   /** The dice that took a random number of a part that did not change, by their number in this roll. */
   private readonly shown = new Map<number, Shown>();
+  /** What each list of names, or of tables, had for a name. */
+  private readonly values = new Map<object, Map<string, (number | string)[]>>();
   /** The numbers of `kept` that a die got by its face. */
   private readonly given = new Set<number>();
   private next = 0;
@@ -213,17 +215,32 @@ export class Known {
     this.starts.set(part, nextDie);
   }
 
+  /** What each name of a list had. Safeguard S19 (docs/safeguards.md): the list is read once, and not for each name of the formula. */
+  private valuesOf(pairs: readonly (readonly [string, number | string])[]): ReadonlyMap<string, readonly (number | string)[]> {
+    let found = this.values.get(pairs);
+    if (!found) {
+      found = new Map();
+      for (const [name, was] of pairs) {
+        const had = found.get(name);
+        if (had) had.push(was);
+        else found.set(name, [was]);
+      }
+      this.values.set(pairs, found);
+    }
+    return found;
+  }
+
   /** The roll read a name or a table. When a part that did not change finds another thing there, its numbers are for other dice. */
   saw(kind: 'name' | 'table', key: string, value: number | string): void {
     const part = this.current;
     if (!part?.arranged.whole) return;
     const { names, tables } = part.arranged.read.rolled as NonNullable<Arranged['read']['rolled']>;
-    const before = (kind === 'name' ? names : tables).filter(([name]) => name === key);
+    const before = this.valuesOf(kind === 'name' ? names : tables).get(key) ?? [];
     // In a list that is joined, only a part that is new reads what nobody read before.
-    if (before.some(([, was]) => was === value) || (part.arranged.joined && before.length === 0)) return;
+    if (before.includes(value) || (part.arranged.joined && before.length === 0)) return;
     // A number that changed may say how many dice there are, or how many faces they have. `number` sees if each die is still of the type of the one that had its number.
     // A saved formula that is now a number had dice of its own, and nobody else can take them.
-    if (typeof value === 'number' && !before.some(([, was]) => typeof was === 'string')) part.types ??= typesOfDraws(part.arranged.read, this.notations);
+    if (typeof value === 'number' && !before.some((was) => typeof was === 'string')) part.types ??= typesOfDraws(part.arranged.read, this.notations);
     else part.types = null;
     if (part.types === null) part.broken = true;
   }

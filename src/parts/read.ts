@@ -79,14 +79,22 @@ const isRolled = (value: unknown): boolean =>
 /** How many things there are in the lists of a part, for the size of the list: the work of reading it. */
 function sizeOf({ dice, rolled }: Record<string, unknown>): number {
   const length = (list: unknown): number => (Array.isArray(list) ? list.length : 0);
+  const listOf = (list: unknown): readonly unknown[] => (Array.isArray(list) ? (list as unknown[]) : []);
+  // A real die has a number for each face it threw, and a real part as many faces as dice and throws. Only what is beyond
+  // that is counted for these lists, so the parts of a roll cost what its dice do.
+  const beyond = (list: unknown, real: number): number => Math.max(0, length(list) - real);
+  const thrown = (die: Record<string, unknown>): number => length(die.rolls) + beyond(die.thrownIds, length(die.rolls));
   let size = 0;
-  for (const die of Array.isArray(dice) ? (dice as unknown[]) : []) {
+  for (const die of listOf(dice)) {
     size++;
     if (!isObject(die)) continue;
-    size += length(die.rolls);
-    for (const made of Array.isArray(die.explosions) ? (die.explosions as unknown[]) : []) size += 1 + (isObject(made) ? length(made.rolls) : 0);
+    size += thrown(die) + length(die.symbols);
+    for (const made of listOf(die.explosions)) size += 1 + (isObject(made) ? thrown(made) : 0);
   }
-  return isObject(rolled) ? size + length(rolled.draws) + length(rolled.thrown) : size;
+  if (!isObject(rolled)) return size;
+  let ids = 0;
+  for (const list of listOf(rolled.thrown)) ids += length(list);
+  return size + length(rolled.draws) + length(rolled.thrown) + Math.max(0, ids - length(rolled.draws)) + beyond(rolled.faces, size) + length(rolled.terms) + length(rolled.names) + length(rolled.tables);
 }
 
 /** Safeguard S66 (docs/safeguards.md): a face that the die does not have is refused, wherever the die goes. */
