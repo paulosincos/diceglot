@@ -176,7 +176,7 @@ A saved formula keeps the notation that `resolve` gives it. See [Which notation 
 | `nameDepth` | Saved formulas inside saved formulas. | 10 | 10 | [S4](../safeguards.md#s4-at-most-10-saved-formulas-inside-saved-formulas), [S18](../safeguards.md) |
 | `length` | The longest formula, in characters. | 1 000 | 10 000 | [S5](../safeguards.md#s5-a-formula-has-at-most-1-000-characters) |
 | `depth` | Expressions inside expressions. | 100 | 100 | [S6](../safeguards.md#s6-at-most-100-levels-of-expressions), [S18](../safeguards.md) |
-| `steps` | The work of one roll: every part of a formula worked out, every die, and the size of every saved formula or table cell that is read. | 200 000 | 1 000 000 | [S19](../safeguards.md#s19-a-roll-does-at-most-200-000-steps-of-work) |
+| `steps` | The work of one roll: every part of a formula worked out, every die, half a step for each die that a modifier or a group goes over, and the size of every saved formula or table cell that is read. | 200 000 | 1 000 000 | [S19](../safeguards.md#s19-a-roll-does-at-most-200-000-steps-of-work) |
 | `output` | The longest breakdown, and the longest text of a table cell, in characters. | 100 000 | 1 000 000 | [S20](../safeguards.md#s20-a-breakdown-has-at-most-100-000-characters-checked-while-it-is-put-together) |
 | `traceNodes` | The nodes of the `trace` of a result. What comes after is left out of the tree, as one `omitted` node for each part. | 10 000 | 100 000 | [S28](../safeguards.md) |
 
@@ -202,7 +202,7 @@ code; // → 'tooManyDice'
 A formula from a stranger can ask for a lot: `99999999d6`, a saved formula that uses itself many times, an explosion that never ends. The limits above stop most of it before it costs anything:
 
 - `dice`, `results`, `length` and `names` refuse the obvious cases at once;
-- `steps` counts the work of the roll (every part of the formula worked out, every die and the size of every saved formula or cell that is read), so a small formula cannot do a huge amount of work;
+- `steps` counts the work of the roll (every part of the formula worked out, every die, the dice that each modifier goes over, and the size of every saved formula or cell that is read), so a small formula cannot do a huge amount of work;
 - `output` stops a breakdown or a table cell that would write a huge text, while it is being written.
 
 For a program that takes formulas from strangers, **lower them**. A chat bot that never needs more than 50 dice can say so:

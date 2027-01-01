@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: the limits of dice and of steps count all the work of a roll (S1, S19, D88). Before, the dice of an average, a die of digits that are all 0 (`d0%`), and the dice that each modifier or group goes over were not counted, so a short formula could take seconds and a lot of memory. Now it stops with `tooManyDice` or `tooManySteps`. No limit has another number, and what people write is far from them: 10 000 dice with 20 modifiers still roll. With about 40 modifiers, they do not. Every other formula gives the same result.
 - Fixed: when a roll is edited and a number of the program changed, a part with dice of more than one type keeps its dice (S66, D87). Before, with another `str`, the dice of `(str+1d20+1d6)*1` were rolled again, while `preview` said that they were kept. They are still rolled again in a rare case, when nobody can tell which die had each random number. In a list that one call rolls, a part whose dice exploded or were thrown again keeps them too.
 - Fixed: when a roll is edited and a number of the program changed, the face of a d6 is never a digit of a `d66%`, and a digit is never a d6 (S66). Before, this could happen in a part where the number chooses which of the two is rolled.
 

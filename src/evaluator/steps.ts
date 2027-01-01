@@ -6,7 +6,7 @@
 import type { Step, Target } from '../ast.ts';
 import { runCustom } from './custom.ts';
 import { deeper, IN_LIST } from './trace.ts';
-import { matches, numberOf, rollTargets, rolledTarget, scoreOf, some } from './values.ts';
+import { matches, numberOf, rollTargets, rolledTarget, scoreOf, some, spendPass } from './values.ts';
 import { firstId, headId } from './thrown.ts';
 import type { Next } from './outside.ts';
 import type { Cond, DiceContext, DiceState, Die } from './types.ts';
@@ -291,6 +291,8 @@ function countStep(ctx: DiceContext, state: DiceState, step: StepOf<'count'>, al
 /** Runs the steps of the die in order. An average draws nothing, so only `keep`, `drop`, the shown order of `s` and the external modifiers that ask for it still apply. */
 export function applySteps(ctx: DiceContext, state: DiceState): void {
   for (const step of ctx.node.steps) {
+    // Safeguard S19 (docs/safeguards.md): a step goes over all the dice, and that is work too.
+    spendPass(ctx.scope.run, state.dice.length);
     const alive = state.dice.filter((die) => die.kept);
     if (step.type === 'keep' || step.type === 'drop') {
       keepOrDrop(state, step, alive);
