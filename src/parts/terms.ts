@@ -68,15 +68,26 @@ export function thrownFor(type: string): number {
   return digitsOf(type)?.filter((digit) => digit > 1).length ?? 1;
 }
 
-/**
- * The types of the dice thrown for one die of this type: a `d36%` is a `d3` and a `d6`. Null is a digit with one face, which
- * is not thrown. With `apart`, a digit has a type of its own, `d36% 0` and `d36% 1`, and is not the die of the same faces.
- */
-export function thrownTypes(type: string, apart: boolean): (string | null)[] {
+/** A die that is thrown for a die of some type. */
+interface ThrownDie {
+  /** A digit of a `d36%` has a type of its own, `d36% 0` and `d36% 1`: it is not the die of the same faces. */
+  readonly type: string;
+  readonly sides: number;
+}
+
+/** How many faces a die of this type has, when its faces are numbers and it has no digits. */
+function sidesOf(type: string): number {
+  const range = /^d(?:(\d+)|\[(-?\d+)-(-?\d+)\])$/.exec(type);
+  if (range) return range[1] ? Number(range[1]) : Number(range[3]) - Number(range[2]) + 1;
+  return type === 'dF' ? 3 : type.split(',').length;
+}
+
+/** The dice thrown for one die of this type, which shows numbers: a `d36%` is two. A digit with one face takes a random number too, and is not thrown: it is null. */
+export function thrownOf(type: string): (ThrownDie | null)[] {
   const digits = digitsOf(type)?.filter((digit) => digit > 0);
-  if (!digits) return [type];
+  if (!digits) return [{ type, sides: sidesOf(type) }];
   let order = 0;
-  return digits.map((digit) => (digit > 1 ? (apart ? `${type} ${order++}` : rangeType(1, digit)) : null));
+  return digits.map((sides) => (sides > 1 ? { type: `${type} ${order++}`, sides } : null));
 }
 
 /** The faces of a die that has a name and not a number, such as `ability`; null when no notation has a die with this name. */

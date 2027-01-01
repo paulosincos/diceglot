@@ -147,7 +147,9 @@ A list of parts goes wherever a formula goes: `roll`, `tryRoll`, `rollTotal`, `r
 
 ## Names, tables and calculated dice
 
-A part that did not change gives exactly the same again, with its saved formulas, its tables, its `(1d4)d6` and what your own functions rolled. If a saved formula or a table is not what it was, its dice are rolled again. If a number is not what it was, the new one is used, and the dice stay while they are of the same type: with another `n`, `(n)d6` keeps its dice, and `1d(n)` is rolled again.
+A part that did not change gives exactly the same again, with its saved formulas, its tables, its `(1d4)d6` and what your own functions rolled. If a saved formula or a table is not what it was, its dice are rolled again. If a number is not what it was, the new one is used, and the dice stay while they are of the same type: with another `n`, `(n)d6` keeps its dice, and `1d(n)` is rolled again. The dice of `(n+1d20+1d6)*1` stay too.
+
+There is one rare case. In a part with dice of more than one type, some of them thrown again or exploded, or with a table, the engine may not be able to tell which die had each random number. Then the dice that come after the number that changed are rolled again, while `preview`, which does not ask for the number, shows them as `kept`.
 
 A number that changed may also change which dice explode or are thrown again, so the faces of before may be on other dice. Then each die takes, in `thrownIds`, the number of the first old die of its part that has the same type, showed the same face, and still has its number free. When there is none, it takes a new number, and `reused` is still true: when a die that showed 1 and then 5 is not thrown again any more, the 5 may be the next die, and one number cannot be of two dice.
 
@@ -159,7 +161,7 @@ Some notations read a sum as one call of a function of their own, and that funct
 
 - **The first parts that did not change keep their dice.** With `{ text: '1d4' }` after an old `1d6`, only the d4 is rolled.
 - **From the first part that is new or changed, every die is rolled**, the ones of old parts too: one of their faces could go to another part. So put a new part at the end. A part with an empty text does not count.
-- **A part is rolled again, and the ones after it, when nobody can tell which die had each random number:** it has dice of more than one type and one of them exploded or was thrown again, or it has dice and a table.
+- **A part is rolled again, and the ones after it, when nobody can tell which die had each random number:** it has dice and a table, or, in a rare case, dice of more than one type with some of them thrown again.
 - **No die takes another place**, so the four values of `redistribute` do the same.
 - **`unknown` is true in every part of `preview`**: only the roll tells which dice the function throws. `preview` shows the dice that wait for the function as `kept`. They are used in the order they were thrown, while the function asks for dice of the same types. When it asks for another type, what is left is rolled.
 
