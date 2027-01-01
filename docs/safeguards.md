@@ -73,7 +73,7 @@ Rules:
 ### S6. At most 100 levels of expressions
 
 - **Kind:** stability
-- **Rule:** A formula has at most 100 levels of expressions, signs included: the top expression is level 1, so 99 parentheses roll and 100 give `tooDeep`. 101 signs `-` also give `tooDeep`. The notations of the package count while they read, and the engine counts the levels of every tree that a notation gives, so the limit holds for a notation that does not count.
+- **Rule:** A formula has at most 100 levels of expressions, signs included: the top expression is level 1, so 99 parentheses roll and 100 give `tooDeep`. 101 signs `-` also give `tooDeep`. The notations of the package count while they read, and the engine counts the levels of every tree that a notation gives, so the limit holds for a notation that does not count. Two things are not the same everywhere: Dice Roller counts two levels for a sign before parentheses, so 50 pairs of `(-` are `tooDeep` there and roll in the others; and the engine does not count the right side of a power, so a chain of `^` in RPG Dice Roller has only the limit of the length, and the one of the stack (S22).
 - **Why:** Each level is a call of the reader and of the evaluator, so a deep formula could overflow the stack of JavaScript.
 - **Evidence:** The stack overflows between about 1 000 and 2 500 levels in Node 22 (measured 2026-12-20); a browser may have less.
 - **Where:** `src/limits.ts`, `src/check.ts`, `src/diceroller/parser.ts`, `src/rpgdiceroller/parser.ts`, `src/basic/parser.ts`
@@ -265,7 +265,7 @@ Rules:
 ### S22. The tree is walked without recursion
 
 - **Kind:** stability
-- **Rule:** What goes down a tree the length of a chain of operators (`1+1+1+...`) uses a loop and a list of what is left, never a call for each level: the evaluator (`binary`, and the total of a chain), `hasDiceOrCall`, and the names of a cell. The order in which the nodes are visited does not change, so neither do the draws. A `RangeError` of the stack that still gets out of the engine is `tooDeep`, unless it came from a callback of the program (`resolve`, `table`, `pick`, `symbolName` or the random source): that one reaches the caller as it is (S14).
+- **Rule:** What goes down a tree the length of a chain of operators (`1+1+1+...`) uses a loop and a list of what is left, never a call for each level: the evaluator (`binary`, and the total of a chain), `hasDiceOrCall`, and the names of a cell. The right side of a power is the exception: it is a call. With the limit of 1 000 characters that is at most 500 levels, and a longer chain ends in `tooDeep` when the stack does. The order in which the nodes are visited does not change, so neither do the draws. A `RangeError` of the stack that still gets out of the engine is `tooDeep`, unless it came from a callback of the program (`resolve`, `table`, `pick`, `symbolName` or the random source): that one reaches the caller as it is (S14).
 - **Why:** Before, each level of a chain was a call. With its limits, eight saved formulas of 400 terms inside each other already made `roll` throw a `RangeError`, and with the ceiling of `length`, one chain of 5 000 terms did too.
 - **Evidence:** Before, eight nested saved formulas of 400 terms (about 800 characters, all valid) throw a `RangeError` in Node 22; one chain of 4 990 terms with `length` 10 000 overflows in the evaluator and in the rest. Now both roll, and with `--stack-size` 120, 100, 80 and 65 the deep formula is `tooDeep` when the parser overflows (2026-12-20). The whole suite, with the test of the small stack, passes on Node 24.24.0 too, and the CI runs the tests on Node 24 as well as on the Node of `.nvmrc` (2026-12-21).
 - **Where:** `src/evaluator/index.ts`, `src/ast.ts`, `src/evaluator/tables.ts`, `src/engine.ts`
@@ -553,13 +553,13 @@ Rules:
 ### S46. The package is ESM only, with one entry and one type file
 
 - **Kind:** compatibility
-- **Rule:** `package.json` has `type: "module"`, `exports` with `"."` (`types` and `default`) and `"./package.json"`, `files` with `dist` and `docs`, and one `dist/index.d.ts`. `publint` and `attw --profile esm-only` pass in the CI. Raising the lowest Node (`.nvmrc`, 22.18) is a major version.
+- **Rule:** `package.json` has `type: "module"`, `exports` with `"."` (`types` and `default`) and `"./package.json"`, `files` with `dist`, `docs` and the example notation (D107), and one `dist/index.d.ts`. No file of `examples/` can be imported by the name of the package. `publint` and `attw --profile esm-only` pass in the CI. Raising the lowest Node (`.nvmrc`, 22.18) is a major version.
 - **Why:** Users and bundlers read the package through these keys. A change in them can break an install without any code change.
 - **Evidence:** `npm run lint:package` passes on the package (2026-12-20).
 - **Where:** `package.json`, `build.mjs`
 - **Guarded by:** `tests/safeguards-cases.test.ts` "the package is ESM only with one entry and one type file"
 - **Changing it:** Run `npm run lint:package` again, with the new shape, and write the major version in the CHANGELOG.
-- **Decisions:** D4
+- **Decisions:** D4; D107 adds the example notation
 - **Status:** active
 
 ### S47. Publishing is only through the workflow, with trusted publishing

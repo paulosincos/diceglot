@@ -111,6 +111,22 @@ Each node is made with a function of `build`, and never by hand:
 - The steps happen in the order of the list: `explode`, `reroll`, `unique`, `keep`, `drop`, `count`, `match`, `clamp`, `sort` and `custom`. The type `StepInput` says what each one takes. A group has pieces and not dice, so it takes only `keep`, `drop`, `custom`, `sort` and one `count`, which is always the last. `build` refuses the others.
 - In a notation where an explosion or a reroll can come after a `keep` or a `drop`, give it `among: 'kept'`. Without it, a die that is already out explodes too, and the new die counts in the total.
 - A step acts on dice that were all thrown. In `draw`, `explode` and `rerolls` act while each die is thrown, before the next one, with the same fields. It changes which random number goes to which die.
+- Some steps have fields that only a few notations need. What you leave out is what is most common:
+
+| Field | Of | What it says |
+| --- | --- | --- |
+| `ties` | `keep`, `drop` | Which of the equal dice is picked: the `'first'` or the `'last'`. |
+| `skipLone` | `keep`, `drop` | With one die in the term, do nothing. |
+| `merge`, `penetrate` | `explode` | The new die is added to the one that exploded; each new die is worth 1 less. |
+| `times` | `explode`, `reroll`, `unique` | How many times for each die. `Infinity` goes on until the limits of the roll. |
+| `onBoth` | `count` | What a value is that is a success and a failure: `'both'`, `'success'` or `'failure'`. |
+| `rollTargets` | `count` | A target with dice is rolled `'once'`, or `'perDie'`. |
+| `counts` | `count` of a group of one expression | Its `'dice'`, or its `'total'`. |
+| `sorts` | `sort` | The `'dice'`, for the steps after it, or only the `'breakdown'`. |
+| `stepsStart` | `build.group` | Where the text of the steps starts, so that the breakdown leaves it out. |
+| `column` | `build.table` | The number of the column, from 1. |
+
+- In `rules`, `commentMark` has to start with `^`: it is looked for at the start of the free text. `averageOfCount`, `countsSavedFormulas` and `savedConstantAs` are in the reference of [`NotationRules`](https://paulosincos.github.io/diceglot/api/interfaces/index.NotationRules.html).
 - A node has one place in the tree. To use a piece twice, make it twice.
 
 `build` refuses what the engine could not roll, such as a die with no faces, and the engine looks at the whole tree before it rolls ([S68](../safeguards.md)). These are mistakes of the notation, so they throw a `TypeError`.
@@ -231,6 +247,23 @@ A notation needs nothing that `diceglot` does not export, so it can live in a pa
   "scripts": { "build": "tsc", "test": "node --test", "prepack": "npm run build" },
   "peerDependencies": { "diceglot": "*" },
   "devDependencies": { "diceglot": "*", "typescript": "^5.9.0" }
+}
+```
+
+The `tsc` of `build` needs a `tsconfig.json`. This one reads `src/index.ts` and writes `dist/`, and it lets a file import another one with its `.ts` name, as Node does:
+
+```json
+{
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "module": "nodenext",
+    "target": "ES2022",
+    "declaration": true,
+    "strict": true,
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src"]
 }
 ```
 

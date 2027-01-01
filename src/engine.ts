@@ -285,8 +285,10 @@ export class DiceEngine {
    *
    * @example
    * ```ts
-   * const result = createEngine().check('2d6+3 to hit');
-   * if (result.ok) result.end; // 5: the free text starts after `2d6+3`
+   * const engine = createEngine({ notation: rpgdiceroller });
+   * const result = engine.check('2d6+3 # to hit');
+   * result.ok; // → true
+   * if (result.ok) result.end; // → 5
    * ```
    */
   check(formula: string | readonly RollPart[], options?: RollOptions): CheckResult {
@@ -317,8 +319,8 @@ export class DiceEngine {
    *
    * @example
    * ```ts
-   * const engine = createEngine({ random: random.seeded(7) });
-   * engine.roll('2d6+3').text; // such as "2d6+3 = [4, 2]+3 = 9"
+   * const engine = createEngine({ notation: rpgdiceroller, random: random.seeded(7) });
+   * engine.roll('2d6+3').text; // → '2d6+3 = [6, 3]+3 = 12'
    * ```
    */
   roll(formula: string | readonly RollPart[], options?: RollOptions): Outcome {
@@ -331,7 +333,7 @@ export class DiceEngine {
    *
    * @example
    * ```ts
-   * createEngine().rollTotal('2d6+3'); // a number from 5 to 15
+   * createEngine({ notation: rpgdiceroller }).rollTotal('2d6+3'); // a number from 5 to 15
    * ```
    */
   rollTotal(formula: string | readonly RollPart[], options?: RollOptions): number {
@@ -349,8 +351,8 @@ export class DiceEngine {
    *
    * @example
    * ```ts
-   * const result = createEngine().tryRoll('2d6+');
-   * if (!result.ok) result.error.code; // 'endsEarly'
+   * const result = createEngine({ notation: rpgdiceroller }).tryRoll('2d6+');
+   * if (!result.ok) result.error.code; // → 'endsEarly'
    * ```
    */
   tryRoll(formula: string | readonly RollPart[], options?: RollOptions): TryRollResult {
@@ -377,7 +379,11 @@ export class DiceEngine {
    *
    * @example
    * ```ts
+   * import { myNotation } from './my-notation.ts'; // a notation with tables
+   * 
+   * const engine = createEngine({ notation: myNotation, table: async () => ({ pick: () => ({ text: '1d8' }) }) });
    * const outcome = await engine.rollAsync('1d6+[[Weapons#Damage]]', { signal: AbortSignal.timeout(5000) });
+   * outcome.dice.length; // → 2
    * ```
    */
   async rollAsync(formula: string | readonly RollPart[], options?: AsyncRollOptions): Promise<Outcome> {
@@ -391,8 +397,11 @@ export class DiceEngine {
    *
    * @example
    * ```ts
+   * import { myNotation } from './my-notation.ts'; // a notation with tables
+   * 
+   * const engine = createEngine({ notation: myNotation, table: async () => undefined });
    * const result = await engine.tryRollAsync('[[Weapons#Damage]]');
-   * if (!result.ok) result.error.code; // such as 'tableNotLoaded'
+   * if (!result.ok) result.error.code; // → 'tableNotLoaded'
    * ```
    */
   async tryRollAsync(formula: string | readonly RollPart[], options?: AsyncRollOptions): Promise<TryRollResult> {
@@ -417,10 +426,11 @@ export class DiceEngine {
    *
    * @example
    * ```ts
-   * const engine = createEngine();
-   * const parts = engine.edit(engine.roll('3d6+5'));
+   * const engine = createEngine({ notation: rpgdiceroller });
+   * const first = engine.roll('3d6+5');
+   * const parts = engine.edit(first);
    * parts[1].text = '7';
-   * engine.roll(parts).total; // the same dice, and two more
+   * engine.roll(parts).total === first.total! + 2; // → true
    * ```
    */
   edit(outcome: Outcome): RollPart[] {
@@ -444,10 +454,10 @@ export class DiceEngine {
    *
    * @example
    * ```ts
-   * const engine = createEngine();
+   * const engine = createEngine({ notation: rpgdiceroller });
    * const parts = engine.edit(engine.roll('3d6+5'));
    * parts[0].text = '4d6';
-   * engine.preview(parts)[0].dice.map((die) => die.state); // ['kept', 'kept', 'kept', 'new']
+   * engine.preview(parts)[0].dice.map((die) => die.state); // → ['kept', 'kept', 'kept', 'new']
    * ```
    */
   preview(parts: readonly RollPart[], options?: RollOptions): PartPreview[] {
@@ -464,9 +474,10 @@ export class DiceEngine {
  *
  * @example
  * ```ts
- * const engine = createEngine({ notation: 'obsidiandiceroller', random: random.seeded(42) });
- * engine.roll('3d6').total;
+ * const engine = createEngine({ notation: rpgdiceroller, random: random.seeded(42) });
+ * engine.roll('3d6').total; // → 9
  * const { roll } = engine; // the methods work on their own
+ * roll('1d1').total; // → 1
  * ```
  * @category Configuration
  */
@@ -483,8 +494,8 @@ let current = /* @__PURE__ */ new DiceEngine();
  *
  * @example
  * ```ts
- * const before = configure({ random: random.seeded(1) });
- * roll('1d20').total; // the same every time the program starts
+ * const before = configure({ notation: rpgdiceroller, random: random.seeded(1) });
+ * roll('1d20').total; // → 18
  * configure(before, { mode: 'replace' }); // put the old config back
  * ```
  * @category Configuration
@@ -502,7 +513,7 @@ export function configure(config: DiceConfig, options?: MergeOptions): Readonly<
  * @example
  * ```ts
  * configure({ average: true });
- * getConfig().average; // true
+ * getConfig().average; // → true
  * ```
  * @category Configuration
  */
@@ -515,6 +526,7 @@ export function getConfig(): Readonly<DiceConfig> {
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * roll('2d6+3').text; // such as "2d6+3 = [4, 2]+3 = 9"
  * ```
  * @category Rolling
@@ -529,6 +541,7 @@ export function roll(formula: string | readonly RollPart[], options?: RollOption
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * rollTotal('2d6+3'); // a number from 5 to 15
  * ```
  * @category Rolling
@@ -542,8 +555,9 @@ export function rollTotal(formula: string | readonly RollPart[], options?: RollO
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * const result = tryRoll('2d6+');
- * if (!result.ok) result.error.code; // 'endsEarly'
+ * if (!result.ok) result.error.code; // → 'endsEarly'
  * ```
  * @category Rolling
  */
@@ -557,7 +571,11 @@ export function tryRoll(formula: string | readonly RollPart[], options?: RollOpt
  *
  * @example
  * ```ts
+ * import { myNotation } from './my-notation.ts'; // a notation with tables
+ * 
+ * configure({ notation: myNotation, table: async () => ({ pick: () => ({ text: '1d8' }) }) });
  * const outcome = await rollAsync('1d6+[[Weapons#Damage]]', { signal: AbortSignal.timeout(5000) });
+ * outcome.dice.length; // → 2
  * ```
  * @category Rolling
  */
@@ -570,8 +588,11 @@ export function rollAsync(formula: string | readonly RollPart[], options?: Async
  *
  * @example
  * ```ts
+ * import { myNotation } from './my-notation.ts'; // a notation with tables
+ * 
+ * configure({ notation: myNotation, table: async () => undefined });
  * const result = await tryRollAsync('[[Weapons#Damage]]');
- * if (!result.ok) result.error.code; // such as 'tableNotLoaded'
+ * if (!result.ok) result.error.code; // → 'tableNotLoaded'
  * ```
  * @category Rolling
  */
@@ -580,13 +601,15 @@ export function tryRollAsync(formula: string | readonly RollPart[], options?: As
 }
 
 /**
- * Validates `formula` with the global config, without rolling it.
+ * Validates `formula` with the global config, without rolling it. What it gives is always an object, so look at `ok`:
+ * `if (check(formula))` is always true.
  *
  * @example
  * ```ts
- * check('2d6+3').ok; // true
+ * configure({ notation: rpgdiceroller });
+ * check('2d6+3').ok; // → true
  * const bad = check('2d6+');
- * if (!bad.ok) bad.error.code; // 'endsEarly'
+ * if (!bad.ok) bad.error.code; // → 'endsEarly'
  * ```
  * @category Rolling
  */
@@ -599,6 +622,7 @@ export function check(formula: string | readonly RollPart[], options?: RollOptio
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * const parts = edit(roll('3d6+5'));
  * parts[1].text = '7';
  * parts.push({ text: '1d4' });
@@ -615,9 +639,10 @@ export function edit(outcome: Outcome): RollPart[] {
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * const parts = edit(roll('3d6+5'));
  * parts[0].text = '2d6';
- * preview(parts)[0].dice.map((die) => die.state); // ['kept', 'kept', 'discarded']
+ * preview(parts)[0].dice.map((die) => die.state); // → ['kept', 'kept', 'discarded']
  * ```
  * @category Editing
  */

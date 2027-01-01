@@ -2,7 +2,7 @@
 
 This is the notation of the JavaScript library [RPG Dice Roller](https://github.com/dice-roller/rpg-dice-roller) (`@dice-roller/rpg-dice-roller`), version 5.5.4. A program picks it with `notation: rpgdiceroller`. It has dice, modifiers, groups, functions and comments. It has no names, tables, inline rolls or lists of results.
 
-**It is not [Dice Roller](diceroller.md)**, the Obsidian plugin, whose name in the code is `'obsidiandiceroller'`. The two have almost the same name and are two projects, and many formulas mean something else in each one: `4d6r1` is right there and an error here, where a reroll of 1 is `4d6r=1`.
+**It is not [Dice Roller](diceroller.md)**, the Obsidian plugin, whose name in the code is `'obsidiandiceroller'`. The two have almost the same name and are two projects, and many formulas mean something else in each one: `4d6r` rerolls a 1 once there, and until it is not a 1 here. `4d6r1` is right there and an error here, where the number needs a comparison: `4d6r=1`.
 
 You do not need to program to read the first part of this page. The part about [parity](#the-parity-rule) and the [grammar](#grammar-for-developers) are for developers. What all the notations share (limits, highlight, average, breakdown) is on the [notations page](index.md), and the [cheat sheet](../cheatsheet.md) has a table for this notation.
 
@@ -38,7 +38,7 @@ You do not need to program to read the first part of this page. The part about [
 - **Without a comparison**, `!` acts on the highest face, `r` on the lowest, `cs` marks the highest and `cf` the lowest.
 - **`u`** rolls a die again while its value came out before in the same term. `uo` does it only once. With a comparison, only the values that meet it have to be different.
 - **An explosion, a reroll or a `u`** acts at most 1000 times on a die ([S67](../safeguards.md)).
-- **Groups**, `{...}`, take `k`, `d`, a target and `s`. With one expression, they act on its dice: `{4d6+2d8}kh3`. With more, they act on the total of each one. `s` puts the dice of each expression in order in the breakdown. A group cannot have another group inside.
+- **Groups**, `{...}`, take `k`, `d`, a target and `s`. With one expression, `k` and `d` act on its dice: `{4d6+2d8}kh3`. With more, they act on the total of each one. **A target always compares totals**, with one expression too: `{4d6}>13` is 1 when the four dice add to more than 13, and `4d6>3` counts dice. `s` puts the dice of each expression in order in the breakdown. A group cannot have another group inside.
 - **Functions:** `abs`, `ceil`, `cos`, `exp`, `floor`, `log`, `round`, `sign`, `sin`, `sqrt` and `tan` take one argument, and `max`, `min` and `pow` take two. They are in lower case, and the parenthesis comes right after the name.
 - **Calculations** use `+`, `-`, `*`, `/`, `%` and `^` or `**` for the power. The remainder has the sign of the second number, and not of the first: `-7%3` is 2.
 - **Comments and labels:** `[...]` and `/*...*/` are labels, and they stay in the breakdown. `#` and `//` start a comment that goes to the end of the line. The one at the end of the formula is the `comment` of the result.

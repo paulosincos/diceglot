@@ -18,7 +18,7 @@ test('the package is ESM only with one entry and one type file', () => {
   assert.equal(pkg.type, 'module');
   assert.equal(pkg.main, './dist/index.js');
   assert.equal(pkg.types, './dist/index.d.ts');
-  assert.deepEqual(pkg.files, ['dist', 'docs']);
+  assert.deepEqual(pkg.files, ['dist', 'docs', 'examples/my-notation/my-notation.ts']);
   const exportsMap = pkg.exports as Record<string, unknown>;
   assert.deepEqual(Object.keys(exportsMap), ['.', './package.json']);
   assert.deepEqual(exportsMap['.'], { types: './dist/index.d.ts', default: './dist/index.js' });

@@ -32,7 +32,8 @@
   "sideEffects": false,
   "files": [
     "dist",
-    "docs"
+    "docs",
+    "examples/my-notation/my-notation.ts"
   ],
   "scripts": {
     "check": "tsc --noEmit && tsc -p playground && tsc -p examples && tsc -p tests",

@@ -86,7 +86,7 @@ test('the same seed and algorithm give the same roll; another algorithm gives an
 test('the tests of the example notation pass on the built package', needsDist, () => {
   const run = spawnSync(process.execPath, ['--test', 'examples/my-notation/my-notation.test.ts'], { cwd: new URL('.', ROOT), encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
   assert.equal(run.status, 0, run.stdout);
-  assert.match(run.stdout, /pass 6/);
+  assert.match(run.stdout, /pass 7/);
   // It is written as a notation of another package is: with what `diceglot` exports, and nothing else.
   for (const file of ['my-notation.ts', 'my-notation.test.ts']) assert.doesNotMatch(read(`examples/my-notation/${file}`), /from '[^']*(?:src|dist)\//);
 });

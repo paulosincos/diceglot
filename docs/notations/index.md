@@ -56,7 +56,7 @@ Every result has a highlight: `max` (green), `min` (red), `mixed` (blue) or none
 - **`cs` replaces the default critical,** and `cf` the default failure. In `1d20cs=10`, the 20 is not critical, but the 1 is still a failure.
 - **A Fate die** is only critical with `cs` or `cf`.
 - **With `!!`**, the sum counts: `1d6!!` with 6 and 5 is 11 and is not critical.
-- **Counts** also have a highlight, from their dice.
+- **Counts** also have a highlight, from their dice. In [Dice Roller](diceroller.md), they have none.
 - **The dice of an [inline roll](../guides/what-the-engine-does.md#inline-rolls)** used as a value count for the result around it.
 - **A function can set the highlight**, even "no highlight", as `wild` and `bonus` do. Then only the marks of the functions of that result count, and not the dice.
 

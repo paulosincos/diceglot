@@ -4,6 +4,8 @@ A formula can use **functions** (`double(2d6)`) and **modifiers** (`5d6skip6`) o
 
 **The notation has to take them.** The ones of the package do not: Dice Roller and RPG Dice Roller read what the plugin and the library read, RPG Dice Roller has functions of its own, and Basic has none. A notation of another package may take them (its page says so), and so may [one that you write](writing-a-notation.md). In the examples below, `myNotation` is the [example notation](https://github.com/paulosincos/diceglot/tree/main/examples/my-notation) of that guide.
 
+**To run these examples**, copy `my-notation.ts` from the package to your folder. It is in `node_modules/diceglot/examples/my-notation/`. Node 22.18 or later runs TypeScript as it is, but not from `node_modules`, so a copy is needed. In a `tsconfig.json`, turn `allowImportingTsExtensions` on. With a notation of another package that takes functions and modifiers, import that one in its place.
+
 ## In short
 
 ```ts
@@ -68,7 +70,7 @@ A `FunctionArg` has:
 
 - `text` and `label`: the argument as written, and its `[label]`;
 - `roll()`: rolls the argument and gives a `Rolled`. Every call is a new roll, so a function can roll an argument many times;
-- `integer(min, max)`: rolls it and checks that it is a whole number in a range, or fails the formula with a message. Its dice stay out of the result, as the ones of the 3 in `repeat(3, 1d6)`;
+- `integer(min, max)`: rolls it and checks that it is a whole number in a range, or fails the formula with a message. Its dice are in `outcome.dice`, and in no result of the function: in `repeat(1d4, 1d6)`, the d4 is there, and is not in any of the totals;
 - `number()`: rolls it and checks that it is one number, or fails the formula with a message. It gives the number as `value`, and the whole result as `item`, with the dice, the label and the highlight.
 
 Each result of a `Rolled` has its `value` and its `dice`. A `RolledDie` has its faces (`min` and `max`), its `value`, the `natural` face, and two answers: `kept` is false for a die that a modifier dropped, and `counted` is true for a die of a count, as in `4d10>=6`, and false for a die of a sum. So a function can tell three successes from a total of 3. `counted` is the same for all the dice of the count: a success or not, and also one that was dropped, as in `4d10kh2>=6`. A function that counts by itself, as `hunger(4d10, 2d10)` does, does not change it.
@@ -83,7 +85,7 @@ The `FunctionContext` (`ctx`) has:
 
 **Use `ctx.rollDie`, `ctx.throwDice` and `arg.roll()` for every random number.** A function that calls `Math.random` itself breaks seeds and replays ([Random numbers](random.md)).
 
-Most functions that calculate with their arguments need only `number()`. Give back the dice of the arguments, so the roll shows them as kept:
+Most functions that calculate with their arguments need only `number()`. When a function gives a number, the dice of its arguments stay as they are. Give `items` when you want to say which dice, as here, or more than one result:
 
 ```ts
 import { configure, random, roll } from 'diceglot';

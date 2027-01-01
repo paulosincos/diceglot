@@ -376,3 +376,14 @@ test('a fan of saved formulas with long leaves does not keep the trees it rolled
   assert.equal(value.code, 'tooManyNames');
   assert.ok(peak < 30 * 1024 * 1024, `${Math.round(peak / 1024 / 1024)} MB`);
 });
+
+test('what the levels do not count in the same way in every notation: a sign before parentheses, and the right side of a power (Safeguard S6)', () => {
+  const code = (notation: 'obsidiandiceroller' | 'rpgdiceroller' | 'basic', formula: string): string => {
+    const result = tryRoll(formula, { notation });
+    return result.ok ? 'ok' : result.error.code;
+  };
+  const signs = (pairs: number): string => '(-'.repeat(pairs) + '1' + ')'.repeat(pairs);
+  assert.deepEqual([49, 50].map((pairs) => code('obsidiandiceroller', signs(pairs))), ['ok', 'tooDeep']);
+  for (const notation of ['rpgdiceroller', 'basic'] as const) assert.deepEqual([99, 100].map((pairs) => code(notation, signs(pairs))), ['ok', 'tooDeep']);
+  assert.equal(code('rpgdiceroller', '1' + '^1'.repeat(499)), 'ok');
+});

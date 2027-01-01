@@ -147,6 +147,7 @@ function build(algorithm: SeededAlgorithm, words: number[]): SeededRandom {
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * const source = random.seeded('campaign-1');
  * roll('3d6', { random: source }).total; // the same number every time the seed is 'campaign-1'
  * ```

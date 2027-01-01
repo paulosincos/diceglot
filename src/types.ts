@@ -127,7 +127,10 @@ export interface DieTrace {
   natural: number;
   /** Every face drawn for this die, in order: a reroll, a `u` and every draw of a `!!` add one. Empty in an average. For a die of digits (`d66%` in the Dice Roller notation), just `[natural]`. */
   rolls: number[];
-  /** False when a group or a modifier took the die out of the total. */
+  /**
+   * False when a modifier, or a group around the die, took it out of the total. It is about the place where the die was rolled: a die
+   * inside an inline roll or in the argument of a function can be kept there, and not be in the total. The `trace` says the rest.
+   */
   kept: boolean;
   /** Mark `r`: it was rolled again. */
   rerolled: boolean;

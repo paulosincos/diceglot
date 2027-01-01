@@ -126,7 +126,7 @@ The package reads nothing until you give it a notation, so a program has only th
 | Value | What it does |
 | --- | --- |
 | a notation, such as `rpgdiceroller` | It reads the formulas. |
-| a list, such as `[rpgdiceroller, obsidiandiceroller]` | The first one reads. The others are there for the calls and the saved formulas that ask for them by name, and for the errors, which suggest one when it reads what the first could not. |
+| a list, such as `[rpgdiceroller, obsidiandiceroller]` | The first one reads. The others are there for the calls and the saved formulas that ask for them by name, and for the errors, which may suggest one ([Errors](errors.md)) when it reads what the first could not. |
 | a name, such as `'obsidiandiceroller'` | One of the notations that are already there reads. A name that is not there is a `RangeError` that says which ones are. |
 | `'auto'`, alone or as the first of a list | The look of the formula says which one reads it ([below](#auto)). |
 

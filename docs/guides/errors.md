@@ -1,6 +1,6 @@
 # Errors
 
-A formula that cannot be read or rolled is not a bug in your program, so diceglot gives you a failure to look at. Every failure is a message with a **code** that a program can test, the **values** that go with it, and a complete English **text** that you can show as it is. This guide says how a failure arrives, what is in it, and how to show it in your own words.
+A formula that cannot be read or rolled is not a bug in your program, so diceglot gives you a failure to look at. Every failure is a message with a **code** that a program can test, the **values** that go with it, and a complete English **text** for a person. It can have a piece of the formula in it, as it was typed, so [show it as a text](results.md#show-a-text-with-care), and never as HTML. This guide says how a failure arrives, what is in it, and how to show it in your own words.
 
 ## In short
 
@@ -36,7 +36,7 @@ Use `roll` when a wrong formula is a mistake of the program, and `tryRoll` when 
 
 - `error` (in a `Failure`) or `detail` (in a `DiceError`) is the `DiceMessage`. `DiceError.code` is `detail.code`, and its `message` is the English text;
 - `notation` is the notation that read the formula (what `'auto'` chose);
-- `otherNotation` is set when the notation of the roll could not read the formula and **another** one can, and the formula has dice, a table or a function. Only a notation that you gave to the engine is suggested, and, of the ones of the package, only `'obsidiandiceroller'`. Offer it to the person, with a name that tells Dice Roller from RPG Dice Roller: "Did you mean the notation of Dice Roller (Obsidian)?" A formula that is too long, or that comes from a saved formula, never gets the suggestion.
+- `otherNotation` is set when the notation of the roll could not read the formula and **another** one can, and the formula has dice, a table or a function. Only a notation that you gave to the engine is suggested, and only one that says it can be: of the ones of the package, `'obsidiandiceroller'`. The page of a notation in another package says if it can. Offer it to the person, with a name that tells Dice Roller from RPG Dice Roller: "Did you mean the notation of Dice Roller (Obsidian)?" A formula that is too long, or that comes from a saved formula, never gets the suggestion.
 
 ```ts
 import { configure, obsidiandiceroller, rpgdiceroller, tryRoll } from 'diceglot';
@@ -51,6 +51,8 @@ if (!result.ok) {
 ```
 
 Only the formula can fail. A mistake in the **configuration** (a `random` that is not a function or a source, a limit out of range, a function named like a die, no notation at all) is a mistake of the program: `createEngine`, `configure` and the calls throw an `Error` (`TypeError` for an unknown key or a wrong type, `RangeError` for a value out of range) and never give a failure. The exceptions of your own callbacks (`resolve`, `table`, `pick`, `symbolName`, `rollDice`, the random source) reach the caller of `roll` as they are ([S14](../safeguards.md#s14-the-error-of-the-source-or-of-a-callback-reaches-the-caller-unchanged)), and a callback that returns the wrong shape throws a `TypeError` that names it ([S15](../safeguards.md#s15-a-callback-that-returns-the-wrong-shape-throws-a-typeerror-that-names-it)).
+
+**A `DiceError` does not go to a Worker as it is.** `structuredClone` and `postMessage` make a plain `Error` of every class of error, with no `code` and no `detail`. Send `error.detail`, or use `tryRoll`: both are plain JSON.
 
 ## A message
 
@@ -120,7 +122,7 @@ new DiceError('Give an even number.').code; // → 'text'
 
 Each code, the values it carries, and its English text, in groups. A value written as `<name>` is replaced by the text, and a number by the number.
 
-The codes are the same for every notation, and some of them come only from notations of other packages: `modifierDice`, `neverMatches`, `usePower`, `textLooksLikeDice`, `repeatedModifier`, `unknownCondition`, `failureAlone`, `tableShape`, `afterCalculation`, `onlyNumber`, `neverEnds`, `writtenNumber`, `timesRange`, `comparisonLast`, `twoResults`, `onlyDiceBefore`, `diceAtLeast`, `diceExactly` and, in the notes, `notRolled`.
+The codes are the same for every notation, and some of them come only from notations of other packages: `modifierDice`, `neverMatches`, `usePower`, `textLooksLikeDice`, `repeatedModifier`, `failureAlone`, `tableShape`, `afterCalculation`, `onlyNumber`, `neverEnds`, `writtenNumber`, `timesRange`, `comparisonLast`, `twoResults`, `onlyDiceBefore`, `diceAtLeast`, `diceExactly` and, in the notes, `notRolled`. Nothing gives `unknownCondition` today: it is there because a code never goes out before a major version.
 
 Every error of the engine, and of the notations of its author, has a code of its own ([S70](../safeguards.md#s70-every-error-of-the-engine-and-of-a-notation-has-a-code)). The code `text` is only for a text that comes from your program, such as the one that a function of yours gives to `ctx.fail`.
 
