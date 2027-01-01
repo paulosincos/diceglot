@@ -232,7 +232,7 @@ A notation needs nothing that `diceglot` does not export, so it can live in a pa
 }
 ```
 
-- **`diceglot` is a peer dependency**, and never a normal one. A program must have one copy of it, because the engine takes only the errors and the nodes that its own copy made. In a bundle, leave `diceglot` out of it (`external`).
+- **`diceglot` is a peer dependency**, and never a normal one. A program must have one copy of it, because the engine takes only the errors and the nodes that its own copy made. With two copies, a formula that is right may still roll, and the first wrong one throws a `TypeError` that says so, from `tryRoll` too. In a bundle, leave `diceglot` out of it (`external`).
 - **Say the versions that you tested** in place of `"*"`. The types of the tree and `build` follow the rules of [Versioning](../versioning.md), so a range such as `^2.0.0` is safe.
 - **Publish JavaScript and its types**, and not only TypeScript: Node does not run TypeScript from `node_modules`.
 - **Export the notation by name**, and say in the README the `name` that a saved formula uses.

@@ -199,6 +199,15 @@ test('a callback that returns the wrong shape throws a TypeError that names it',
   );
 });
 
+test('with a Map, as in the guide, a name of every object of JavaScript is only a name that is not known', () => {
+  const saved = new Map([['dex', 2]]);
+  const resolve = (name: string): number | undefined => saved.get(name);
+  for (const name of [...Object.getOwnPropertyNames(Object.prototype), 'prototype']) {
+    const result = tryRoll(`dex+${name}`, request({ resolve }));
+    assert.ok(!result.ok && result.error.code === 'unknownName', name);
+  }
+});
+
 test('what a callback returned is shown short, and also when it cannot be written as JSON', () => {
   const circular: Record<string, unknown> = {};
   circular.self = circular;

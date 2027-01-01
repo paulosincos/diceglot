@@ -9,6 +9,7 @@ import { message } from '../messages.ts';
 import type { Step } from '../ast.ts';
 import { DiceError } from '../errors.ts';
 import type { ModifierArg, ModifierDice, Piece } from '../modifiers/types.ts';
+import { isThenable } from '../types.ts';
 import type { Run } from './types.ts';
 
 type CustomStep = Extract<Step, { type: 'custom' }>;
@@ -25,16 +26,37 @@ export interface Host<U> {
   score(points: (value: number) => number): void;
 }
 
+/** What was thrown, as the text of a message. Anything can be thrown, and also what cannot be turned into text. */
+function reasonOf(e: unknown): string {
+  try {
+    return String(e instanceof Error ? e.message : e);
+  } catch {
+    return Object.prototype.toString.call(e);
+  }
+}
+
 /**
- * An error of the modifier: ours and the ones of `fail` are readable already, anything else is a defect of the modifier.
+ * An error of a function or a modifier: ours and the ones of `fail` are readable already, anything else is a defect of it.
  * An error of the host (the source or a callback) is none of those: it goes on as it is.
- * Safeguard S14 (docs/safeguards.md): the error of the host reaches the caller as it is, even through a modifier.
+ * Safeguard S14 (docs/safeguards.md): the error of the host reaches the caller as it is, even through a function or a modifier.
+ * Safeguard S49 (docs/safeguards.md): a table that is not loaded stops the roll, even if its error was turned into another one.
  * Safeguard S12 (docs/safeguards.md): a bad random number is one of them, so a modifier without a `try` gives the `RangeError`.
  */
 export function asDiceError(run: Run, name: string, e: unknown): unknown {
   if (run.hostError) return run.hostError.error;
+  if (run.notLoaded) return run.notLoaded;
   if (e instanceof DiceError) return e;
-  return new DiceError(message('functionFailed', { name, message: e instanceof Error ? e.message : String(e) }));
+  return new DiceError(message('functionFailed', { name, message: reasonOf(e) }));
+}
+
+/**
+ * Refuses what an asynchronous function or modifier gives: a Promise, whose failure must not go unhandled.
+ * Safeguard S9 (docs/safeguards.md): it is refused, and its rejection is handled.
+ */
+export function refusePromise(name: string, result: unknown): void {
+  if (!isThenable(result)) return;
+  result.then(undefined, () => undefined);
+  throw new DiceError(message('functionResult', { name }));
 }
 
 /** The points of a die, checked: a function that throws or gives something that is not a number is a defect of the modifier. */
@@ -86,17 +108,10 @@ export function runCustom<U>(run: Run, step: CustomStep, arg: ModifierArg, host:
       throw new DiceError(given);
     },
   };
-  let result: unknown;
   try {
-    result = modifier.apply(dice, arg);
+    // Safeguard S59 (docs/safeguards.md): an external modifier gives nothing back, and a promise is an invalid result.
+    refusePromise(name, modifier.apply(dice, arg));
   } catch (e) {
     throw asDiceError(run, name, e);
-  }
-  // An async modifier gives a Promise: it is refused, and its failure must not go unhandled.
-  if (typeof (result as { then?: unknown } | null)?.then === 'function') {
-    // Safeguard S9 (docs/safeguards.md): an asynchronous modifier is refused and its rejection is handled.
-    // Safeguard S59 (docs/safeguards.md): an external modifier gives nothing back, and a promise is an invalid result.
-    (result as Promise<unknown>).then(undefined, () => undefined);
-    throw new DiceError(message('functionResult', { name }));
   }
 }

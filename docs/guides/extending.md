@@ -182,7 +182,9 @@ Rules:
 
 - A function that **fails the formula** (`ctx.fail`, `dice.fail`) gives a failure, with the message you wrote. A text becomes the code `text`; a `DiceMessage` keeps its code.
 - Any other exception thrown by a function or a modifier of yours is a `functionFailed` failure, with its `message`. The exceptions of the random source, `resolve`, `table`, `pick` and `symbolName` are **not** that: they reach the caller of `roll` as they are ([S14](../safeguards.md#s14-the-error-of-the-source-or-of-a-callback-reaches-the-caller-unchanged)).
-- A function that returns something other than a number or a `FunctionResult` fails with `functionResult`, and a result that is not finite is refused ([S59](../safeguards.md#s59-the-contract-of-the-extensions-is-checked)).
+- A function that returns something other than a number or a `FunctionResult` fails with `functionResult`, and a result that is not finite is refused. So does a function that changes the `value` or the `kept` of a die it received: to take a die out, leave it out of the result ([S59](../safeguards.md#s59-the-contract-of-the-extensions-is-checked)).
+- A text in the result of a function (a value, a symbol, a label or a note) has at most `limits.output` characters, and a longer one fails with `tooMuchOutput` ([S20](../safeguards.md#s20-a-breakdown-has-at-most-100-000-characters-checked-while-it-is-put-together)).
+- These rules are the same for `evaluate` and for `map`.
 - A function or a modifier that is `async` is refused ([S9](../safeguards.md#s9-a-function-or-modifier-that-is-asynchronous-is-refused)): they work in the middle of a roll, which cannot wait. To wait for something, use `table` and `resolve` with [`rollAsync`](names-and-tables.md#async-loading-with-rollasync).
 - A function or a modifier may run more than once for one roll, with `rollAsync` and with [dice from outside](dice-from-outside.md#what-to-know): each run starts the roll again with the same dice. Do the same thing every time, and take chance only from the roll (`ctx.rollDie`, `arg.roll`).
 

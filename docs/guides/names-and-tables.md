@@ -12,13 +12,15 @@ import { myNotation } from './my-notation.ts';
 
 configure({ notation: myNotation });
 
-const saved: Record<string, number | { formula: string; notation: 'my-notation' }> = {
-  dex: 2,
-  attack: { formula: '1d20+5', notation: 'my-notation' },
-};
+const saved = new Map<string, number | { formula: string; notation: 'my-notation' }>([
+  ['dex', 2],
+  ['attack', { formula: '1d20+5', notation: 'my-notation' }],
+]);
 
-roll('attack+dex', { resolve: (name) => saved[name], random: random.seeded(1) }).text; // → 'attack+dex = ([18]+5)+2 = 25'
+roll('attack+dex', { resolve: (name) => saved.get(name), random: random.seeded(1) }).text; // → 'attack+dex = ([18]+5)+2 = 25'
 ```
+
+**Look a name up in a `Map`, and not in a plain object.** Every object also has names of its own, such as `constructor` and `toString`. With `saved[name]`, the formula `1d6+constructor` would get a function of JavaScript. The engine refuses it with a `TypeError`, as any mistake of the program, and `tryRoll` throws it. With a `Map`, the name is only not known. This is also true for tables.
 
 ## Names: `resolve`
 
@@ -37,12 +39,12 @@ import { myNotation } from './my-notation.ts';
 
 configure({ notation: [myNotation, obsidiandiceroller] });
 
-const saved: Record<string, { formula: string; notation: string }> = {
-  strike: { formula: 'weapon+1d4', notation: 'my-notation' },
-  weapon: { formula: '1d6', notation: 'obsidiandiceroller' },
-};
+const saved = new Map([
+  ['strike', { formula: 'weapon+1d4', notation: 'my-notation' }],
+  ['weapon', { formula: '1d6', notation: 'obsidiandiceroller' }],
+]);
 
-const result = roll('strike', { resolve: (name) => saved[name], random: random.seeded(1) });
+const result = roll('strike', { resolve: (name) => saved.get(name), random: random.seeded(1) });
 result.total; // → 7
 ```
 
@@ -119,11 +121,11 @@ import { myNotation } from './my-notation.ts';
 
 configure({ notation: myNotation });
 
-const tables: Record<string, string[]> = { 'Weapons#Damage': ['2', '1d4+1', 'a nasty cut'] };
+const tables = new Map([['Weapons#Damage', ['2', '1d4+1', 'a nasty cut']]]);
 
 // Your own code: read a table from a file, a database or the network.
 async function readRows(target: string): Promise<string[] | undefined> {
-  return tables[target];
+  return tables.get(target);
 }
 
 const table = async (target: string) => {

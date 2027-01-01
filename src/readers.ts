@@ -11,11 +11,11 @@
 import { hasDiceOrCall } from './ast.ts';
 import type { Formula, NotationSymbols, Rules, SymbolId, Symbols } from './ast.ts';
 import { checkReading } from './check.ts';
-import { DiceError } from './errors.ts';
+import { DiceError, isOfAnotherCopy } from './errors.ts';
 import type { ReadCell, ReadFormula } from './evaluator/index.ts';
 import { createRegistry } from './functions/registry.ts';
 import { message } from './messages.ts';
-import type { Notation } from './notation.ts';
+import type { Notation, Reading } from './notation.ts';
 import { notationNamed } from './notations.ts';
 import { contextOf } from './context.ts';
 import type { Settings } from './types.ts';
@@ -51,6 +51,21 @@ export function rulesOf(definition: Notation): Rules {
 }
 
 /**
+ * Runs the parser of a notation. One that uses another copy of the package reads the good formulas, and its errors are not ours:
+ * this is a mistake of the program, and it says so.
+ */
+function parsed(definition: Notation, formula: string, context: Parameters<Notation['read']>[1]): Reading {
+  try {
+    return definition.read(formula, context);
+  } catch (e) {
+    // The error of the other copy says nothing of this one, and the `cause` of an error is not in the JavaScript that the package is for.
+    // eslint-disable-next-line preserve-caught-error
+    if (isOfAnotherCopy(e)) throw new TypeError(`The notation "${definition.name}" uses another copy of diceglot, and a program must have only one. \`npm ls diceglot\` shows them.`);
+    throw e;
+  }
+}
+
+/**
  * Reads `formula` with `definition`, within the limits. Throws a `DiceError`.
  * Safeguard S68 (docs/safeguards.md): the tree is checked before anything uses it. Safeguard S21: and the length, before anything is read.
  */
@@ -59,7 +74,7 @@ export function readWith(definition: Notation, formula: string, settings: Pick<S
   if (formula.length > limits.length) throw new DiceError(message('tooLong', { max: limits.length }));
   const rules = rulesOf(definition);
   const context = contextOf({ limits, functions: rules.functions ?? functions, modifiers });
-  const reading = definition.read(formula, context);
+  const reading = parsed(definition, formula, context);
   const size = checkReading(reading, context.build, formula.length, rules, limits.depth);
   return { node: reading.tree, end: reading.end ?? formula.length, rules, size };
 }

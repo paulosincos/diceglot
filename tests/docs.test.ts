@@ -236,3 +236,9 @@ test('the transform turns a line with an arrow into an assertion and keeps the l
   assert.equal(out[1], "__deepEqual(roll('1d6').total, 4);");
   assert.equal(out[2], "  __deepEqual(check('1+'), { ok: false });");
 });
+
+test('no example looks up a name or a table in a plain object, where constructor is a name too', () => {
+  const lookup = /\w+\[(?:name|target)\]/;
+  const found = parsed.flatMap(({ blocks }) => blocks.filter(({ code }) => lookup.test(code)).map(({ file, line }) => `${file}:${line}`));
+  assert.deepEqual(found, []);
+});

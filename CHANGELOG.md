@@ -7,6 +7,13 @@
 - Fixed: `edit` refuses a value that does not have the shape of a result with "edit takes the result of a roll.", however deep the mistake is. Before, some gave an error of JavaScript, such as "die.thrownIds is not iterable".
 - Fixed: when a roll is edited and a number of the program changed, a part with dice of more than one type keeps its dice (S66, D87). Before, with another `str`, the dice of `(str+1d20+1d6)*1` were rolled again, while `preview` said that they were kept. They are still rolled again in a rare case, when nobody can tell which die had each random number. In a list that one call rolls, a part whose dice exploded or were thrown again keeps them too.
 - Fixed: when a roll is edited and a number of the program changed, the face of a d6 is never a digit of a `d66%`, and a digit is never a d6 (S66). Before, this could happen in a part where the number chooses which of the two is rolled.
+- Fixed: an exception thrown by the `map` of a function is a failure, `functionFailed`, as the one of `evaluate` is. Before, it came out of `tryRoll`. A `map` that is `async` gives `functionResult` (S9); before, its rejection could end the process. A `map` that gives something that is not a number gives `functionResult` too, and not `notFinite`.
+- Fixed: a function that throws something that cannot be turned into text, or whose result throws when it is read, gives `functionFailed`. Before, a `TypeError` came out of `tryRoll`.
+- Fixed: a function that changes the `value` or the `kept` of a die it received gives `functionResult` (S59, D90), and a text in its result has at most `limits.output` characters (S20, D90).
+- Fixed: a notation that uses another copy of diceglot gives a `TypeError` that says so at the first wrong formula. Before, its `DiceError` came out of `tryRoll` with nothing that said why.
+- Fixed: in a list of parts, the symbols of the dice and the numbers of the thrown dice are checked, so two dice never get the same number.
+- Fixed: a function with the name `__proto__` can be added.
+- Docs: the examples of [names and tables](docs/guides/names-and-tables.md) use a `Map`. With a plain object, a formula with the name `constructor` made `tryRoll` throw. **If your `resolve` or your `table` looks a name up in a plain object, change it.**
 
 ## 2.5.2
 

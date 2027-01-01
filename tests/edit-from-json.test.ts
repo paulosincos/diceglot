@@ -180,3 +180,22 @@ test('a result with changes made at random is edited, or refused with a message 
   }
   assert.ok(seen.edited > 500 && seen.refused > 500, JSON.stringify(seen));
 });
+
+test('the numbers and the symbols of the dice of a part are checked', () => {
+  const [part] = copy(rpg.edit(rpg.roll('2d6')));
+  const [first, second] = part.dice as PartDie[];
+  const rolled = part.rolled as NonNullable<RollPart['rolled']>;
+  const wrong: [string, RollPart][] = [
+    // A number this big has no next one, so new dice would all get the same.
+    ...[2 ** 52 + 1, Number.MAX_SAFE_INTEGER, 1e300].map((free): [string, RollPart] => [`free ${free}`, { ...part, rolled: { ...rolled, free } }]),
+    ['a number of a die', { ...part, dice: [{ ...first, thrownIds: [1e300] }, second] }],
+    ['a number in thrown', { ...part, rolled: { ...rolled, thrown: [[0], [1e300]] } }],
+    ['a number twice', { ...part, rolled: { ...rolled, thrown: [[0], [0]] } }],
+    ['symbols that are a number', { ...part, dice: [{ ...first, symbols: 3 as never }, second] }],
+    ['symbols that are not texts', { ...part, dice: [{ ...first, symbols: [3] as never }, second] }],
+  ];
+  for (const [what, one] of wrong) {
+    for (const call of [() => rpg.preview([one]), () => rpg.tryRoll([one]), () => rpg.check([one])]) assert.throws(call, (e: unknown) => e instanceof TypeError && /^The part at 0 has /.test(e.message), what);
+  }
+  assert.ok(rpg.tryRoll([{ ...part, rolled: { ...rolled, free: 2 ** 52 - 10 } }]).ok);
+});

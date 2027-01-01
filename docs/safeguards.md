@@ -109,9 +109,9 @@ Rules:
 ### S9. A function or modifier that is asynchronous is refused
 
 - **Kind:** stability
-- **Rule:** An external function or modifier that returns a `Promise` is refused with `functionResult`, and the `Promise` gets `.then(undefined, () => undefined)`.
+- **Rule:** An external function (its `evaluate` or its `map`) or modifier that returns a `Promise` is refused with `functionResult`, and the `Promise` gets `.then(undefined, () => undefined)`.
 - **Why:** The evaluator is synchronous. A `Promise` it ignores could reject later, and a rejection nobody handles ends the Node process.
-- **Evidence:** A test rejects the promise on purpose and watches for `unhandledRejection` (2026-12-20).
+- **Evidence:** A test rejects the promise on purpose and watches for `unhandledRejection` (2026-12-20). The `map` of a function had no check, and its rejection ended the process (2026-12-31).
 - **Where:** `src/evaluator/custom.ts`, `src/evaluator/calls.ts`
 - **Guarded by:** `tests/functions.test.ts` "a Promise becomes functionResult, and a rejection is not left unhandled"; `tests/modifiers.test.ts` "a Promise becomes functionResult, and a rejection is not left unhandled"
 - **Changing it:** `rollAsync` is for tables and saved formulas only (D23). Functions stay synchronous; changing that is a decision of its own.
@@ -241,13 +241,13 @@ Rules:
 ### S20. A breakdown has at most 100 000 characters, checked while it is put together
 
 - **Kind:** memory
-- **Rule:** The breakdown, and the text of a table cell, have at most `limits.output` characters (100 000 by default, at most 1 000 000); more is `tooMuchOutput`. The size is checked while the text is put together: `render` gives each piece the room that is left, and stops at the first piece that goes over. A saved formula, an inline roll and each roll of the argument of a function use the room of the text around them, so nothing is counted twice and no join builds more than the limit before it is checked.
+- **Rule:** The breakdown, the text of a table cell, and each text in the result of a function have at most `limits.output` characters (100 000 by default, at most 1 000 000); more is `tooMuchOutput`. The size is checked while the text is put together: `render` gives each piece the room that is left, and stops at the first piece that goes over. A saved formula, an inline roll and each roll of the argument of a function use the room of the text around them, so nothing is counted twice and no join builds more than the limit before it is checked.
 - **Why:** A table cell of text that is long enough to pass the reading, rolled a hundred times, wrote a breakdown of 9.9 MB before; at the ceilings, a join would pass the largest text of V8 (536 870 888 characters) and throw a bare `RangeError`.
 - **Evidence:** `repeat(100, [[T]])` with a cell of 99 000 characters: 9 900 211 characters before; now it stops at the second roll. 1 000 pieces of 1 000 characters with room for 100 000 call `text()` at most 101 times, and 100 rolls of an argument with room for 10 000 at most 11 (2026-12-20).
-- **Where:** `src/evaluator/breakdown.ts`, `src/evaluator/tables.ts`, `src/evaluator/inline.ts`
-- **Guarded by:** `tests/limits.test.ts` "render checks the size while it puts the text together: 1 000 pieces of 1 000 characters stop after 101"; `tests/limits.test.ts` "the pieces of a function call stop at the room too: 100 rolls of 1 000 characters, with room for 10 000, stop after 11"; `tests/limits.test.ts` "output: a breakdown over the limit stops the roll, and a table cell of text over the limit too"
+- **Where:** `src/evaluator/breakdown.ts`, `src/evaluator/tables.ts`, `src/evaluator/inline.ts`, `src/evaluator/calls.ts`
+- **Guarded by:** `tests/functions.test.ts` "a text in the result of a function is as long as the breakdown may be, and no longer (Safeguard S20)"; `tests/limits.test.ts` "render checks the size while it puts the text together: 1 000 pieces of 1 000 characters stop after 101"; `tests/limits.test.ts` "the pieces of a function call stop at the room too: 100 rolls of 1 000 characters, with room for 10 000, stop after 11"; `tests/limits.test.ts` "output: a breakdown over the limit stops the roll, and a table cell of text over the limit too"
 - **Changing it:** Measure again the largest breakdown that is built, in memory and time, at the ceiling. Measuring after the text is built brings back the 9.9 MB.
-- **Decisions:** D34
+- **Decisions:** D34, D90
 - **Status:** active
 
 ### S21. A parser checks the length before any work
@@ -709,13 +709,13 @@ Rules:
 ### S59. The contract of the extensions is checked
 
 - **Kind:** stability
-- **Rule:** An external modifier only receives and only changes the pieces of its own dice; a piece that is discarded is not drawn again; `reroll` and `score` after a group are refused. The return of a function is checked (`functionResult`, a number that is not finite, a die of another roll).
+- **Rule:** An external modifier only receives and only changes the pieces of its own dice; a piece that is discarded is not drawn again; `reroll` and `score` after a group are refused. The return of a function is checked (`functionResult`, a number that is not finite, a die of another roll, a die whose `value` or `kept` the function changed).
 - **Why:** An extension is code of another author. Without the checks, it could break the totals, the highlight or the limits of the roll.
 - **Evidence:** The tests below try each wrong use (2026-12-20).
 - **Where:** `src/evaluator/custom.ts`, `src/evaluator/groups.ts`, `src/evaluator/calls.ts`
-- **Guarded by:** `tests/modifiers.test.ts` "a piece that is not one of the dice of the modifier is refused"; `tests/modifiers.test.ts` "a piece that is discarded cannot be drawn again, and discarding it twice is not an error"; `tests/modifiers.test.ts` "reroll and score after a group are errors of the modifier, and fail reaches the user"; `tests/functions.test.ts` "an invalid return becomes functionResult"
+- **Guarded by:** `tests/functions.test.ts` "a function that changes a die it received gives an invalid result (Safeguard S59)"; `tests/modifiers.test.ts` "a piece that is not one of the dice of the modifier is refused"; `tests/modifiers.test.ts` "a piece that is discarded cannot be drawn again, and discarding it twice is not an error"; `tests/modifiers.test.ts` "reroll and score after a group are errors of the modifier, and fail reaches the user"; `tests/functions.test.ts` "an invalid return becomes functionResult"
 - **Changing it:** A looser check can let a result through that is not a number: a major version if a formula that failed now rolls.
-- **Decisions:** from the start
+- **Decisions:** from the start; D90
 - **Status:** active
 
 ### S60. The playground never turns text of the screen or of the link into HTML or code
