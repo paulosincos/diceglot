@@ -15,7 +15,7 @@ import { DiceError, isOfAnotherCopy } from './errors.ts';
 import type { ReadCell, ReadFormula } from './evaluator/index.ts';
 import { createRegistry } from './functions/registry.ts';
 import { message } from './messages.ts';
-import type { Notation, Reading } from './notation.ts';
+import type { Notation, NotedReading } from './notation.ts';
 import { notationNamed } from './notations.ts';
 import { contextOf } from './context.ts';
 import type { Settings } from './types.ts';
@@ -54,7 +54,7 @@ export function rulesOf(definition: Notation): Rules {
  * Runs the parser of a notation. One that uses another copy of the package reads the good formulas, and its errors are not ours:
  * this is a mistake of the program, and it says so.
  */
-function parsed(definition: Notation, formula: string, context: Parameters<Notation['read']>[1]): Reading {
+function parsed(definition: Notation, formula: string, context: Parameters<Notation['read']>[1]): NotedReading {
   try {
     return definition.read(formula, context);
   } catch (e) {
@@ -76,7 +76,8 @@ export function readWith(definition: Notation, formula: string, settings: Pick<S
   const context = contextOf({ limits, functions: rules.functions ?? functions, modifiers });
   const reading = parsed(definition, formula, context);
   const size = checkReading(reading, context.build, formula.length, rules, limits.depth);
-  return { node: reading.tree, end: reading.end ?? formula.length, rules, size };
+  const { tree: node, end = formula.length, notes } = reading;
+  return { node, end, rules, size, ...(notes && { notes }) };
 }
 
 /** Reads `formula` with the parser of `notation`, within the limits. Throws a `DiceError`. */

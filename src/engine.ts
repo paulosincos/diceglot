@@ -127,6 +127,8 @@ function failure(error: DiceError, formula: string, settings: Settings): Failure
     if (!other.canBeSuggested || other.name === notation) continue;
     try {
       const read = readMain(formula, other.name, settings);
+      // Dice Roller reads `1d20 5` as `1d205`, and nobody who wrote a space there wants that die.
+      if (/\d\s+\d/.test(formula.slice(0, read.end))) continue;
       if (hasDiceOrCall(read.node)) return { ok: false, error: error.detail, notation, otherNotation: other.name };
     } catch (e) {
       if (!(e instanceof DiceError) && !isStackOverflow(e)) throw e;

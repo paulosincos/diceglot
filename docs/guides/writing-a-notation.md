@@ -72,7 +72,7 @@ A notation is an object. Only the first two fields are needed:
 | Field | What it says |
 | --- | --- |
 | `name` | A name of its own. A result has it in `notation`, and a saved formula says with it which notation reads it. It cannot be `'auto'`. |
-| `read(text, context)` | Reads a whole text and gives `{ tree, end? }`. |
+| `read(text, context)` | Reads a whole text and gives `{ tree, end?, notes? }`. `notes` is a list of messages for the person, when the formula still rolls: they go to `outcome.notes`. |
 | `rules` | What holds for every formula: when a result is highlighted, what the average does with a count, the sign of `%`, the mark of a comment. What you leave out is what is most common. |
 | `functions` | The functions that a formula can call, when they are always the same. Without it, they are the ones of the configuration. |
 | `modifierNames` | The names of your modifiers, so that nobody adds another with the same name. |
@@ -156,6 +156,7 @@ An error with no code cannot be translated, so look for a code first. When none 
 | --- | --- |
 | `TextReader` | A text and a cursor (`position`): spaces, digits, numbers, names, and the errors of what is not there. A number above `MAX_NUMBER` is an error. |
 | `isDigit`, `isNameStart`, `isWord`, `isSpace` | What a character is. |
+| `notesOfComment(text, end)` | The `notes` of a free text after the formula: one when it has a piece of a roll, as in `1d8 slashing + 2d6`, which was not rolled. |
 | `hasDiceOrCall(node)` | Does an expression roll anything? |
 | `calculate(op, a, b, remainderSign?)` | What the engine gives for a calculation, for a notation that works out a number while it reads. |
 | `readContext(options?)` | A `context` with no engine, to test `read` alone. |

@@ -22,7 +22,7 @@ import { rollTable } from './tables.ts';
 import { branch, chainTrace, deeper, enter, REACH, formulaTrace, nameTrace, numberTrace, omitted, parenTrace, textIndex, unaryTrace } from './trace.ts';
 import type { Branch, Link } from './trace.ts';
 import type { Die, Evaluated, Pool, ReadCell, ReadFormula, Run, Scope, Unit } from './types.ts';
-import { chargeRead, fixedTotal, numberValue, numeric, plainNumber, spendSteps } from './values.ts';
+import { addNote, chargeRead, fixedTotal, numberValue, numeric, plainNumber, spendSteps } from './values.ts';
 
 export type { Outside, Work } from './outside.ts';
 export type { ReadCell, ReadFormula } from './types.ts';
@@ -232,6 +232,7 @@ function rollName(node: Extract<FormulaNode, { type: 'name' }>, scope: Scope, al
   }
   // Safeguard S19 (docs/safeguards.md): what was read is counted in steps.
   chargeRead(run, parsed);
+  for (const note of parsed.notes ?? []) addNote(run, message('savedFormula', { name: node.name, message: note }));
   // The text is read before the formula is rolled, so `texts` keeps the order the texts were first read.
   const text = traced ? textIndex(run, found.formula) : 0;
   const saved = rollSaved(parsed, found.formula, node, scope, alone, level);
@@ -380,7 +381,7 @@ export function evaluateFormula(formula: Formula, text: string, settings: Settin
     steps: 0,
     charged: new Set(),
     names: 0,
-    notes: [],
+    notes: [...(formula.notes ?? [])],
     nameDepth: 0,
     symbolNames: new Map(),
     symbolWords: [],

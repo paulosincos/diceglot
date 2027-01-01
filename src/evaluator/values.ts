@@ -3,6 +3,7 @@
  * of the targets, and the dice of several results.
  */
 import { message } from '../messages.ts';
+import type { DiceMessage } from '../messages.ts';
 import { countNodes } from '../ast.ts';
 import type { Formula, FormulaNode, Target } from '../ast.ts';
 import { DiceError } from '../errors.ts';
@@ -28,6 +29,11 @@ export function spendSteps(run: Run, amount = 1): void {
  */
 export function spendPass(run: Run, count: number): void {
   spendSteps(run, Math.ceil(count / 2));
+}
+
+/** Adds a note to the roll, once: a function in a `repeat`, and a saved formula, may give the same one many times. */
+export function addNote(run: Run, note: DiceMessage): void {
+  if (!run.notes.some((known) => known.text === note.text)) run.notes.push(note);
 }
 
 /** Counts the nodes of a tree that was read, the first time this roll sees it: a tree that comes again from the memo costs nothing more. */

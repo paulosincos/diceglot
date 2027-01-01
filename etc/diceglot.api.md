@@ -573,6 +573,10 @@ export interface MessageVars {
     notParts: {
         name: string;
     };
+    notRolled: {
+        text: string;
+        pos: number;
+    };
     oneWildDie: {
         name: string;
     };
@@ -713,7 +717,7 @@ export interface Notation {
     readonly hasSum?: boolean;
     readonly modifierNames?: readonly string[];
     readonly name: string;
-    read(text: string, context: ReadContext): Reading;
+    read(text: string, context: ReadContext): NotedReading;
     readonly rules?: NotationRules;
     readonly suggestsOthers?: boolean;
     readonly symbols?: NotationSymbols;
@@ -744,6 +748,14 @@ export interface NotationSymbols {
     readonly names?: Readonly<Record<SymbolId, string>>;
     readonly order?: readonly SymbolId[];
 }
+
+// @public
+export interface NotedReading extends Reading {
+    notes?: readonly DiceMessage[];
+}
+
+// @public
+export function notesOfComment(text: string, end: number): DiceMessage[];
 
 // @public
 export const obsidiandiceroller: DiceRollerNotation;
