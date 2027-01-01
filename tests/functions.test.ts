@@ -459,8 +459,8 @@ test('a function with the same name as a saved formula lives with it', () => {
 });
 
 test('a function inside a saved formula reads the text of that formula', () => {
-  const resolve = resolver({ tiros: 'repeat(2, 1d6) + 1' });
-  const { value, breakdown } = rollFormula('tiros', { resolve, random: script(faces(6, 4, 2)) });
+  const resolve = resolver({ shots: 'repeat(2, 1d6) + 1' });
+  const { value, breakdown } = rollFormula('shots', { resolve, random: script(faces(6, 4, 2)) });
   assert.deepEqual(listOf(value), [number(5), number(3)]);
   assert.equal(breakdown, 'repeat(2, [4]; [2]) + 1');
 });

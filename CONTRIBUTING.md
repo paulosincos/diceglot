@@ -12,7 +12,7 @@ It needs Node 22.18 or later (`.nvmrc`), which runs the TypeScript of the tests 
 | `npm run check`, `npm run lint` | Checks the types (of the package, the playground, the examples and the tests) and the code style. |
 | `npm run build` | Writes `dist/`, what is published: the package as JavaScript and the type declarations in one file. It also updates `etc/diceglot.api.md`. |
 | `npm run lint:package` | Checks the built package with `publint` and `attw`. Run it after `npm run build`. |
-| `npm run test:coverage` | Runs the tests and checks the floors of coverage and of the number of tests. |
+| `npm run test:coverage` | Runs the tests and checks the floors of coverage and of the number of tests. When you add tests, raise the number in `tests/floors.json` to the one it prints. |
 | `npm run docs:api` | Builds the API reference with TypeDoc into `temp/api`. It fails on any warning. |
 | `npm run playground:build -- site/next` | Builds the playground into `site/next`. Run it after `npm run build`: the page uses the built package. |
 | `npm run playground:serve` | Serves `site/next` at `http://localhost:8080/`. |

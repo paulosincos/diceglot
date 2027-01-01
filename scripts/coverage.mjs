@@ -2,6 +2,7 @@
 // the coverage of `src/` as a whole and file by file, and the number of tests.
 // Safeguard S43 (docs/safeguards.md): no floor goes down. A change
 // that raises the coverage or adds tests may raise a floor.
+// The tests of the parity files are not in the number (D110): S11 freezes those files.
 //
 //   node scripts/coverage.mjs           run and check
 //   node scripts/coverage.mjs --measure write the measured values to temp/measure.json, to write a floor
@@ -26,7 +27,7 @@ mkdirSync(temp, { recursive: true });
 rmSync(v8, { recursive: true, force: true });
 mkdirSync(v8, { recursive: true });
 
-const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', `--test-reporter-destination=${join(temp, 'tests.tap')}`, 'tests/*.test.ts'], {
+const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', `--test-reporter-destination=${join(temp, 'tests.tap')}`, '--test-reporter=./scripts/count-tests.mjs', `--test-reporter-destination=${join(temp, 'tests.json')}`, 'tests/*.test.ts'], {
   cwd: root,
   stdio: ['ignore', 'inherit', 'inherit'],
   shell: false,
@@ -175,8 +176,13 @@ const summary = (f) => ({ lines: percent(f.LH, f.LF), branches: percent(f.BRH, f
 
 const tap = readFileSync(join(temp, 'tests.tap'), 'utf8');
 const count = (name) => Number(new RegExp(`^# ${name} (\\d+)`, 'm').exec(tap)?.[1] ?? NaN);
-const tests = count('tests');
 const failed = count('fail');
+const perTestFile = JSON.parse(readFileSync(join(temp, 'tests.json'), 'utf8'));
+const sum = (names) => names.reduce((n, name) => n + perTestFile[name], 0);
+const isParity = (name) => name.startsWith('parity-');
+const testFiles = Object.keys(perTestFile);
+const tests = sum(testFiles.filter((name) => !isParity(name)));
+const parity = sum(testFiles.filter(isParity));
 
 if (process.argv.includes('--measure')) {
   const perFile = {};
@@ -191,6 +197,7 @@ if (process.argv.includes('--measure')) {
 
 const floors = JSON.parse(readFileSync(join(root, 'tests', 'floors.json'), 'utf8'));
 const problems = [];
+if (count('tests') !== tests + parity) problems.push(`Node ran ${count('tests')} tests, and the files have ${tests + parity}.`);
 if (failed !== 0) problems.push(`${failed} tests failed.`);
 if (!(tests >= floors.tests)) problems.push(`Only ${tests} tests ran; the floor is ${floors.tests}.`);
 const all = summary(total);
@@ -210,7 +217,7 @@ for (const [name, floor] of Object.entries(floors.files)) {
 }
 for (const name of Object.keys(files)) if (!(name in floors.files)) problems.push(`${name} has no floor in tests/floors.json: add the one it measures.`);
 
-console.log(`tests ${tests} (floor ${floors.tests}); lines ${all.lines.toFixed(2)} %, branches ${all.branches.toFixed(2)} %, functions ${all.functions.toFixed(2)} %`);
+console.log(`tests ${tests} (floor ${floors.tests}), and ${parity} of parity; lines ${all.lines.toFixed(2)} %, branches ${all.branches.toFixed(2)} %, functions ${all.functions.toFixed(2)} %`);
 if (problems.length > 0) {
   console.error(problems.join('\n'));
   process.exit(1);

@@ -1,6 +1,6 @@
 /**
  * How the Dice Roller notation reads a formula: the tree, the places of its nodes, and the errors. The number in each name
- * is the rule of `specs/engines.md` that the test is about. What the trees are worth is in `roll.test.ts`.
+ * is only to find the test. What the trees are worth is in `roll.test.ts`.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

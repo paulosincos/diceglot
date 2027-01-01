@@ -86,10 +86,10 @@ test('the Dice Roller notation suggests the plain one when it reads a formula wi
 });
 
 test('a saved formula used by name never gets the suggestion, and a runtime error neither', () => {
-  const saved = names({ ruim: '3d|plain' });
-  const result = tryRoll('ruim', request('plain', { resolve: saved }));
+  const saved = names({ broken: '3d|plain' });
+  const result = tryRoll('broken', request('plain', { resolve: saved }));
   assert.ok('error' in result && !('otherNotation' in result));
-  assert.equal(result.error.text, english('savedFormula', { name: 'ruim', message: (check('3d', request('plain')) as { error: { text: string } }).error.text }));
+  assert.equal(result.error.text, english('savedFormula', { name: 'broken', message: (check('3d', request('plain')) as { error: { text: string } }).error.text }));
   const runtime = tryRoll('1/0', request('plain'));
   assert.ok('error' in runtime && !('otherNotation' in runtime));
 });
@@ -117,25 +117,25 @@ test('the Dice Roller notation still gives the same outcome through the facade',
 });
 
 test('an { error } from resolve is a saved formula error in both notations', () => {
-  const resolve = (name: string): Resolved | undefined => (name === 'ruim' ? { error: 'Nope.' } : undefined);
-  const expected = english('savedFormula', { name: 'ruim', message: 'Nope.' });
-  assert.equal(failed('ruim+1', request('plain', { resolve })), expected);
-  assert.equal(failed('ruim+1', request('obsidiandiceroller', { resolve })), expected);
+  const resolve = (name: string): Resolved | undefined => (name === 'broken' ? { error: 'Nope.' } : undefined);
+  const expected = english('savedFormula', { name: 'broken', message: 'Nope.' });
+  assert.equal(failed('broken+1', request('plain', { resolve })), expected);
+  assert.equal(failed('broken+1', request('obsidiandiceroller', { resolve })), expected);
 });
 
 // Names between notations: the table of the design
 
 const saved = {
-  velho: '1d6!|obsidiandiceroller',
-  soma: '1d6+1|obsidiandiceroller',
-  novo: '{2d6}kh1|plain',
-  lista: 'repeat(2, 1d6)|plain',
+  old: '1d6!|obsidiandiceroller',
+  sum: '1d6+1|obsidiandiceroller',
+  fresh: '{2d6}kh1|plain',
+  list: 'repeat(2, 1d6)|plain',
   a: 'b|obsidiandiceroller',
   b: 'a|plain',
 };
 
-test('plain → Dice Roller: velho+1 keeps the explosion mark and the sum', () => {
-  const outcome = rolled('velho+1', request('plain', { resolve: names(saved), random: script(faces(6, 6, 4)) }));
+test('plain → Dice Roller: old+1 keeps the explosion mark and the sum', () => {
+  const outcome = rolled('old+1', request('plain', { resolve: names(saved), random: script(faces(6, 6, 4)) }));
   assert.equal(total(outcome), 11);
   assert.equal(outcome.breakdown, '[6!, 4]+1');
   // The one tree and the one evaluator: the exploded 6 is a natural maximum, so the highlight is on.
@@ -144,64 +144,64 @@ test('plain → Dice Roller: velho+1 keeps the explosion mark and the sum', () =
 
 test('plain → Dice Roller: a calculation goes in parentheses unless it stands alone', () => {
   const resolve = names(saved);
-  const doubled = rolled('soma*2', request('plain', { resolve, random: script(faces(6, 3)) }));
+  const doubled = rolled('sum*2', request('plain', { resolve, random: script(faces(6, 3)) }));
   assert.equal(total(doubled), 8);
   assert.equal(doubled.breakdown, '([3]+1)*2');
-  const alone = rolled('soma', request('plain', { resolve, random: script(faces(6, 3)) }));
+  const alone = rolled('sum', request('plain', { resolve, random: script(faces(6, 3)) }));
   assert.equal(total(alone), 4);
   assert.equal(alone.breakdown, '[3]+1');
-  assert.equal(rolled('-soma', request('plain', { resolve, random: script(faces(6, 3)) })).breakdown, '-([3]+1)');
+  assert.equal(rolled('-sum', request('plain', { resolve, random: script(faces(6, 3)) })).breakdown, '-([3]+1)');
 });
 
 test('plain → Dice Roller: the Dice Roller value has dice of its own, so wild finds the natural face', () => {
-  const outcome = rolled('wild(velho, 1d6!)', request('plain', { resolve: names(saved), random: script(faces(6, 5, 2, 3, 4)) }));
+  const outcome = rolled('wild(old, 1d6!)', request('plain', { resolve: names(saved), random: script(faces(6, 5, 2, 3, 4)) }));
   assert.equal(total(outcome), 5);
   assert.equal(outcome.breakdown, 'wild([5], [2d])');
 });
 
 test('plain → Dice Roller: the highlight of the Dice Roller roll enters like the one of a function, and the notes join the roll', () => {
-  const resolve = names({ vinte: '1d20|obsidiandiceroller', stunt: '1dS|obsidiandiceroller' });
-  assert.equal(rolled('vinte+1', request('plain', { resolve, random: script(faces(20, 20)) })).highlight, 'max');
-  assert.equal(rolled('vinte+1', request('plain', { resolve, random: script(faces(20, 1)) })).highlight, 'min');
-  assert.equal(rolled('vinte+1', request('plain', { resolve, random: script(faces(20, 7)) })).highlight, null);
+  const resolve = names({ twenty: '1d20|obsidiandiceroller', stunt: '1dS|obsidiandiceroller' });
+  assert.equal(rolled('twenty+1', request('plain', { resolve, random: script(faces(20, 20)) })).highlight, 'max');
+  assert.equal(rolled('twenty+1', request('plain', { resolve, random: script(faces(20, 1)) })).highlight, 'min');
+  assert.equal(rolled('twenty+1', request('plain', { resolve, random: script(faces(20, 7)) })).highlight, null);
   // Without a highlight of its own, the other dice of the formula keep theirs.
-  assert.equal(rolled('soma+1d20', request('plain', { resolve: names(saved), random: script(faces(6, 3), faces(20, 20)) })).highlight, 'max');
+  assert.equal(rolled('sum+1d20', request('plain', { resolve: names(saved), random: script(faces(6, 3), faces(20, 20)) })).highlight, 'max');
   const stunt = rolled('stunt+1', request('plain', { resolve, random: script(faces(6, 4, 2, 4)) }));
   assert.deepEqual(stunt.notes.map((note) => note.text), [english('stuntPoints', { points: 4 })]);
   assert.equal(total(stunt), 11);
 });
 
 test('plain → Dice Roller: the average and the errors of the Dice Roller notation pass through', () => {
-  const resolve = names({ ...saved, zero: '1/0|obsidiandiceroller', rotto: '1d|obsidiandiceroller', nada: '3x|obsidiandiceroller' });
-  assert.equal(total(rolled('soma', request('plain', { resolve, average: true }))), 4.5);
+  const resolve = names({ ...saved, zero: '1/0|obsidiandiceroller', torn: '1d|obsidiandiceroller', nothing: '3x|obsidiandiceroller' });
+  assert.equal(total(rolled('sum', request('plain', { resolve, average: true }))), 4.5);
   assert.equal(failed('zero', request('plain', { resolve })), english('divZero'));
-  assert.ok(failed('nada', request('plain', { resolve })).startsWith(english('savedFormula', { name: 'nada', message: '' })));
+  assert.ok(failed('nothing', request('plain', { resolve })).startsWith(english('savedFormula', { name: 'nothing', message: '' })));
 });
 
 test('Dice Roller → plain: a saved formula of the plain notation comes back as a number', () => {
-  const outcome = rolled('novo+1', request('obsidiandiceroller', { resolve: names(saved), random: script(faces(6, 2, 5)) }));
+  const outcome = rolled('fresh+1', request('obsidiandiceroller', { resolve: names(saved), random: script(faces(6, 2, 5)) }));
   assert.equal(total(outcome), 6);
   assert.equal(outcome.breakdown, '({[2d, 5]})+1');
 });
 
 test('Dice Roller → plain: a list or a text is not a number, and the errors are readable', () => {
-  const resolve = names({ ...saved, quebra: '2d|plain', zero: '1/0|plain' });
+  const resolve = names({ ...saved, cut: '2d|plain', zero: '1/0|plain' });
   // A list now pairs with the number, as it does in the plain notation.
-  const list = rolled('lista+1', request('obsidiandiceroller', { resolve, random: script(faces(6, 2, 5)) }));
+  const list = rolled('list+1', request('obsidiandiceroller', { resolve, random: script(faces(6, 2, 5)) }));
   assert.deepEqual(list.value.kind === 'list' ? list.value.items.map((i) => i.value) : [], [
     { kind: 'number', value: 3 },
     { kind: 'number', value: 6 },
   ]);
-  assert.ok(failed('quebra+1', request('obsidiandiceroller', { resolve })).startsWith(english('savedFormula', { name: 'quebra', message: '' })));
+  assert.ok(failed('cut+1', request('obsidiandiceroller', { resolve })).startsWith(english('savedFormula', { name: 'cut', message: '' })));
   assert.equal(failed('zero+1', request('obsidiandiceroller', { resolve })), english('divZero'));
 });
 
 test('plain → plain: a saved formula can give a list, and a number pairs with every result', () => {
   const resolve = names(saved);
-  const outcome = rolled('lista', request('plain', { resolve, random: script(faces(6, 2, 5)) }));
+  const outcome = rolled('list', request('plain', { resolve, random: script(faces(6, 2, 5)) }));
   assert.equal(outcome.value.kind, 'list');
   // A list with a number is fine: the number pairs with every result.
-  const plus = rolled('lista+1', request('plain', { resolve, random: script(faces(6, 2, 5)) }));
+  const plus = rolled('list+1', request('plain', { resolve, random: script(faces(6, 2, 5)) }));
   assert.deepEqual(plus.value.kind === 'list' ? plus.value.items.map((i) => i.value) : [], [
     { kind: 'number', value: 3 },
     { kind: 'number', value: 6 },
@@ -250,17 +250,17 @@ test('the same chain from the Dice Roller notation counts each passage', () => {
 const always = (value: number) => () => value;
 
 test('the limit of dice adds up the dice of the two notations', () => {
-  const resolve = names({ dr: '5000d6|obsidiandiceroller', novo: '5000d6|plain' });
+  const resolve = names({ dr: '5000d6|obsidiandiceroller', fresh: '5000d6|plain' });
   // 4999 dice, the name (1) and 5000 dice of the other notation: exactly 10,000.
   assert.equal(total(rolled('4999d1+dr', request('plain', { resolve, random: always(0) }))), 4999 + 5000);
   assert.equal(failed('5000d6+dr', request('plain', { resolve, random: always(0) })), english('tooManyDice', { max: 10_000 }));
-  assert.equal(total(rolled('4999d1+novo', request('obsidiandiceroller', { resolve, random: always(0) }))), 4999 + 5000);
-  // The Dice Roller notation does not count the name as a die, so 5000 dice plus `novo` is exactly 10,000 and rolls; one more die is too many.
-  assert.equal(total(rolled('5000d6+novo', request('obsidiandiceroller', { resolve, random: always(0) }))), 5000 + 5000);
-  assert.equal(failed('5001d6+novo', request('obsidiandiceroller', { resolve, random: always(0) })), english('tooManyDice', { max: 10_000 }));
+  assert.equal(total(rolled('4999d1+fresh', request('obsidiandiceroller', { resolve, random: always(0) }))), 4999 + 5000);
+  // The Dice Roller notation does not count the name as a die, so 5000 dice plus `fresh` is exactly 10,000 and rolls; one more die is too many.
+  assert.equal(total(rolled('5000d6+fresh', request('obsidiandiceroller', { resolve, random: always(0) }))), 5000 + 5000);
+  assert.equal(failed('5001d6+fresh', request('obsidiandiceroller', { resolve, random: always(0) })), english('tooManyDice', { max: 10_000 }));
   // Each alone is within the limit.
   assert.equal(total(rolled('dr', request('plain', { resolve, random: always(0) }))), 5000);
-  assert.equal(total(rolled('novo', request('obsidiandiceroller', { resolve, random: always(0) }))), 5000);
+  assert.equal(total(rolled('fresh', request('obsidiandiceroller', { resolve, random: always(0) }))), 5000);
 });
 
 test('the dice of the Dice Roller notation are counted as it draws them, explosions included', () => {
@@ -273,8 +273,8 @@ test('the dice of the Dice Roller notation are counted as it draws them, explosi
 
 test('two saved formulas that call each other across notations also stop at the limit of dice', () => {
   // Each name counts as a die, so a long chain of names cannot loop forever even when the depth is not what stops it.
-  const resolve = names({ muitos: '4000d6+muitos2|plain', muitos2: '4000d6+muitos3|obsidiandiceroller', muitos3: '4000d6|plain' });
-  assert.equal(failed('muitos', request('plain', { resolve, random: always(0) })), english('tooManyDice', { max: 10_000 }));
+  const resolve = names({ many: '4000d6+many2|plain', many2: '4000d6+many3|obsidiandiceroller', many3: '4000d6|plain' });
+  assert.equal(failed('many', request('plain', { resolve, random: always(0) })), english('tooManyDice', { max: 10_000 }));
 });
 
 // The plain notation through the facade: what the first measurement of the tests found loose
@@ -317,13 +317,13 @@ test('a sum of two functions is mixed when one is at its highest and the other a
 });
 
 test('a saved formula of the plain notation keeps its parentheses in the breakdown unless it stands alone', () => {
-  const resolve = names({ x: '2d6+1|plain', fixo: '2+3|plain', um: '1d6|plain', neg: '-1d6|plain' });
+  const resolve = names({ x: '2d6+1|plain', fixed: '2+3|plain', one: '1d6|plain', neg: '-1d6|plain' });
   const dice = () => script(faces(6, 3, 4));
   assert.deepEqual(oneNumber(plain('x', dice(), { resolve })), { total: 8, breakdown: '[3, 4]+1' });
   assert.deepEqual(oneNumber(plain('x*2', dice(), { resolve })), { total: 16, breakdown: '([3, 4]+1)*2' });
   assert.deepEqual(oneNumber(plain('-x', dice(), { resolve })), { total: -8, breakdown: '-([3, 4]+1)' });
-  assert.deepEqual(oneNumber(plain('fixo*2', dice(), { resolve })), { total: 10, breakdown: '(2+3)*2' });
-  assert.deepEqual(oneNumber(plain('um*2', dice(), { resolve })), { total: 6, breakdown: '[3]*2' });
+  assert.deepEqual(oneNumber(plain('fixed*2', dice(), { resolve })), { total: 10, breakdown: '(2+3)*2' });
+  assert.deepEqual(oneNumber(plain('one*2', dice(), { resolve })), { total: 6, breakdown: '[3]*2' });
   assert.deepEqual(oneNumber(plain('neg*2', dice(), { resolve })), { total: -6, breakdown: '(-[3])*2' });
 });
 
@@ -399,17 +399,17 @@ test('the limit of dice is reached exactly at 10,000, and every saved formula us
 });
 
 test('the Dice Roller notation through the facade reads the fields of the note, and refuses an unknown name', () => {
-  const resolve = names({ dex: 3, ataque: '1d20+5|obsidiandiceroller' });
+  const resolve = names({ dex: 3, attack: '1d20+5|obsidiandiceroller' });
   assert.equal(total(rolled('dex+1', request('obsidiandiceroller', { resolve }))), 4);
-  assert.equal(total(rolled('ataque+dex', request('obsidiandiceroller', { resolve, random: script(faces(20, 7)) }))), 15);
-  assert.equal(failed('nada', request('obsidiandiceroller', { resolve })), english('unknownName', { name: 'nada' }));
+  assert.equal(total(rolled('attack+dex', request('obsidiandiceroller', { resolve, random: script(faces(20, 7)) }))), 15);
+  assert.equal(failed('nothing', request('obsidiandiceroller', { resolve })), english('unknownName', { name: 'nothing' }));
 });
 
 test('a saved formula that is already in parentheses does not get a second pair', () => {
-  const resolve = names({ fixo: '(2+3)|plain', um: '(1d6)|plain', dois: '(1d6+1d6)|plain' });
-  assert.deepEqual(oneNumber(plain('fixo*2', script(), { resolve })), { total: 10, breakdown: '(2+3)*2' });
-  assert.deepEqual(oneNumber(plain('um*2', script(faces(6, 3)), { resolve })), { total: 6, breakdown: '([3])*2' });
-  assert.deepEqual(oneNumber(plain('dois*2', script(faces(6, 3, 4)), { resolve })), { total: 14, breakdown: '([3]+[4])*2' });
+  const resolve = names({ fixed: '(2+3)|plain', one: '(1d6)|plain', two: '(1d6+1d6)|plain' });
+  assert.deepEqual(oneNumber(plain('fixed*2', script(), { resolve })), { total: 10, breakdown: '(2+3)*2' });
+  assert.deepEqual(oneNumber(plain('one*2', script(faces(6, 3)), { resolve })), { total: 6, breakdown: '([3])*2' });
+  assert.deepEqual(oneNumber(plain('two*2', script(faces(6, 3, 4)), { resolve })), { total: 14, breakdown: '([3]+[4])*2' });
 });
 
 test('a calculation function keeps the labels of the results it was given', () => {
@@ -445,9 +445,9 @@ test('a saved calculation with a function in it still goes in parentheses', () =
 });
 
 test('a die of the Dice Roller notation that explodes twice stays one item inside each', () => {
-  const resolve = names({ duas: '2d6!2|obsidiandiceroller' });
+  const resolve = names({ both: '2d6!2|obsidiandiceroller' });
   // 6 and 2; the 6 gives a 6, and that one gives a 2; the 2 does not explode.
-  const outcome = plain('each(duas)', script(faces(6, 6, 2, 6, 2)), { resolve });
+  const outcome = plain('each(both)', script(faces(6, 6, 2, 6, 2)), { resolve });
   assert.ok(outcome.value.kind === 'list');
   assert.deepEqual(outcome.value.items.map((i) => i.value), [
     { kind: 'number', value: 14 },
@@ -499,8 +499,8 @@ test('a default that is not a whole number from 1 up is refused by the configura
 
 test('the defaults reach a saved formula, a rolled target and the check', () => {
   const defaults = { count: 2, faces: 20 };
-  const saved = names({ ataque: '3d|obsidiandiceroller', pair: 'd6|obsidiandiceroller' });
-  assert.equal(total(rolled('ataque', dr(script(faces(20, 5, 7, 9)), defaults, { resolve: saved }))), 21);
+  const saved = names({ attack: '3d|obsidiandiceroller', pair: 'd6|obsidiandiceroller' });
+  assert.equal(total(rolled('attack', dr(script(faces(20, 5, 7, 9)), defaults, { resolve: saved }))), 21);
   assert.equal(total(rolled('pair+1', dr(script(faces(6, 2, 3)), defaults, { resolve: saved }))), 6);
   // A target of a count: three dice of 6 faces, then one die of 20 faces for each of them.
   const target = rolled('3d6>1d', dr(script(faces(6, 4, 4, 4), faces(20, 3, 3, 3)), { faces: 20 }));

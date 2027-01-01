@@ -37,6 +37,8 @@ The draw of each seed is the function `seeded` of [parity-diceroller.test.ts](..
 
 [rpgdiceroller/recorded.json](rpgdiceroller/recorded.json) is what the library gives, recorded by [record-rpg-dice-roller.mjs](../../scripts/record-rpg-dice-roller.mjs), which says how to run it. The formulas are ours, written by hand or random. Do not edit the file: change the script and record again.
 
+[rpgdiceroller/recorded-more.json](rpgdiceroller/recorded-more.json) is recorded by the same script, and has only `cases`. In the first file, the first random number of a roll is always low. In this one, the numbers go over the whole range (D109).
+
 | List | Content | The test checks |
 | --- | --- | --- |
 | `cases` | `[formula, seed, draws, total]`: the seed of the random numbers, how many the library took and its total, rounded to 2 decimals | the same total and the same number of draws |

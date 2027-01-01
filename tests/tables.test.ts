@@ -1,5 +1,5 @@
 /**
- * Tables inside a formula, `1d6+[[Armas#Dano]]`: how they are read, what the
+ * Tables inside a formula, `1d6+[[Items#Dano]]`: how they are read, what the
  * cell that is picked is worth, and what happens when a table is not loaded.
  */
 import assert from 'node:assert/strict';
@@ -40,7 +40,7 @@ function tables(rows: Record<string, Rows>, calls: Calls = { picks: [], lookups:
   };
 }
 
-const fields = resolver({ dex: 3, ataque: '1d20+5' });
+const fields = resolver({ dex: 3, attack: '1d20+5' });
 
 const request = (rows: Record<string, Rows>, extra: Partial<RollOptions> = {}): Omit<RollOptions, 'notation'> => ({ table: tables(rows), resolve: fields, ...extra });
 
@@ -82,14 +82,14 @@ function tableNode(formula: string): unknown {
 // Reading
 
 test('a table is read with its name and its column', () => {
-  assert.deepEqual(tableNode('[[Armas#Dano]]'), { type: 'table', name: 'Armas#Dano', column: null, start: 0, end: 14 });
-  assert.deepEqual(tableNode('[[Armas#Dano|2]]'), { type: 'table', name: 'Armas#Dano', column: 2, start: 0, end: 16 });
-  assert.deepEqual(tableNode('[[Armas]]'), { type: 'table', name: 'Armas', column: null, start: 0, end: 9 });
-  assert.deepEqual(tableNode('[[#Encontros]]'), { type: 'table', name: '#Encontros', column: null, start: 0, end: 14 });
-  assert.deepEqual(tableNode('[[#^bloco]]'), { type: 'table', name: '#^bloco', column: null, start: 0, end: 11 });
-  assert.deepEqual(tableNode('[[Armas#^bloco|12]]'), { type: 'table', name: 'Armas#^bloco', column: 12, start: 0, end: 19 });
+  assert.deepEqual(tableNode('[[Items#Dano]]'), { type: 'table', name: 'Items#Dano', column: null, start: 0, end: 14 });
+  assert.deepEqual(tableNode('[[Items#Dano|2]]'), { type: 'table', name: 'Items#Dano', column: 2, start: 0, end: 16 });
+  assert.deepEqual(tableNode('[[Items]]'), { type: 'table', name: 'Items', column: null, start: 0, end: 9 });
+  assert.deepEqual(tableNode('[[#Creatures]]'), { type: 'table', name: '#Creatures', column: null, start: 0, end: 14 });
+  assert.deepEqual(tableNode('[[#^block]]'), { type: 'table', name: '#^block', column: null, start: 0, end: 11 });
+  assert.deepEqual(tableNode('[[Items#^block|12]]'), { type: 'table', name: 'Items#^block', column: 12, start: 0, end: 19 });
   // The spaces around the name and the column do not count.
-  assert.deepEqual(tableNode('[[ Armas#Dano | 2 ]]'), { type: 'table', name: 'Armas#Dano', column: 2, start: 0, end: 20 });
+  assert.deepEqual(tableNode('[[ Items#Dano | 2 ]]'), { type: 'table', name: 'Items#Dano', column: 2, start: 0, end: 20 });
 });
 
 test('a table is a value anywhere a value goes', () => {
@@ -131,8 +131,8 @@ test('the Dice Roller notation does not read tables, and suggests the plain one'
 
 test('a label before or after a table is a label, and so is one that is not closed as a table', () => {
   const rows = { A: ['5'] };
-  // Not closed with `]]`: the label is `[fogo`, and the formula is `1d6`.
-  for (const formula of ['[[fogo] 1d6', '1d6 [[fogo]', '[[fogo]1d6', '1d6[[fogo]']) {
+  // Not closed with `]]`: the label is `[fire`, and the formula is `1d6`.
+  for (const formula of ['[[fire] 1d6', '1d6 [[fire]', '[[fire]1d6', '1d6[[fire]']) {
     const outcome = rollFormula(formula, { random: script(faces(6, 2)), ...request(rows) });
     assert.equal(number(outcome), 2, formula);
   }
@@ -156,8 +156,8 @@ test('a label before or after a table is a label, and so is one that is not clos
 
 test('a table after a value, with no operator, is an unexpected character at its first bracket', () => {
   const where: [string, number][] = [
-    ['1d6 [[Armas]]', 5],
-    ['1d6[[Armas]]', 4],
+    ['1d6 [[Items]]', 5],
+    ['1d6[[Items]]', 4],
     ['[[A]] [[B]]', 7],
     ['[[A]][[B]]', 6],
     ['1d6 [x][[A]]', 8],
@@ -264,7 +264,7 @@ test('a cell that is a code of a roll is that formula, with each marker', () => 
     old: [inline('1d6!', 'obsidiandiceroller')],
     signs: [inline('2g1y', 'signs')],
     broken: [inline('2d6+', 'plain')],
-    named: [inline('ataque', 'plain')],
+    named: [inline('attack', 'plain')],
   };
   assert.equal(number(rollFormula('[[plain]]', { random: script(row, faces(6, 3, 4)), ...request(rows) })), 7);
   // The plain notation explodes without limit, and the Dice Roller notation once.
@@ -277,7 +277,7 @@ test('a cell that is a code of a roll is that formula, with each marker', () => 
   // The code is the formula even when it is not a die: a name that is not known is an error here.
   const unknown = failure('[[named]]', { ...request(rows), resolve: () => undefined });
   assert.equal(unknown.code, 'tableCell');
-  assert.equal(unknown.text, 'Table "named": "ataque" is not a known name.');
+  assert.equal(unknown.text, 'Table "named": "attack" is not a known name.');
   // A formula that does not read is an error of the cell, with the table it came from.
   const bad = failure('[[broken]]', request(rows));
   assert.equal(bad.code, 'tableCell');
@@ -297,11 +297,11 @@ test('an error inside the formula of a cell names the table it came from', () =>
 
 test('anything else is text', () => {
   const rows = {
-    word: ['Espada'],
-    name: ['ataque'],
+    word: ['Sabre'],
+    name: ['attack'],
     mixed: ['2d6 goblins'],
     signs: ['2g1y'],
-    unknown: ['2d6+forca'],
+    unknown: ['2d6+power'],
     broken: ['2d6+'],
     sign: ['1d6!!!'],
     empty: [''],
@@ -316,7 +316,7 @@ test('anything else is text', () => {
 });
 
 test('a name that is known makes the cell a formula, and one that is not leaves it as text', () => {
-  const rows = { A: ['ataque+1d4'], B: ['2d6+forca'], C: ['{1d6, dex}kh1'], D: ['1d6>(forca)'], E: ['(forca)d6'], F: ['floor(forca/2)'] };
+  const rows = { A: ['attack+1d4'], B: ['2d6+power'], C: ['{1d6, dex}kh1'], D: ['1d6>(power)'], E: ['(power)d6'], F: ['floor(power/2)'] };
   assert.equal(number(rollFormula('[[A]]', { random: script(row, faces(20, 10), faces(4, 2)), ...request(rows) })), 17);
   assert.equal(number(rollFormula('[[C]]', { random: script(row, faces(6, 2)), ...request(rows) })), 3);
   for (const name of ['B', 'D', 'E', 'F']) {
@@ -324,11 +324,11 @@ test('a name that is known makes the cell a formula, and one that is not leaves 
     assert.equal(one(outcome).kind, 'text', name);
   }
   // With the name saved, the same cell is a formula.
-  const known = { ...request(rows), resolve: resolver({ forca: 4 }) };
+  const known = { ...request(rows), resolve: resolver({ power: 4 }) };
   assert.equal(number(rollFormula('[[B]]', { random: script(row, faces(6, 1, 2)), ...known })), 7);
   assert.equal(number(rollFormula('[[F]]', { random: script(row), ...known })), 2);
   // Without `resolve`, no name is known.
-  assert.equal(text(rollFormula('[[A]]', { random: script(row), table: tables(rows) })), 'ataque+1d4');
+  assert.equal(text(rollFormula('[[A]]', { random: script(row), table: tables(rows) })), 'attack+1d4');
 });
 
 test('a cell with a table in it leads to that table', () => {
@@ -380,25 +380,25 @@ test('the limit of names inside names is one for saved formulas and cells togeth
 // Text
 
 test('a text stands alone, in repeat and in a saved formula used alone', () => {
-  const rows = { A: ['Espada', 'Arco', 'Adaga'] };
+  const rows = { A: ['Sabre', 'Bows', 'Knife'] };
   const pick = (n: number): number[] => faces(3, n);
-  assert.equal(text(rollFormula('[[A]]', { random: script(pick(2)), ...request(rows) })), 'Arco');
+  assert.equal(text(rollFormula('[[A]]', { random: script(pick(2)), ...request(rows) })), 'Bows');
   const repeated = rollFormula('repeat(3, [[A]])', { random: script(pick(1), pick(3), pick(2)), ...request(rows) });
   assert.deepEqual(list(repeated), [
-    { kind: 'text', text: 'Espada' },
-    { kind: 'text', text: 'Adaga' },
-    { kind: 'text', text: 'Arco' },
+    { kind: 'text', text: 'Sabre' },
+    { kind: 'text', text: 'Knife' },
+    { kind: 'text', text: 'Bows' },
   ]);
-  assert.equal(repeated.breakdown, 'repeat(3, Espada; Adaga; Arco)');
-  const saved = { ...request(rows), resolve: resolver({ arma: '[[A]]', duas: 'repeat(2, [[A]])', soma: '[[A]]+1' }) };
-  assert.equal(text(rollFormula('arma', { random: script(pick(3)), ...saved })), 'Adaga');
-  assert.equal(list(rollFormula('duas', { random: script(pick(1), pick(2)), ...saved })).length, 2);
+  assert.equal(repeated.breakdown, 'repeat(3, Sabre; Knife; Bows)');
+  const saved = { ...request(rows), resolve: resolver({ weapon: '[[A]]', both: 'repeat(2, [[A]])', sum: '[[A]]+1' }) };
+  assert.equal(text(rollFormula('weapon', { random: script(pick(3)), ...saved })), 'Knife');
+  assert.equal(list(rollFormula('both', { random: script(pick(1), pick(2)), ...saved })).length, 2);
   // Used in a calculation, the saved formula is a text too.
-  assert.equal(failure('soma', { random: script(pick(1)), ...saved }).code, 'notNumber');
+  assert.equal(failure('sum', { random: script(pick(1)), ...saved }).code, 'notNumber');
 });
 
 test('a text is not a number: not in a calculation, a group, max or min', () => {
-  const rows = { A: ['Espada'], B: ['5'] };
+  const rows = { A: ['Sabre'], B: ['5'] };
   const withDice = (formula: string): DiceMessage => failure(formula, { random: () => 0.5, ...request(rows) });
   for (const formula of ['1d6+[[A]]', '[[A]]*2', '-[[A]]', '{[[A]], 1d6}kh1', '{1d6, [[A]]}', 'max(1d6, [[A]])', 'min([[A]], 1d6)', 'floor([[A]])', '([[A]])d6', '3d6>([[A]])', 'each([[A]])', '{[[A]]}>3']) {
     const error = withDice(formula);
@@ -432,14 +432,14 @@ test('a number in a table can be opened by each, and a formula with several resu
 
 test('the table is asked for by its target, and the pick gets the column and one draw', () => {
   const calls: Calls = { picks: [], lookups: [] };
-  const rows = { 'Armas#Dano': ['5'], '#Encontros': ['3'] };
+  const rows = { 'Items#Dano': ['5'], '#Creatures': ['3'] };
   const req = { table: tables(rows, calls), random: script(row, row, row) };
-  rollFormula('[[Armas#Dano]]+[[Armas#Dano|2]]+[[#Encontros|12]]', req);
-  assert.deepEqual(calls.lookups, ['Armas#Dano', 'Armas#Dano', '#Encontros']);
+  rollFormula('[[Items#Dano]]+[[Items#Dano|2]]+[[#Creatures|12]]', req);
+  assert.deepEqual(calls.lookups, ['Items#Dano', 'Items#Dano', '#Creatures']);
   assert.deepEqual(calls.picks, [
-    { target: 'Armas#Dano', column: null, draws: 1 },
-    { target: 'Armas#Dano', column: 2, draws: 1 },
-    { target: '#Encontros', column: 12, draws: 1 },
+    { target: 'Items#Dano', column: null, draws: 1 },
+    { target: 'Items#Dano', column: 2, draws: 1 },
+    { target: '#Creatures', column: 12, draws: 1 },
   ]);
 });
 
@@ -497,8 +497,8 @@ const notLoaded = (formula: string, req: Omit<RollOptions, 'notation'>): DiceMes
 };
 
 test('a table that is not loaded stops the roll with its target', () => {
-  const error = notLoaded('1d6+[[Armas#Dano]]', { random: () => 0.5 });
-  assert.deepEqual(error, { code: 'tableNotLoaded', vars: { target: 'Armas#Dano' }, text: 'The table "Armas#Dano" is not loaded.' });
+  const error = notLoaded('1d6+[[Items#Dano]]', { random: () => 0.5 });
+  assert.deepEqual(error, { code: 'tableNotLoaded', vars: { target: 'Items#Dano' }, text: 'The table "Items#Dano" is not loaded.' });
   const calls: Calls = { picks: [], lookups: [] };
   notLoaded('[[A]]+[[B]]', { table: tables({ B: ['1'] }, calls) });
   // The first table that is missing is the one that stops it, and nothing else is looked up or picked.
@@ -515,7 +515,7 @@ test('a table that is not loaded is never wrapped, and never becomes text', () =
     inCellOnly: ['[[Z]]'],
     inCode: [{ text: '`dice: [[Z]]*2`', formula: { formula: '[[Z]]*2', notation: 'plain' } }],
     deeper: ['[[inCell]]'],
-    withName: ['ataque+[[Z]]'],
+    withName: ['attack+[[Z]]'],
     afterOthers: ['1d6+[[Z]]+[[Z]]'],
   };
   for (const target of Object.keys(rows)) {
@@ -527,12 +527,12 @@ test('a table that is not loaded is never wrapped, and never becomes text', () =
 });
 
 test('a table that is not loaded inside a saved formula or a function stops the roll as it is', () => {
-  const saved = resolver({ arma: '[[Z]]+1', lista: 'repeat(2, [[Z]])', fundo: 'arma*2', quebrada: '[[Z]]+' });
-  for (const formula of ['arma', 'lista', 'fundo', '1d6+arma', 'max(1, arma)', 'repeat(2, [[Z]])', 'each({[[Z]], 1d6})', 'max([[Z]], 3)', 'floor([[Z]])', '{[[Z]]}kh1', '([[Z]])d6', '3d6>([[Z]])']) {
+  const saved = resolver({ weapon: '[[Z]]+1', list: 'repeat(2, [[Z]])', deep: 'weapon*2', broken: '[[Z]]+' });
+  for (const formula of ['weapon', 'list', 'deep', '1d6+weapon', 'max(1, weapon)', 'repeat(2, [[Z]])', 'each({[[Z]], 1d6})', 'max([[Z]], 3)', 'floor([[Z]])', '{[[Z]]}kh1', '([[Z]])d6', '3d6>([[Z]])']) {
     notLoaded(formula, { resolve: saved, random: () => 0.5 });
   }
   // A saved formula that cannot be read is an error of that formula, and the table is not asked for.
-  assert.equal(failure('quebrada', { resolve: saved, table: () => undefined }).code, 'savedFormula');
+  assert.equal(failure('broken', { resolve: saved, table: () => undefined }).code, 'savedFormula');
 });
 
 test('a function that catches the error of an argument cannot go on after a table that is not loaded', () => {
@@ -611,11 +611,11 @@ test('a function that catches the error of an argument cannot go on after a tabl
 test('the same roll can be done again with the same draws once the table is loaded', () => {
   // What a program does: keep the draws, load the table that was missing, and roll again from the start.
   const library: Record<string, Rows> = {
-    Armas: ['1d6+2', '[[Dano]]', 'Adaga', '3'],
+    Items: ['1d6+2', '[[Dano]]', 'Knife', '3'],
     Dano: ['2d4', '5', 'Soco'],
   };
   const loaded: Record<string, Rows> = {};
-  const formula = 'repeat(3, [[Armas]])';
+  const formula = 'repeat(3, [[Items]])';
   const feed = [0.3, 0.1, 0.15, 0.6, 0.8, 0.9, 0.2, 0.55, 0.7, 0.05, 0.95, 0.4];
   const drawn: number[] = [];
   const attempt = (): ReturnType<typeof tryRoll> => {
@@ -634,8 +634,8 @@ test('the same roll can be done again with the same draws once the table is load
     loaded[target] = library[target];
     result = attempt();
   }
-  // Armas first, and then the Dano that its second row needs: the first pick (0.3) is the same in every attempt.
-  assert.deepEqual(missing, ['Armas', 'Dano']);
+  // Items first, and then the Dano that its second row needs: the first pick (0.3) is the same in every attempt.
+  assert.deepEqual(missing, ['Items', 'Dano']);
   assert.equal(drawn[0], 0.3);
   assert.ok(result.ok, 'error' in result ? result.error.text : '');
   // The same draws, with every table loaded from the start, give the same result.

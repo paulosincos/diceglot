@@ -363,9 +363,9 @@ test('the Dice Roller notation does not use the registry: top stays unknown', ()
 });
 
 test('a saved formula is read with the registry of the request', () => {
-  const resolve = (name: string) => (name === 'ataque' ? { formula: '4d6top3', notation: 'plain' as const } : undefined);
-  assert.deepEqual(roll('ataque+1', { resolve, random: seeded(5) }).value, roll('4d6kh3+1', { random: seeded(5) }).value);
-  assert.throws(() => rollFormula('ataque+1', { resolve }), { message: english('savedFormula', { name: 'ataque', message: english('unknownModifier', { name: 'top3', pos: 4 }) }) });
+  const resolve = (name: string) => (name === 'attack' ? { formula: '4d6top3', notation: 'plain' as const } : undefined);
+  assert.deepEqual(roll('attack+1', { resolve, random: seeded(5) }).value, roll('4d6kh3+1', { random: seeded(5) }).value);
+  assert.throws(() => rollFormula('attack+1', { resolve }), { message: english('savedFormula', { name: 'attack', message: english('unknownModifier', { name: 'top3', pos: 4 }) }) });
 });
 
 // An external modifier gives what kh gives
