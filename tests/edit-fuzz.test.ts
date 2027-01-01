@@ -56,12 +56,8 @@ const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const refused = new Map<string, string[]>();
 const ROLLED: Rolled[] = CASES.flatMap((one) => {
   const engine = createEngine({ ...one.config, random: numbers(one.seed) });
-  let got: ReturnType<DiceEngine['tryRoll']>;
-  try {
-    got = engine.tryRoll(one.formula);
-  } catch {
-    return [];
-  }
+  // `tryRoll` does not throw for a formula, so an exception here is a crash of the engine, and nothing catches it.
+  const got = engine.tryRoll(one.formula);
   if (!got.ok) return [];
   try {
     return { ...one, engine, outcome: got, parts: copy(engine.edit(got)) };
@@ -350,7 +346,7 @@ test('when a number changed that says nothing about the dice, they all stay (Saf
   generate(Number(process.env.FUZZ_COUNT ?? 3000), Number(process.env.FUZZ_SEED ?? 20261222) + 2).forEach(({ notation, formula, defaults, average }, i) => {
     if (average) return;
     const engine = createEngine({ notation: withDefaults(notation, defaults), table });
-    const at = (n: number): DiceConfig => ({ resolve: (name, context) => (name === 'n' ? n : resolve(name, context)) });
+    const at = (n: number): DiceConfig => ({ resolve: (name, context) => (name === 'n' ? n : resolve?.(name, context)) });
     // The number is read first, so every die comes after it.
     const first = engine.tryRoll(`(n+(${formula}))*1`, { ...at(1), random: numbers(i + 1) });
     if (!first.ok || first.dice.length === 0) return;

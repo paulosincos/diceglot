@@ -46,7 +46,7 @@ test('a formula only the other notation reads gives the error of the chosen one,
   assert.ok('error' in tryRoll('repeat(2, 1d6)', request('obsidiandiceroller')));
   assert.ok(tryRoll('repeat(2, 1d6)', request('plain')).ok);
   assert.ok('error' in check('3d', request('plain')));
-  assert.ok('ok' in check('3d', request('obsidiandiceroller')));
+  assert.ok(check('3d', request('obsidiandiceroller')).ok);
   assert.ok('error' in check('2**3d6x', request('obsidiandiceroller')));
 });
 
@@ -103,7 +103,7 @@ test('check gives where the formula ends in the plain notation, and its length i
 test('the request carries the functions of the plain notation', () => {
   const none = fns([]);
   assert.ok('error' in check('max(1, 2)', request('plain', { functions: none })));
-  assert.ok('ok' in check('max(1, 2)', request('plain')));
+  assert.ok(check('max(1, 2)', request('plain')).ok);
   assert.ok('error' in tryRoll('max(1, 2)', request('plain', { functions: none })));
 });
 
@@ -279,7 +279,7 @@ test('two saved formulas that call each other across notations also stop at the 
 
 // The plain notation through the facade: what the first measurement of the tests found loose
 
-const plain = (formula: string, random: () => number, extra: Partial<RollOptions> = {}): Outcome => rolled(formula, request('plain', { random, ...extra }));
+const plain = (formula: string, random: RollOptions['random'], extra: Partial<RollOptions> = {}): Outcome => rolled(formula, request('plain', { random, ...extra }));
 const oneNumber = (outcome: Outcome): { total: unknown; breakdown: string } => ({ total: total(outcome), breakdown: outcome.breakdown });
 
 test('a target that starts with a point counts, and k and d alone work on one die', () => {
@@ -458,7 +458,7 @@ test('a die of the Dice Roller notation that explodes twice stays one item insid
 
 // The count and the faces a die of the Dice Roller notation leaves out
 
-const dr = (random: () => number, defaults?: DicerollerDefaults, extra: Partial<RollOptions> = {}) => request('obsidiandiceroller', { random, notation: withDefaults('obsidiandiceroller', defaults), ...extra });
+const dr = (random: RollOptions['random'], defaults?: DicerollerDefaults, extra: Partial<RollOptions> = {}) => request('obsidiandiceroller', { random, notation: withDefaults('obsidiandiceroller', defaults), ...extra });
 
 test('the faces left out are the default faces, and a written count or faces are not touched', () => {
   const twenty = { faces: 20 };
@@ -508,7 +508,7 @@ test('the defaults reach a saved formula, a rolled target and the check', () => 
   assert.equal(target.breakdown, '[4*, 4*, 4*]');
   // Without a count written, the target takes the default count: two dice of 20 faces for each die.
   assert.equal(total(rolled('2d6>d6', dr(script(faces(6, 4, 4), faces(6, 1, 1, 1, 1)), defaults))), 2);
-  assert.ok('ok' in check('3d', dr(script(faces(20, 1)), { faces: 20 })));
+  assert.ok(check('3d', dr(script(faces(20, 1)), { faces: 20 })).ok);
 });
 
 test('the plain notation never reads the defaults', () => {

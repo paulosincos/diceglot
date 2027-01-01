@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { check, formatNumber, random, roll } from './all.ts';
+import { check, DiceError, formatNumber, random, roll } from './all.ts';
 import type { ItemValue, Outcome, ResultValue, RollOptions, TraceNode } from './all.ts';
 import { EXTENDED, functions, generate, modifiers, resolve, table } from './formulas.ts';
 import { levelsOf, unnamed } from './helpers.ts';
@@ -122,7 +122,9 @@ function run(formulas: readonly string[], notation: string, extra: RollOptions =
       let out: Outcome;
       try {
         out = roll(formula, { ...options, random: recorder });
-      } catch {
+      } catch (e) {
+        // Anything else is a crash of the engine.
+        if (!(e instanceof DiceError)) throw e;
         // A formula that does not roll (a mistake the fixtures want, or a name or a table it needs) has no result to check.
         break;
       }

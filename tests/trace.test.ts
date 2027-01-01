@@ -38,10 +38,11 @@ test('number, paren, unary and binary: the places they take in the formula and w
   assert.deepEqual([paren.start, paren.end, nodeText(paren, formula), paren.value], [0, 5, '(1+2)', { kind: 'number', value: 3 }]);
   const sum = kind(paren.expr, 'binary');
   assert.deepEqual([sum.op, nodeText(sum, formula), nodeText(sum.left, formula), nodeText(sum.right, formula)], ['+', '1+2', '1', '2']);
-  assert.equal(kind(sum.left, 'number').value.kind === 'number' && sum.left.value.value, 1);
+  assert.deepEqual(kind(sum.left, 'number').value, { kind: 'number', value: 1 });
   const sign = kind(root.right, 'unary');
   assert.deepEqual([sign.sign, nodeText(sign, formula), sign.value], ['-', '-3', { kind: 'number', value: -3 }]);
-  assert.deepEqual([kind(sign.expr, 'number').start, sign.expr.end], [7, 8]);
+  const three = kind(sign.expr, 'number');
+  assert.deepEqual([three.start, three.end], [7, 8]);
 });
 
 test('the root of the trace takes the place of the formula without the spaces around it', () => {
@@ -148,7 +149,7 @@ test('call: each argument with every time the function worked it out, the dice i
   // A function of the program that rolls the argument many times, and a die of its own: only the first `limits.results` evaluations are in the tree.
   const lots = {
     args: { min: 1, max: 1 },
-    evaluate: (args: { tryRoll(): { items: { value: { kind: 'number'; value: number } }[] } }[], ctx: FunctionContext) => {
+    evaluate: (args: { roll(): { items: { value: { kind: 'number'; value: number } }[] } }[], ctx: FunctionContext) => {
       let last = 0;
       for (let i = 0; i < ctx.limits.results + 5; i++) last = args[0].roll().items[0].value.value;
       return last + ctx.rollDie(4);
@@ -345,7 +346,7 @@ test('omitted: a node with no room has two nodes left out, one for each side', (
 test('omitted: the arguments of a call past limits.results do not count as nodes (thrice(1d6+1) with results 1 and traceNodes 2)', () => {
   const thrice = {
     args: { min: 1, max: 1 },
-    evaluate: (args: { tryRoll(): { items: { value: { kind: 'number'; value: number } }[] } }[]) => {
+    evaluate: (args: { roll(): { items: { value: { kind: 'number'; value: number } }[] } }[]) => {
       args[0].roll();
       args[0].roll();
       return args[0].roll().items[0].value.value;
@@ -413,7 +414,7 @@ test('detail: only "full" gives the tree and the texts', () => {
 test('the tree does not change the roll: the same value, breakdown, text and draws with every detail and with the tree cut short', () => {
   const resolve = (name: string) => (name === 'x' ? { formula: '1d6+y', notation: 'plain' as const } : name === 'y' ? 2 : undefined);
   const table = (text: string) => () => ({ pick: (next: () => number) => (next(), { text }) });
-  const cases: [string, RollOptions, Notation?][] = [
+  const cases: [string, RollOptions, string?][] = [
     ['4d6kh3+2', {}],
     ['(1+2)*-3+(1d6)', {}],
     ['+(1d6)-1d4*2', {}],

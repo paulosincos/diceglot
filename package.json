@@ -35,7 +35,7 @@
     "docs"
   ],
   "scripts": {
-    "check": "tsc --noEmit && tsc -p playground && tsc -p examples",
+    "check": "tsc --noEmit && tsc -p playground && tsc -p examples && tsc -p tests",
     "lint": "eslint .",
     "lint:package": "publint && attw --pack . --profile esm-only",
     "build": "node build.mjs",

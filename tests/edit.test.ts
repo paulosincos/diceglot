@@ -54,7 +54,7 @@ for (const [formula, notation, expected] of [
   ['{1d6+1,2d6}kh1+floor(5/2)', 'plain', ['+{1d6+1,2d6}kh1', '+floor(5/2)']],
   ['d%-2dF', 'obsidiandiceroller', ['+d%', '-2dF']],
   ['2go1r', 'signs', ['+2go1r']],
-] as [string, Notation, string[]][]) {
+] as [string, string, string[]][]) {
   test(`the parts of ${formula} (${notation}) are ${expected.join(' ')}, and give the same roll`, () => {
     const outcome = roll(formula, { notation, random: random.seeded('parts') });
     const parts = edit(outcome);
@@ -68,7 +68,7 @@ for (const [formula, notation, expected] of [
 
 test('edit says why a result has no parts', () => {
   const outcome = roll('2d6', { random: random.seeded(1) });
-  assert.throws(() => edit({ ...outcome, trace: undefined }), /^TypeError: This result cannot be edited: it has no trace\. Roll with detail: 'full'\.$/);
+  assert.throws(() => edit({ ...outcome, trace: null }), /^TypeError: This result cannot be edited: it has no trace\. Roll with detail: 'full'\.$/);
   assert.throws(() => edit(roll('2d6', { detail: 'dice' })), /has no trace/);
   assert.throws(() => edit(roll('2d6', { average: true })), /^TypeError: This result cannot be edited: it is an average/);
   assert.throws(() => edit(roll('20d6+1d8*2', { limits: { traceNodes: 2 } })), /left nodes out, because the roll was too big/);

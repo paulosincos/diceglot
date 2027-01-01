@@ -9,7 +9,7 @@ It needs Node 22.18 or later (`.nvmrc`), which runs the TypeScript of the tests 
 | Command | What it does |
 | --- | --- |
 | `npm test` | Runs the tests on the source, with `node --test`. |
-| `npm run check`, `npm run lint` | Checks the types (of the package, the playground and the examples) and the code style. |
+| `npm run check`, `npm run lint` | Checks the types (of the package, the playground, the examples and the tests) and the code style. |
 | `npm run build` | Writes `dist/`, what is published: the package as JavaScript and the type declarations in one file. It also updates `etc/diceglot.api.md`. |
 | `npm run lint:package` | Checks the built package with `publint` and `attw`. Run it after `npm run build`. |
 | `npm run test:coverage` | Runs the tests and checks the floors of coverage and of the number of tests. |

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { DiceError } from '../src/errors.ts';
-import { check, random, tryRoll } from './all.ts';
+import { check, isMessage, random, tryRoll } from './all.ts';
 import type { DiceMessage, Outcome, RandomSource, ResultItem, RollOptions, TableCell, TableSource } from './all.ts';
 import { parse } from './read.ts';
 import { BUILT_IN } from '../src/functions/registry.ts';
@@ -103,7 +103,7 @@ test('a table is a value anywhere a value goes', () => {
     end: 9,
   });
   for (const formula of ['2d6*[[A]]', '-[[A]]', '([[A]])', '{[[A]], 1d6}kh1', 'repeat(3, [[A]])', '([[A]])d6', '3d6>([[A]])', 'max([[A|2]], 3)', '[[#B]]+1']) {
-    assert.ok('ok' in check(formula, { notation: 'plain' }), formula);
+    assert.ok(check(formula, { notation: 'plain' }).ok, formula);
   }
 });
 
@@ -126,7 +126,7 @@ test('the Dice Roller notation does not read tables, and suggests the plain one'
     assert.ok('error' in checked && checked.otherNotation === 'plain', formula);
   }
   // The plain notation reads it, and a formula with no dice, table or function has nothing to suggest.
-  assert.ok('ok' in check('1d6+[[A]]', { notation: 'plain' }));
+  assert.ok(check('1d6+[[A]]', { notation: 'plain' }).ok);
 });
 
 test('a label before or after a table is a label, and so is one that is not closed as a table', () => {
@@ -198,8 +198,7 @@ test('a text with many brackets is read quickly', () => {
     // Far more than it takes, for a busy computer; a search from each `[` would take minutes.
     assert.ok(spent < 10_000, `${formula.slice(0, 20)}... (${formula.length} characters) took ${Math.round(spent)} ms`);
     // Whatever the answer, it is a message and not a crash.
-    assert.ok('ok' in result || 'error' in result);
-    assert.ok(rolled.ok || 'error' in rolled);
+    for (const got of [result, rolled]) assert.ok(got.ok || isMessage(got.error));
   }
 });
 
@@ -484,7 +483,7 @@ test('with no tables in the request, a formula that uses one fails, and with the
 });
 
 test('a formula with a table checks without the tables', () => {
-  assert.ok('ok' in check('1d6+[[A]]', { notation: 'plain' }));
+  assert.ok(check('1d6+[[A]]', { notation: 'plain' }).ok);
   assert.deepEqual(check('[[A]] Ataque', { notation: 'plain' }), { ok: true, end: 5, notation: 'plain' });
 });
 
@@ -619,13 +618,13 @@ test('the same roll can be done again with the same draws once the table is load
   const formula = 'repeat(3, [[Armas]])';
   const feed = [0.3, 0.1, 0.15, 0.6, 0.8, 0.9, 0.2, 0.55, 0.7, 0.05, 0.95, 0.4];
   const drawn: number[] = [];
-  const attempt = (): ReturnType<typeof roll> => {
+  const attempt = (): ReturnType<typeof tryRoll> => {
     let at = 0;
     const random = (): number => {
       if (at === drawn.length) drawn.push(feed[drawn.length % feed.length]);
       return drawn[at++];
     };
-    return tryRoll(formula, { notation: 'plain', random, table: (target) => tables(loaded)(target) });
+    return tryRoll(formula, { notation: 'plain', random, table: tables(loaded) });
   };
   let result = attempt();
   const missing: string[] = [];
@@ -655,7 +654,7 @@ test('the README example: roll again with the numbers drawn before, using random
     return { pick: (draw) => ({ text: cells[Math.floor(draw() * cells.length)] }) };
   };
   // The function of the README, with a seeded source in place of Math.random so that the test can compare.
-  function rollWithTables(formula: string, tail: RandomSource): ReturnType<typeof roll> {
+  function rollWithTables(formula: string, tail: RandomSource): ReturnType<typeof tryRoll> {
     const loaded = new Map<string, TableSource>();
     let drawn: number[] = [];
     for (;;) {
