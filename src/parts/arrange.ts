@@ -58,6 +58,8 @@ export interface Arranged {
   readonly turns: readonly (readonly (readonly Seat[])[])[];
   /** Do its own dice say how many dice it has? */
   readonly varies: boolean;
+  /** The types of the dice that its functions throw by themselves: they are in no term, so no die that fell can take their places. */
+  readonly own: readonly string[];
   /** Is its list joined? Then only the roll tells which dice it has. */
   readonly joined: boolean;
   /** The dice that fell for it and are not used. */
@@ -90,20 +92,38 @@ function shapeOf(dice: readonly { term: number | null; turn: number }[]): Shape 
   return flat(dice.map(({ term, turn }) => (term === null ? [] : [{ term, turn }])));
 }
 
+/** The dice of a trial. */
+type Dice = Pick<Known, 'shape' | 'own'>;
+
+const sameDice = (a: Dice, b: Dice): boolean =>
+  a.shape.length === b.shape.length && a.own.length === b.own.length && a.shape.every(({ term, turn }, i) => term === b.shape[i].term && turn === b.shape[i].turn) && a.own.every((type, i) => type === b.own[i]);
+
 /** What is known of the dice of a part before it is rolled. */
 interface Known {
   readonly shape: Shape;
   /** Do the dice themselves say how many there are, as in `repeat(1d4, 2d6)`? Then the shape is only one of the ones it may have. */
   readonly varies: boolean;
+  /** The types of the dice that its functions throw by themselves. */
+  readonly own: readonly string[];
 }
 
-/** How many times a part with functions is tried: one roll may fail, as when it divides by the successes of a throw. */
+/** How many times a part with a function is tried. One roll may fail, as when it divides by the successes of a throw, and two may agree by chance. */
 const TRIALS = 8;
+/** In a trial where every die shows the same end, the numbers after these are of any kind: a die that always explodes never ends. */
+const ENDS = 64;
 
-/** Numbers for a roll that only shows how many times a function rolls its arguments: always the same ones for a trial. */
+/**
+ * Numbers for a roll that only shows how many times a function rolls its arguments: always the same ones for a trial. In the
+ * second trial the first dice show the lowest face, and in the third the highest: most counts are different there.
+ */
 function trial(number: number): () => number {
   let state = 1 + number * 1000003;
-  return () => (state = (state * 48271) % 2147483647) / 2147483647;
+  let taken = 0;
+  const end = number === 1 ? 0 : number === 2 ? 1 - 2 ** -30 : null;
+  return () => {
+    state = (state * 48271) % 2147483647;
+    return end !== null && taken++ < ENDS ? end : state / 2147483647;
+  };
 }
 
 /** Says how many dice each part has. The trials of all the parts together have the steps of one roll (Safeguard S19, docs/safeguards.md). */
@@ -111,8 +131,11 @@ class Shapes {
   private readonly settings: Settings;
   private readonly known = new Map<string, Known>();
   private room: number;
+  private readonly trials: number;
 
-  constructor(settings: Settings, parts: readonly ReadPart[]) {
+  /** `trials`: how many times a part with a function is tried. In a list that is joined, nobody asks if the dice vary. */
+  constructor(settings: Settings, parts: readonly ReadPart[], trials = TRIALS) {
+    this.trials = trials;
     // A name is worth what it was in the result, and 1 when it is new: the program is not asked.
     const names = new Map<string, number>();
     for (const { rolled } of parts) for (const [name, value] of rolled?.names ?? []) if (typeof value === 'number') names.set(name, value);
@@ -130,33 +153,39 @@ class Shapes {
 
   of(part: ReadPart, same: boolean): Known {
     const { alone, written, text } = part;
-    let known: Known | undefined = { shape: writtenShape(written.terms), varies: false };
+    let known: Known | undefined = { shape: writtenShape(written.terms), varies: false, own: [] };
     if (alone !== null && written.calls) {
       known = this.known.get(text);
       if (!known) this.known.set(text, (known = this.tried(text, alone)));
     }
-    return same ? { ...known, shape: shapeOf(part.dice) } : known;
+    return same ? { ...known, shape: shapeOf(part.dice), own: [] } : known;
   }
 
-  /** Rolls the part alone, to see how many times each function rolls its arguments: until two rolls give it. When none does, each term counts once. */
+  /**
+   * Rolls the part alone many times, to see how many times each function rolls its arguments, and which dice it throws by
+   * itself. When two rolls do not have the same dice, or nobody can see it in two rolls, the dice of the part vary.
+   */
   private tried(text: string, alone: NonNullable<ReadPart['alone']>): Known {
-    let first: Shape | null = null;
-    for (let n = 0; n < TRIALS && this.room > 0; n++) {
-      const shape = this.try(text, alone, trial(n));
-      if (first && shape) return { shape: first, varies: first.length !== shape.length || first.some(({ term, turn }, i) => term !== shape[i].term || turn !== shape[i].turn) };
-      first ??= shape;
+    let first: Dice | null = null;
+    let agree = 0;
+    for (let n = 0; n < this.trials && this.room > 0; n++) {
+      const dice = this.try(text, alone, trial(n));
+      if (dice === null) continue;
+      if (first && !sameDice(first, dice)) return { ...first, varies: true };
+      first ??= dice;
+      agree++;
     }
-    return { shape: first ?? writtenShape(alone.written.terms), varies: true };
+    return { ...(first ?? { shape: writtenShape(alone.written.terms), own: [] }), varies: agree < 2 };
   }
 
   /** One trial; null when it fails. */
-  private try(text: string, { tree, written }: NonNullable<ReadPart['alone']>, random: () => number): Shape | null {
+  private try(text: string, { tree, written }: NonNullable<ReadPart['alone']>, random: () => number): Dice | null {
     const settings = { ...this.settings, limits: { ...this.settings.limits, steps: this.room }, random };
     const { read, readCell } = readersOf(settings);
     try {
       const outcome = evaluateFormula(tree, text, settings, read, readCell);
       const { heads } = fallenIn(outcome, outcome.trace as NonNullable<typeof outcome.trace>, written.terms);
-      return shapeOf(heads);
+      return { shape: shapeOf(heads), own: flat(heads.map(({ term, type }) => (term === null ? [type] : []))) };
     } catch (e) {
       // A `TypeError` here is a trace that is too big to say it.
       if (e instanceof DiceError || e instanceof TypeError) return null;
@@ -167,7 +196,9 @@ class Shapes {
   }
 }
 
-function seatsOf({ shape, varies }: Known, terms: readonly WrittenTerm[]): Pick<Arranged, 'seats' | 'turns' | 'varies'> {
+type Seated = Pick<Arranged, 'seats' | 'turns' | 'varies' | 'own'>;
+
+function seatsOf({ shape, varies, own }: Known, terms: readonly WrittenTerm[]): Seated {
   const turns: Seat[][][] = terms.map(() => []);
   const seats = shape.filter(({ term }) => term < terms.length).map(({ term, turn }) => {
     const here = (turns[term][turn] ??= []);
@@ -175,7 +206,25 @@ function seatsOf({ shape, varies }: Known, terms: readonly WrittenTerm[]): Pick<
     here.push(seat);
     return seat;
   });
-  return { seats, turns, varies };
+  return { seats, turns, varies, own };
+}
+
+/** How many dice each term has. */
+const sizesOf = (turns: Arranged['turns']): number[] => turns.map((term) => term.reduce((sum, seats) => sum + seats.length, 0));
+
+/**
+ * The places of a part whose dice say how many dice it has, as in `repeat(1d4, 2d6)`. The dice that stay say it as they did,
+ * so a term that the part had before is rolled as many times as it was, and each time keeps its dice. Safeguard S1
+ * (docs/safeguards.md): not when this makes more places than `room`, because the list may be made by hand.
+ */
+function seatsAgain(seated: Seated, old: readonly OldTerm[], terms: readonly WrittenTerm[], room: number): Seated {
+  const matched = matchTerms(old, terms, sizesOf(seated.turns));
+  const times = matched.map((term, k) => (term ? [...term.turns.keys()].reduce((most, turn) => Math.max(most, turn + 1), 0) : seated.turns[k].length));
+  const last = times.reduce((most, count) => Math.max(most, count), 0);
+  if (last * terms.length > room || times.reduce((sum, count, k) => sum + count * terms[k].count, 0) > room) return seated;
+  const shape: { term: number; turn: number }[] = [];
+  for (let turn = 0; turn < last; turn++) times.forEach((count, term) => void (turn < count && shape.push(...Array.from({ length: terms[term].count }, () => ({ term, turn })))));
+  return seatsOf({ ...seated, shape }, terms);
 }
 
 // The dice
@@ -448,7 +497,7 @@ function counter({ limits }: Settings): (part: ReadPart) => void {
  * that is new or changed this ends: from there on, an old face could go to another part. No die takes another place.
  */
 function arrangeJoined({ parts, settings }: ReadParts): Arranged[] {
-  const shapes = new Shapes(settings, parts);
+  const shapes = new Shapes(settings, parts, 1);
   const count = counter(settings);
   const names = new Map<string, string | number>();
   let start = true;
@@ -458,7 +507,7 @@ function arrangeJoined({ parts, settings }: ReadParts): Arranged[] {
     start &&= out || (unchanged(read, settings) && typesOfDraws(read, settings.notations) !== null && !contradicts(read, names));
     if (start && !out) {
       for (const [name, value] of (read.rolled as NonNullable<typeof read.rolled>).names) names.set(name, value);
-      return { read, whole: true, seats: [], turns: [], varies: false, joined: true, discarded: [] };
+      return { read, whole: true, seats: [], turns: [], varies: false, own: [], joined: true, discarded: [] };
     }
     count(read);
     return { read, whole: false, ...seatsOf(shapes.of(read, false), read.written.terms), joined: true, discarded: read.dice.map((die) => asIs('discarded', die, i)) };
@@ -472,20 +521,28 @@ export function arrange(list: ReadParts, mode: Redistribute): Arranged[] {
   const shapes = new Shapes(settings, parts);
   const same = parts.map((part) => unchanged(part, settings));
   const count = counter(settings);
-  const arranged = parts.map((read, i): Arranged => {
-    // With `all`, the dice of a part that did not change are given again too, but not when it has something that is only known in the roll.
-    if (same[i] && (mode !== 'all' || read.rolled?.block)) return { read, whole: true, seats: [], turns: [], varies: false, joined: false, discarded: [] };
-    count(read);
-    return { read, whole: false, ...seatsOf(shapes.of(read, same[i]), read.written.terms), joined: false, discarded: [] };
-  });
-
   const rolls = new Map<string | undefined, number>();
   for (const { rolled } of parts) if (!rolls.has(rolled?.rollId)) rolls.set(rolled?.rollId, rolls.size);
+  const olds = parts.map((read, i) => oldTermsOf(read, i, rolls.get(read.rolled?.rollId) as number));
+  let places = settings.limits.dice;
+  const arranged = parts.map((read, i): Arranged => {
+    // With `all`, the dice of a part that did not change are given again too, but not when it has something that is only known in the roll.
+    if (same[i] && (mode !== 'all' || read.rolled?.block)) return { read, whole: true, seats: [], turns: [], varies: false, own: [], joined: false, discarded: [] };
+    count(read);
+    const { terms } = read.written;
+    let seated = seatsOf(shapes.of(read, same[i]), terms);
+    if (seated.varies && !same[i]) {
+      seated = seatsAgain(seated, olds[i], terms, places);
+      places -= Math.min(places, seated.seats.length);
+    }
+    return { read, whole: false, ...seated, joined: false, discarded: [] };
+  });
+
   const loose = arranged.map(({ read, whole, turns }, part): Loose[] => {
     if (whole) return [];
-    const old = oldTermsOf(read, part, rolls.get(read.rolled?.rollId) as number);
+    const old = olds[part];
     const left: Loose[] = [];
-    const matched = mode === 'all' ? [] : matchTerms(old, read.written.terms, turns.map((term) => term.reduce((sum, seats) => sum + seats.length, 0)));
+    const matched = mode === 'all' ? [] : matchTerms(old, read.written.terms, sizesOf(turns));
     for (const term of old) {
       const k = matched.indexOf(term);
       for (const [turn, dice] of term.turns) left.push(...stay(dice, turns[k]?.[turn] ?? []));
@@ -517,16 +574,20 @@ export function arrange(list: ReadParts, mode: Redistribute): Arranged[] {
   return arranged;
 }
 
+/** A die that has to be thrown. */
+const missing = (type: string): PreviewDie => ({ state: 'new', die: type, rolls: [], explosions: [], thrownIds: [], from: null });
+
 /** What `preview` shows. */
 export function previewOf(arranged: readonly Arranged[]): PartPreview[] {
-  return arranged.map(({ read, whole, seats, varies, joined, discarded }, i): PartPreview => {
+  return arranged.map(({ read, whole, seats, varies, own, joined, discarded }, i): PartPreview => {
     const { op, text, dice, rolled, written } = read;
     if (whole) return { op, text, dice: dice.map((die) => asIs('kept', die, i)), unknown: joined };
     const placed = seats.map(({ die, place, term, stayed }): PreviewDie => {
-      if (die === null) return { state: 'new', die: term.type, rolls: [], explosions: [], thrownIds: [], from: null };
+      if (die === null) return missing(term.type);
       return shown(stayed || (die.part === i && die.place === place) ? 'kept' : 'moved', die);
     });
     const numbers = new Map(rolled?.names ?? []);
-    return { op, text, dice: [...placed, ...discarded], unknown: joined || varies || written.calculated || written.names.some((name) => typeof numbers.get(name) !== 'number') };
+    const unknown = joined || varies || written.calculated || written.names.some((name) => typeof numbers.get(name) !== 'number');
+    return { op, text, dice: [...placed, ...(unknown ? [] : own.map(missing)), ...discarded], unknown };
   });
 }
