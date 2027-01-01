@@ -722,6 +722,7 @@ export interface Notation {
     readonly rules?: NotationRules;
     readonly suggestsOthers?: boolean;
     readonly symbols?: NotationSymbols;
+    readonly takesFunctions?: boolean;
 }
 
 // @public

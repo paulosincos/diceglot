@@ -117,7 +117,7 @@ test('the engine knows no game: any faces, names and pairs of a notation work', 
   const runes: Notation = {
     name: 'runes',
     read: (text, { build }) => ({ tree: build.symbols({ dice: [{ count: text.length, name: 'rune', start: 0, end: text.length }], start: 0, end: text.length }) }),
-    symbols: { dice: { rune: [['toString'], ['fire', 'fire']] }, highlight: { max: 'fire', min: 'ice' }, names: { fire: 'Fire' } },
+    symbols: { dice: { rune: [['toString'], ['fire', 'fire']], frost: [['ice']] }, highlight: { max: 'fire', min: 'ice' }, names: { fire: 'Fire' } },
   };
   const outcome = createEngine({ notation: [obsidiandiceroller, runes] }).roll('xxx', { notation: 'runes', random: random.sequence([0, 0.5, 0.5]) });
   // A symbol with no name of its own shows its id, even one that is the name of a method of every object.

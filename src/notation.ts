@@ -66,6 +66,11 @@ export interface Notation {
   readonly rules?: NotationRules;
   /** The functions its formulas can call, when they are always the same. Without it, they are the ones of the configuration. */
   readonly functions?: Readonly<Record<string, RollFunction>>;
+  /**
+   * With `functions`, can its formulas call the ones of the configuration too? False when absent. A function of the notation wins over
+   * one of the program with the same name, so its formulas always read the same.
+   */
+  readonly takesFunctions?: boolean;
   /** The names of its own modifiers. A modifier of the program cannot have one of these names, nor be a sequence of them (Safeguard S57, docs/safeguards.md). */
   readonly modifierNames?: readonly string[];
   /** Does this text look like a formula of this notation? With `'auto'`, the first notation that says yes reads it. */

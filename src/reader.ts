@@ -149,7 +149,10 @@ export class TextReader {
     return value;
   }
 
-  /** A number, decimals included. */
+  /**
+   * A number, decimals included. It is 0 when there is none here, and `readInteger` gives null: look first, with `isDigit(reader.peek())`
+   * (compromise C15, docs/compromises.md).
+   */
   readNumber(): number {
     return this.numberValue(this.readNumberText());
   }

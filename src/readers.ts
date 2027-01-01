@@ -50,6 +50,20 @@ export function rulesOf(definition: Notation): Rules {
   return rules;
 }
 
+/** The rules of a notation that takes the functions of the program beside its own, by the registry of the program. */
+const joined = /* @__PURE__ */ new WeakMap<Settings['functions'], WeakMap<Rules, Rules>>();
+
+/** The rules of `definition` for these functions of the program. What was put together is kept, so a roll does not do it again. */
+function rulesWith(definition: Notation, functions: Settings['functions']): Rules {
+  const rules = rulesOf(definition);
+  if (!rules.functions || !definition.takesFunctions) return rules;
+  let of = joined.get(functions);
+  if (!of) joined.set(functions, (of = new WeakMap()));
+  let both = of.get(rules);
+  if (!both) of.set(rules, (both = { ...rules, functions: new Map([...functions, ...rules.functions]) }));
+  return both;
+}
+
 /**
  * Runs the parser of a notation. One that uses another copy of the package reads the good formulas, and its errors are not ours:
  * this is a mistake of the program, and it says so.
@@ -72,7 +86,7 @@ function parsed(definition: Notation, formula: string, context: Parameters<Notat
 export function readWith(definition: Notation, formula: string, settings: Pick<Settings, 'limits' | 'functions' | 'modifiers'>): Formula {
   const { limits, functions, modifiers } = settings;
   if (formula.length > limits.length) throw new DiceError(message('tooLong', { max: limits.length }));
-  const rules = rulesOf(definition);
+  const rules = rulesWith(definition, functions);
   const context = contextOf({ limits, functions: rules.functions ?? functions, modifiers });
   const reading = parsed(definition, formula, context);
   const size = checkReading(reading, context.build, formula.length, rules, limits.depth);

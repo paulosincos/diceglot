@@ -121,3 +121,11 @@ A limit of a notation that is in another package is in the documentation of that
 - **What we did:** it is the error `notFinite`, and the page of the notation says how to write it.
 - **To change it:** a trace where a node can have no value, which is a major version.
 - **Status:** open
+
+### C15. `readNumber` gives 0 when there is no number
+
+- **We wanted:** null, as `readInteger` gives, so the author of a notation does not read `2d6+` as `2d6+0`.
+- **What stopped it:** `TextReader` is in the public API, and a number that may be null is an error of types in every notation that uses it.
+- **What we did:** its comment says it, and to look first with `isDigit(reader.peek())`.
+- **To change it:** a major version.
+- **Status:** open

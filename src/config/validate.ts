@@ -50,18 +50,45 @@ const checkedNotations = new WeakSet<object>();
 
 /** The dice of symbols of a notation. A key with a typo is an error, and a die has at least one face, which is a list of symbols. */
 function checkSymbols(symbols: unknown, where: string): void {
-  const { dice } = known(symbols, SYMBOL_KEYS, where);
+  const { dice, cancels, countsAs, highlight } = known(symbols, SYMBOL_KEYS, where) as unknown as NonNullable<Notation['symbols']>;
   for (const [name, faces] of Object.entries(known(dice, null, `${where} (dice)`))) {
     if (!Array.isArray(faces) || faces.length === 0 || faces.some((face) => !Array.isArray(face))) throw new TypeError(`${where} must have a list of faces for ${show(name)}, and each face is a list of symbols.`);
+  }
+  const shown = new Set<unknown>();
+  for (const faces of Object.values(dice)) for (const face of faces) for (const symbol of face) shown.add(symbol);
+  for (const [, symbol] of countsAs ?? []) shown.add(symbol);
+  const named = [...(cancels ?? []), ...(countsAs ?? [])].reduce<unknown[]>((all, pair) => all.concat(pair), Object.values(highlight ?? {}).filter((symbol) => symbol !== undefined));
+  for (const symbol of named) if (!shown.has(symbol)) throw new TypeError(`${where} have no die that shows ${show(symbol)}.`);
+}
+
+type NotationRules = NonNullable<Notation['rules']>;
+
+/** What each rule of a notation takes. */
+const RULES: Readonly<Record<keyof NotationRules, readonly unknown[] | null>> = {
+  highlight: ['any', 'all'],
+  averageOfCount: ['error', 'ignoreCount'],
+  countsSavedFormulas: [true, false],
+  savedConstantAs: ['text', 'total'],
+  remainderSign: ['dividend', 'divisor'],
+  commentMark: null,
+};
+
+/** Safeguard S26 (docs/safeguards.md): a rule with a typo would be the most common one, in silence. */
+function checkRules(rules: unknown, where: string): void {
+  for (const [name, value] of Object.entries(definedOnly(known(rules, Object.keys(RULES), where)))) {
+    const choices = RULES[name as keyof NotationRules];
+    if (choices && !choices.includes(value)) throw new TypeError(`${where} have a wrong ${name}: it must be ${choices.map((choice) => JSON.stringify(choice)).join(' or ')}; it is ${JSON.stringify(value)}.`);
+    if (!choices && !(value instanceof RegExp)) throw new TypeError(`${where} have a wrong ${name}: it must be a RegExp; it is ${show(value)}.`);
   }
 }
 
 function checkOneNotation(notation: unknown, where: string): asserts notation is Notation {
   if (typeof notation !== 'object' || notation === null) throw new TypeError(`${where} must be a notation; it is ${show(notation)}.`);
   if (checkedNotations.has(notation)) return;
-  const { name, read, functions, modifierNames, symbols } = notation as Partial<Record<keyof Notation, unknown>>;
+  const { name, read, rules, functions, modifierNames, symbols } = notation as Partial<Record<keyof Notation, unknown>>;
   if (typeof name !== 'string' || name === '' || name === 'auto') throw new TypeError(`${where} must be a notation with a name of its own; its name is ${show(name)}.`);
   if (typeof read !== 'function') throw new TypeError(`The notation "${name}" must have a function "read".`);
+  if (rules !== undefined) checkRules(rules, `The rules of the notation "${name}"`);
   if (functions !== undefined) createRegistry(Object.entries(known(functions, null, `The functions of the notation "${name}"`)) as Parameters<typeof createRegistry>[0]);
   if (modifierNames !== undefined && (!Array.isArray(modifierNames) || modifierNames.some((one) => typeof one !== 'string'))) throw new TypeError(`The modifierNames of the notation "${name}" must be a list of names.`);
   if (symbols !== undefined) checkSymbols(symbols, `The symbols of the notation "${name}"`);

@@ -29,6 +29,8 @@
 - Fixed: the error of `1d20 5` does not suggest Dice Roller any more, which reads it as one die of 205 faces.
 - Fixed: an average counts `min` and `max`, so it is never a number that the roll cannot give (D97). `1d6min5` gives 5.17, and before it gave 3.5.
 - Fixed: in a notation that ignores the count of successes in an average, a group with a count adds its dice too. Before, it counted the averages.
+- For who writes a notation: `takesFunctions: true` lets the formulas of a notation with functions of its own call the ones of the program too (D102).
+- For who writes a notation: a typo in `rules`, a symbol that no die shows, a node with a missing field or an argument with no position is a `TypeError` that names it (S26, S68, D101). `build` refuses the steps that a group ignored, such as `explode` and `clamp`.
 - For who writes a modifier: `dice.average` says that the roll is an average, so a modifier that counts can fail with `noAverage`.
 - Fixed: a `DiceError` thrown by `resolve`, `table`, `pick`, `symbolName`, the random source or a loader is thrown by `tryRoll`, as any other exception of them (S14, D98). Before, it was a failure, and it blamed a formula that had no mistake. To make the formula fail, return `{ error }`.
 - Fixed: the text of a list of results with symbols has a `;` between the results, and a `-` for one that is empty: `2 Success, 1 Threat; -; 1 Failure`. Before, nobody could tell where a result ended.
