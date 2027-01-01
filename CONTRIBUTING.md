@@ -94,7 +94,7 @@ Only the owner of the repository releases. The steps:
 2. Merge it, with the CI green.
 3. On GitHub, create a release for the tag `v<version>` (new, on `main`), with the CHANGELOG text. Mark it "Set as a pre-release" for a version with a `-`, such as `1.2.0-beta.1`. Do not mark a stable version.
 4. Publishing the release runs the [Publish](https://github.com/paulosincos/diceglot/blob/main/.github/workflows/publish.yml) workflow. It checks that the tag is `v` plus the version of `package.json`, runs the whole of the CI and packs, and another job publishes that file to npm with trusted publishing (no token) and provenance (D111). A version with a `-` goes to the dist-tag `next`, and any other to `latest`.
-5. The [Pages](https://github.com/paulosincos/diceglot/blob/main/.github/workflows/pages.yml) workflow runs with the release: the root of the site shows the newest stable version, `/next/` shows `main`, and `/api/` has the API reference.
+5. The [Pages](https://github.com/paulosincos/diceglot/blob/main/.github/workflows/pages.yml) workflow runs with the release: the root of the site shows the newest stable version, `/next/` shows `main`, and `/api/` has the API reference. The merge of `chore: release <version>` does not build the site, because GitHub Pages takes only one deploy of each commit: the title has to be this one.
 6. Check the release: `npm view diceglot dist-tags`, the provenance, and a clean install.
 
 From 2.0.0 on, nothing is unpublished: a version with a problem is fixed by the next one. The versions before it were removed once, on purpose (D72).

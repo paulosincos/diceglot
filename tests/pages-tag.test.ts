@@ -1,6 +1,7 @@
 /** `scripts/pages-tag.mjs`: which tag the root of the GitHub Pages site shows. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 // @ts-expect-error The script is JavaScript without types.
 import { compareTags, parseTag, pickTag } from '../scripts/pages-tag.mjs';
@@ -44,4 +45,13 @@ test('a tag that is not a version is ignored', () => {
 test('the script prints a tag of this repository, or nothing, and exits with 0', () => {
   const out = execFileSync(process.execPath, ['scripts/pages-tag.mjs'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
   assert.match(out, /^(v\d+\.\d+\.\d+(-[\w.-]+)?\n)?$/);
+});
+
+// GitHub Pages takes one deploy of each commit, and a release has the same commit as the merge of its version.
+test('the site is not built for the merge of a version, so the release can change the root', () => {
+  const read = (file: string): string => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+  const [, build] = /^ {2}build:\n {4}if: (.*)$/m.exec(read('.github/workflows/pages.yml')) ?? [];
+  assert.equal(build, "github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'chore: release ')");
+  // The title that the steps of a release ask for is the one that the workflow looks for.
+  assert.match(read('CONTRIBUTING.md'), /Open a pull request `chore: release <version>`/);
 });
