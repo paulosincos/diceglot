@@ -71,6 +71,7 @@
     "typescript-eslint": "^8.76.0"
   },
   "overrides": {
+    "diceglot": "$diceglot",
     "eslint-plugin-tsdoc": {
       "minimatch": "^11.0.20"
     },
