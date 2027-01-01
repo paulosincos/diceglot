@@ -27,7 +27,11 @@ concurrency:
 # "Re-run failed jobs" repeats only the deploy: to upload again in the same run gives two artifacts
 # with the same name, which also fails. See https://github.com/actions/deploy-pages/issues/451.
 jobs:
+  # Not for the push of `chore: release <version>`. GitHub Pages knows a deploy by its commit, and the release is
+  # of the same commit: after the one of the push, the one of the release says "success" and changes nothing, and the
+  # root stays on the version before (seen in 2.6.0). The release builds `/next/` too, a little later.
   build:
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'chore: release ')
     runs-on: ubuntu-latest
     steps:
       # The main branch, with every tag. On a `release` event the default checkout is the tag, and
