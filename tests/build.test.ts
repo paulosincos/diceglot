@@ -48,7 +48,7 @@ test('build fills in what was left out', () => {
   assert.deepEqual(build.binary({ op: '+', left, right }), { type: 'binary', op: '+', left, right, start: 2, end: 6 });
   assert.equal(build.sign({ sign: '+', expr: one(), ...at }).sign, '+');
   assert.equal(build.table({ name: 'T', ...at }).column, null);
-  const group = build.group({ args: [{ expr: one() }], ...at });
+  const group = build.group({ args: [{ expr: one(), ...at }], ...at });
   assert.deepEqual([group.steps, group.stepsStart], [[], null]);
   // A group with no text of steps has no place where it starts.
   assert.equal(build.group({ args: [{ expr: one(), ...at }], stepsStart: 1, ...at }).stepsStart, null);
@@ -159,8 +159,8 @@ test('the tree of a notation is checked before it is rolled: made by build, each
     ['a sign', () => build.sign({ sign: '-', expr: loose(), ...at })],
     ['an inline roll', () => build.inline({ expr: loose(), ...at })],
     ['nothing in an inline roll', () => build.inline({ expr: anything(undefined), ...at })],
-    ['a call', () => build.call({ name: 'max', args: [{ expr: loose() }], ...at })],
-    ['a group', () => build.group({ args: [{ expr: loose() }], ...at })],
+    ['a call', () => build.call({ name: 'max', args: [{ expr: loose(), ...at }], ...at })],
+    ['a group', () => build.group({ args: [{ expr: loose(), ...at }], ...at })],
     ['a count', () => build.dice({ count: loose(), faces: 6, ...at })],
     ['faces', () => build.dice({ faces: { type: 'expr', expr: loose() }, ...at })],
     ['a success', () => build.dice({ faces: 6, critical: { extremes: false, successes: [mark()], failures: [] }, ...at })],
@@ -217,7 +217,7 @@ test('a notation written with the contract alone is read and rolled like the one
   assert.equal(outcome.total, 5);
   assert.equal(seen[0].functions, settings.functions);
   // With functions of its own, it gets them in place of the ones of the program.
-  const own = { ...mine, functions: { double: { args: { min: 1, max: 1 }, map: (n: number) => n * 2 } } };
+  const own = { ...mine, functions: { double: { args: { min: 1, max: 1 }, map: (n: number) => n * 2 } satisfies RollFunction } };
   readWith(own, '3 of 6', settings);
   assert.deepEqual([...seen[1].functions.keys()], ['double']);
   // The length is checked before the notation gets the text (Safeguard S21).

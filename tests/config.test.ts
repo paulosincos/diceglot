@@ -351,7 +351,7 @@ const seeds = (...values: number[]): (() => number) => {
   let i = 0;
   return () => values[i++ % values.length];
 };
-const totalOf = (result: ReturnType<typeof roll>): number => {
+const totalOf = (result: ReturnType<typeof tryRoll>): number => {
   assert.ok(result.ok, JSON.stringify(result));
   const { value } = result;
   assert.equal(value.kind, 'number');

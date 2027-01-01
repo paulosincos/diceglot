@@ -222,9 +222,7 @@ test('a name does not start with a letter that is not ASCII, and an absent chara
 
 test('the rolls of an argument that fill the room to the last character but one stop at the next "; "', () => {
   const settings = settingsOf({ limits: { output: 10 } });
-  const scope = { run: { limits: settings.limits } } as unknown as Scope;
-  scope.snippets = [];
-  scope.text = 'f(a)';
+  const scope = { run: { limits: settings.limits }, snippets: [], text: 'f(a)' } as unknown as Scope;
   const node = { type: 'call', name: 'f', start: 0, end: 4, args: [{ start: 2, end: 3, expr: { type: 'number', value: 1, start: 2, end: 3 } }] } as unknown as Extract<FormulaNode, { type: 'call' }>;
   addCallSnippets(scope, node, [[[counted(2, 3, 9, { n: 0 })], [counted(2, 3, 1, { n: 0 })]]], []);
   const [piece] = scope.snippets;
@@ -234,9 +232,7 @@ test('the rolls of an argument that fill the room to the last character but one 
 test('the pieces of a function call stop at the room too: 100 rolls of 1 000 characters, with room for 10 000, stop after 11', () => {
   const calls = { n: 0 };
   const settings = settingsOf({ limits: { output: 10_000 } });
-  const scope = { run: { limits: settings.limits } } as unknown as Scope;
-  scope.snippets = [];
-  scope.text = 'f(a)';
+  const scope = { run: { limits: settings.limits }, snippets: [], text: 'f(a)' } as unknown as Scope;
   const node = { type: 'call', name: 'f', start: 0, end: 4, args: [{ start: 2, end: 3, expr: { type: 'number', value: 1, start: 2, end: 3 } }] } as unknown as Extract<FormulaNode, { type: 'call' }>;
   const rollings = [Array.from({ length: 100 }, () => [counted(2, 3, 1000, calls)])];
   addCallSnippets(scope, node, rollings, []);

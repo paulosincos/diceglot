@@ -150,7 +150,7 @@ test('with detail none the result has no dice and no die keeps its faces, and th
   const seen: number[][] = [];
   const spy = {
     args: { min: 1, max: 1 },
-    evaluate: (args: { tryRoll(): { items: { value: { kind: string; value: number }; dice: readonly object[] }[] } }[]) => {
+    evaluate: (args: { roll(): { items: { value: { kind: string; value: number }; dice: readonly object[] }[] } }[]) => {
       const rolledArg = args[0].roll();
       for (const die of rolledArg.items[0].dice) seen.push([...(die as { rolls: number[] }).rolls]);
       return rolledArg as never;

@@ -7,7 +7,8 @@ import { BUILT_IN } from '../src/functions/registry.ts';
 import { check, message } from './all.ts';
 import { NO_MODIFIERS } from '../src/modifiers/registry.ts';
 // The modifiers of these tests see nothing but the contract, as an external one would.
-import type { DiceModifier, ModifierArg, ModifierDice, ModifierRegistry, Piece } from './all.ts';
+import type { DiceModifier, ModifierArg, ModifierDice, Piece } from './all.ts';
+import type { ModifierRegistry } from '../src/modifiers/types.ts';
 import { plain } from './plain.ts';
 import { createModifiers, parse } from './read.ts';
 import { english, faces, mods, ranged, rollFormula, script, fields } from './helpers.ts';

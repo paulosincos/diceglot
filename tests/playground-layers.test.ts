@@ -66,5 +66,5 @@ test('the mark of an error sits under the position, and a long formula is cut ar
   const long = `${'1+'.repeat(100)}x`;
   const { text, mark } = excerpt(long, 200);
   assert.ok(text.length < 100 && text.startsWith('…'));
-  assert.equal(mark.length - 1, text.indexOf(long[200]) >= 0 ? mark.length - 1 : -1);
+  assert.equal(text[mark.length - 1], 'x');
 });

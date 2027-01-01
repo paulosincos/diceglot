@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { DiceError } from '../src/errors.ts';
-import { check, random, roll, tryRoll } from './all.ts';
+import { check, isMessage, random, roll, tryRoll } from './all.ts';
 import type { DiceMessage, Outcome, RollOptions, TableSource } from './all.ts';
 import { parse } from './read.ts';
 import { BUILT_IN } from '../src/functions/registry.ts';
@@ -23,7 +23,7 @@ function tables(asked: string[] = []): NonNullable<RollOptions['table']> {
 const fields = resolver({ dex: 3 });
 
 /** The number a formula gives. */
-function total(formula: string, random: () => number, extra: Partial<RollOptions> = {}): number {
+function total(formula: string, random: RollOptions['random'], extra: Partial<RollOptions> = {}): number {
   const { value } = rollFormula(formula, { random, resolve: fields, ...extra });
   assert.equal(value.kind, 'number', formula);
   return value.kind === 'number' ? value.value : NaN;
@@ -66,13 +66,13 @@ test('an inline roll is a value, the quantity and the faces of dice, and a targe
   const quantity = node('[[2d6]]d5') as { type: string; count: { type: string }; faces: unknown };
   assert.equal(quantity.type, 'dice');
   assert.equal(quantity.count.type, 'inline');
-  const sides = node('1d[[2d4]]') as { faces: { kind: string; expr: { type: string } } };
+  const sides = node('1d[[2d4]]') as { faces: { type: string; expr: { type: string } } };
   assert.equal(sides.faces.type, 'expr');
   assert.equal(sides.faces.expr.type, 'inline');
   const target = node('3d6>[[1+3]]') as { steps: { type: string; successes: { value: { type: string } }[] }[] };
   assert.equal(target.steps[0].successes[0].value.type, 'inline');
   for (const formula of ['[[1d6]]+[[1d6]]', '2*[[1d6]]', '-[[1d6]]', '([[1d6]])', '{[[1d6]], 5}kh1', 'max([[1d6]], 3)', '[[1d6]][label]', '[x] [[1d6]]', 'd[[2d4]]', '1d6!>[[1+3]]', '1d6r<[[1+1]]']) {
-    assert.ok('ok' in check(formula, { notation: 'plain' }), formula);
+    assert.ok(check(formula, { notation: 'plain' }).ok, formula);
   }
 });
 
@@ -228,7 +228,7 @@ test('inline rolls too deep are an error, and a text with many brackets is read 
   for (const formula of [`${'[[a'.repeat(200)}${']]'.repeat(200)}`, `${'[[1d6'.repeat(150)}${']]'.repeat(150)}`, `${'[['.repeat(300)}${']]'.repeat(299)}`, `${'[[1d6]]'.repeat(100)}`, `1d6${'+[[1d6]]'.repeat(100)}`, `[[${'1+'.repeat(400)}1]]`]) {
     const started = performance.now();
     const result = check(formula, { notation: 'plain' });
-    assert.ok('ok' in result || 'error' in result);
+    assert.ok(result.ok || isMessage(result.error));
     assert.ok(performance.now() - started < 5000, `${formula.slice(0, 20)}... took too long`);
   }
 });
