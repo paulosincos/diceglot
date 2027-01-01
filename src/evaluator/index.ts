@@ -251,11 +251,9 @@ function nameNode(node: Extract<FormulaNode, { type: 'name' }>, saved: Evaluated
  * need its `this`). Without one (`undefined` or `null`), `Math.random`.
  */
 export function sourceOf(input: Settings['random'] | null): () => number {
-  // Safeguard S16 (docs/safeguards.md): anything that is not a function or a source throws a TypeError before the roll, even for `1+2`.
+  // Safeguard S16 (docs/safeguards.md): the config refused what is not a function or a source (`checkSource`).
   if (input === undefined || input === null) return Math.random;
-  if (typeof input === 'function') return input;
-  if (typeof input === 'object' && typeof (input as { next?: unknown }).next === 'function') return () => input.next();
-  throw new TypeError('random must be a function that returns a number from 0 up to 1, or a source with a next() method (see the random namespace).');
+  return typeof input === 'function' ? input : () => input.next();
 }
 
 /**

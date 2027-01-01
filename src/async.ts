@@ -150,8 +150,10 @@ class Call {
   /** Asks for everything on the list, 8 at a time, until nothing is left, what arrives in the meantime included (Safeguard S33, docs/safeguards.md). */
   async preload(): Promise<void> {
     const running = new Set<Promise<void>>();
-    while (!this.dead) {
-      while (this.head < this.todo.length && running.size < CONCURRENCY && !this.dead) {
+    // A loader may abort in its own call, before anything listens to the signal.
+    const stopped = (): boolean => this.dead || this.signal?.aborted === true;
+    while (!stopped()) {
+      while (this.head < this.todo.length && running.size < CONCURRENCY && !stopped()) {
         const { kind, key } = this.todo[this.head++];
         const slot = this.start(kind, key);
         if (slot.state !== 'pending') continue;

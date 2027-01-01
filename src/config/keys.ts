@@ -8,6 +8,14 @@ export function keysOf(object: object): string[] {
   return keys;
 }
 
+/**
+ * The functions of an `add` object. One that is `undefined` is not set, as any other key: `{ add: { bonus: withBonus ? bonus : undefined } }`.
+ * Only its own keys count, because a name of it is a word of a formula.
+ */
+export function entriesOf<T>(add: Readonly<Record<string, T | undefined>>): [string, T][] {
+  return Object.entries(add).filter((entry): entry is [string, T] => entry[1] !== undefined);
+}
+
 /** The keys that are set, in a new object: an explicit `undefined` means "not set". */
 export function definedOnly<T extends object>(object: T): Partial<T> {
   const kept: Partial<T> = {};
