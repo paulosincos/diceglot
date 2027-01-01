@@ -144,8 +144,8 @@ export interface Run {
   /** The saved formulas and the table cells that are formulas rolled so far. */
   names: number;
   notes: DiceMessage[];
-  /** Saved formulas inside saved formulas, and table cells that are formulas. */
-  nameDepth: number;
+  /** The saved formulas that are being rolled, each one inside the one before, and the tables whose cell is a formula (`insideKey`). */
+  readonly inside: string[];
   /**
    * Set when a table was not loaded. Whatever the roll does after that, it does not finish:
    * not even a function that catches the error can make the roll go on.

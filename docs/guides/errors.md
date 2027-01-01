@@ -135,6 +135,7 @@ Every error of the engine, and of the notations of its author, has a code of its
 | `missingClose` | | A "(" was not closed. |
 | `missingBracket` | | A "[" was not closed. |
 | `missing` | `close` | Missing "`<close>`". |
+| `useInstead` | `char`, `pos`, `instead` | "`<char>`" does not fit at position `<pos>`. Write "`<instead>`" in its place. |
 | `usePower` | `pos` | Write ** for powers, not ^ (position `<pos>`). |
 | `tooLarge` | `number` | `<number>` is over the largest number allowed. |
 | `wholeDice` | | Use a whole number of dice. |
@@ -204,6 +205,7 @@ Every error of the engine, and of the notations of its author, has a code of its
 | --- | --- | --- |
 | `unknownName` | `name` | "`<name>`" is not a known name. |
 | `selfRef` | `name` | "`<name>`" is used inside itself. |
+| `namesTooDeep` | `name`, `max` | "`<name>`" is inside too many other names: at most `<max>` can be one inside the other. |
 | `savedFormula` | `name`, `message` | In the saved formula "`<name>`": and the message of the failure. |
 | `part` | `index`, `message` | Part `<index>`: and the message of the failure. Only for a [list of parts](editing-a-roll.md). |
 | `noTables` | | Tables cannot be used here. |

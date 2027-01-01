@@ -245,7 +245,7 @@ function joinTexts(pieces: readonly Piece[], before: (piece: Piece, isFirst: boo
 function readsInSum(text: string, settings: Settings): boolean {
   try {
     const sum = `${text}+1`;
-    return readMain(sum, settings.notation, settings).end === sum.length;
+    return readMain(sum, settings.notation, settings, false).end === sum.length;
   } catch (e) {
     if (e instanceof DiceError) return false;
     throw e;

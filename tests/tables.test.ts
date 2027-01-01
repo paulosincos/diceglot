@@ -371,10 +371,10 @@ test('the limit of names inside names is one for saved formulas and cells togeth
   assert.equal(chain(5, 5), '1');
   assert.equal(chain(0, 10), '1');
   assert.equal(chain(10, 0), '1');
-  assert.match(chain(6, 5), /is used inside itself/);
-  assert.match(chain(5, 6), /is used inside itself/);
-  assert.match(chain(0, 11), /is used inside itself/);
-  assert.match(chain(11, 0), /is used inside itself/);
+  assert.match(chain(6, 5), /is inside too many other names: at most 10/);
+  assert.match(chain(5, 6), /is inside too many other names: at most 10/);
+  assert.match(chain(0, 11), /is inside too many other names: at most 10/);
+  assert.match(chain(11, 0), /is inside too many other names: at most 10/);
 });
 
 // Text

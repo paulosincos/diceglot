@@ -7,7 +7,7 @@ const ON_PURPOSE = /^\s*(?:\\|#|\/\/)/;
 /** Only right after the formula: `x 2`, `adv`, `keep 3`. Farther on, they are words of a sentence. */
 const AT_START = /^\s*(?:[x×÷]\s*\d+|(?:adv|dis|advantage|disadvantage)(?![\p{L}\d])|(?:keep|drop)(?:\s+(?:the\s+)?(?:highest|lowest))?(?:\s+\d+)?(?![\p{L}\d]))/iu;
 /** In any place, after what the first group has: dice with their number, or an operator after a space with a number or a die after it. */
-const ANYWHERE = /(^|[^\p{L}\d])(\d+d(?:\d+|%)|[-+*/×÷]\s*(?:\d*d(?:\d+|%)|\d+))(?![\p{L}\d])/iu;
+const ANYWHERE = /(^|[^\p{L}\d])(\d+d(?:\d+|%)|[-+*/×÷%^]\s*(?:\d*d(?:\d+|%)|\d+))(?![\p{L}\d])/iu;
 
 /**
  * The notes about the free text that starts at `end` of `text`: one when it has a piece that looks like a roll, such as the

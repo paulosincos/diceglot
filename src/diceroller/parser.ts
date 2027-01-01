@@ -161,6 +161,7 @@ class FormulaReader {
       while (reader.peek() === ')') this.close();
       if (reader.done) break;
       const operator = OPERATORS.find(({ written }) => reader.startsWith(written));
+      // A parenthesis that is open hides what is wrong in it: the recorded errors say so (compromise C16, docs/compromises.md).
       if (!operator) throw this.isInside() ? new DiceError(message('missingClose')) : this.unexpected();
       const { op, strength, fromRight } = operator;
       // `2^3^2` is `2^(3^2)`: the first `^` keeps waiting.
@@ -477,6 +478,7 @@ export interface DiceRollerNotation extends Notation {
 
 /** Safeguard S63 (docs/safeguards.md): a default is a whole number from 1 to 1 000 000 000. A key that is `undefined` is not given. */
 function checkedDefaults(given: DicerollerDefaults): DicerollerDefaults {
+  if (typeof given !== 'object' || given === null || Array.isArray(given)) throw new TypeError('The defaults must be an object.');
   const defaults: DicerollerDefaults = {};
   for (const [name, value] of Object.entries(given) as [string, unknown][]) {
     if (name !== 'count' && name !== 'faces') throw new TypeError(`The defaults have an unknown key "${name}". The keys are: count, faces.`);

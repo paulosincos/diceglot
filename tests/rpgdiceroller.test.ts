@@ -141,7 +141,7 @@ test('a wrong formula says what is wrong and where', () => {
     ['1d6+', 'endsEarly'],
     ['(1d6', 'missingClose'],
     ['1d6)', 'unmatchedClose'],
-    ['()', 'unmatchedClose'],
+    ['()', 'unexpected'],
     ['{1d6', 'missing'],
     ['{1d6)', 'unexpected'],
     ['1d', 'missingFaces'],

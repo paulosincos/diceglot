@@ -110,7 +110,7 @@ A formula from a stranger could keep a computer busy, so every roll has limits. 
 | results in a list | 100 | `tooManyResults` |
 | size of the formula | 1,000 characters | `tooLong` |
 | expressions inside expressions, counting the signs | 100 | `tooDeep` |
-| names inside names, and table cells that are formulas | 10 | `selfRef` |
+| names inside names, and table cells that are formulas | 10 | `namesTooDeep`, or `selfRef` when one is inside itself |
 | saved formulas used in a roll, and table cells that are formulas | 1,000 | `tooManyNames` |
 | a written number | 1,000,000,000 | `tooLarge` |
 

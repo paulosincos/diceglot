@@ -48,7 +48,7 @@ test('names and nameDepth: lowered they refuse; names raised to 3000 lets 2 050 
     return name.startsWith('n') ? { formula: n > 0 ? `n${n - 1}` : '1', notation: 'plain' as const } : undefined;
   };
   assert.equal(failure('n5', { resolve: nested })?.code ?? 'none', 'none');
-  assert.equal(failure('n5', { resolve: nested, limits: { nameDepth: 3 } })?.code, 'selfRef');
+  assert.equal(failure('n5', { resolve: nested, limits: { nameDepth: 3 } })?.text, english('namesTooDeep', { name: 'n2', max: 3 }));
 });
 
 test('length: lowered in every notation, raised to 10000 for a chain of 2001 characters', () => {

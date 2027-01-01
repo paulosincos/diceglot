@@ -56,7 +56,7 @@ function readEntries(registry: string, problems: string[]): Entry[] {
  * and none above it. A new safeguard raises it in the same pull request; it
  * never goes down, because a removed safeguard keeps its entry (decision D58).
  */
-const CATALOG = 70;
+const CATALOG = 71;
 
 /** Every problem of a registry. Empty means the registry is sound. */
 function checkRegistry(registry: string, catalog: number, files: Files): string[] {

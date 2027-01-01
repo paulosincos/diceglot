@@ -15,7 +15,7 @@ import { rollInline } from './inline.ts';
 import { withPlan } from './outside.ts';
 import type { Outside } from './outside.ts';
 import { nodeValue, resultItems, valueOfItems } from './result.ts';
-import { rollSaved } from './saved.ts';
+import { insideKey, rollSaved, tooDeepIn } from './saved.ts';
 import { commentOf, lineOf, totalOf, totalsOf, valueText } from './summary.ts';
 import { rollSymbols } from './symbols.ts';
 import { rollTable } from './tables.ts';
@@ -218,7 +218,7 @@ function rollName(node: Extract<FormulaNode, { type: 'name' }>, scope: Scope, al
   // Safeguard S3 (docs/safeguards.md): count each use of a saved formula.
   // Safeguard S1 (docs/safeguards.md): a saved formula counts as a die, when the notation of the formula says so.
   const { limits } = run;
-  if (run.nameDepth >= limits.nameDepth) throw new DiceError(message('selfRef', { name: node.name }));
+  if (run.inside.length >= limits.nameDepth) throw tooDeepIn(run, 'name', node.name);
   if (++run.names > limits.names) throw new DiceError(message('tooManyNames', { max: limits.names }));
   // Where the rules say so, each saved formula used counts as one die.
   if (rules.countsSavedFormulas && ++run.rolled > limits.dice) throw new DiceError(message('tooManyDice', { max: limits.dice }));
@@ -235,7 +235,7 @@ function rollName(node: Extract<FormulaNode, { type: 'name' }>, scope: Scope, al
   for (const note of parsed.notes ?? []) addNote(run, message('savedFormula', { name: node.name, message: note }));
   // The text is read before the formula is rolled, so `texts` keeps the order the texts were first read.
   const text = traced ? textIndex(run, found.formula) : 0;
-  const saved = rollSaved(parsed, found.formula, node, scope, alone, level);
+  const saved = rollSaved(parsed, found.formula, node, scope, alone, level, insideKey('name', node.name));
   return { ...saved, trace: traced ? nameNode(node, saved, text, found.notation) : null, nodes: 1 + saved.nodes };
 }
 
@@ -380,7 +380,7 @@ export function evaluateFormula(formula: Formula, text: string, settings: Settin
     charged: new Set(),
     names: 0,
     notes: [...(formula.notes ?? [])],
-    nameDepth: 0,
+    inside: [],
     symbolNames: new Map(),
     symbolWords: [],
     notLoaded: null,
