@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.5.2
+
+2026-12-31
+
 - Fixed, only for a notation that reads a whole sum as one call of a function: a list of parts can be rolled, previewed, checked and edited again. Before, `{ text: '1d4' }` beside the part that `edit` gave for a `1d6` threw "A part reads in another way in the formula than alone. This is a defect of diceglot." Now the first parts that did not change keep their dice, and the rest is rolled (S66). The [guide](docs/guides/editing-a-roll.md#when-one-call-rolls-the-whole-sum) has the rules. Nothing changes for the notations of this package.
 
 ## 2.5.1
