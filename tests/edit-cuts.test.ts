@@ -21,6 +21,8 @@ interface Style {
   noParentheses?: boolean;
   /** Is there a `>` between two sums, after everything else? `closed` says that the notation tells the engine so. */
   compares?: 'closed' | 'silent';
+  /** Is the whole formula inside one call, which hides its sum? */
+  hides?: boolean;
   rules?: NotationRules;
   comment?: boolean;
 }
@@ -126,7 +128,8 @@ function notationOf(style: Style): Notation {
       const right = sum();
       return build.call({ name: 'over', args: [left, right].map((expr) => ({ expr, start: expr.start, end: expr.end })), start: left.start, end: right.end });
     };
-    const tree = comparison();
+    const inside = comparison();
+    const tree = style.hides ? build.call({ name: 'all', args: [{ expr: inside, start: inside.start, end: inside.end }], start: inside.start, end: inside.end }) : inside;
     const closed = style.compares === 'closed' ? tree.type === 'call' && text.includes(' > ') : undefined;
     skip();
     const end = at;
@@ -140,6 +143,7 @@ function notationOf(style: Style): Notation {
     read,
     rules: style.rules,
     functions: {
+      all: { args: { min: 1, max: 1 }, evaluate: ([x]) => x.number().value },
       whole: { args: { min: 2, max: 2 }, evaluate: ([a, b]) => { const [x, y] = [a.number(), b.number()]; return { items: [{ value: { kind: 'number', value: Math.floor(x.value / y.value) }, dice: [...x.item.dice, ...y.item.dice] }] }; } },
       over: { args: { min: 2, max: 2 }, evaluate: ([a, b]) => { const [x, y] = [a.number(), b.number()]; return { items: [{ value: { kind: 'number', value: x.item.dice.filter((die) => die.value > y.value).length }, dice: x.item.dice }] }; } },
     },
@@ -288,6 +292,22 @@ test('a part that takes nothing beside it is in parentheses in a list, and its d
   assert.equal(!placed.ok && placed.error.text, 'Part 2: ">" does not fit at position 5.');
   // With another part that takes no sign, the two are in parentheses.
   assert.equal(engineOf({ compares: 'closed', strictCount: true }).roll([{ text: '3d6 > 3' }, { text: '2d6>>3' }], { random: () => 0.99 }).formula, '(3d6 > 3)+(2d6>>3)');
+});
+
+test('the sign at the start of a closed formula is of its first term, and not of the whole formula', () => {
+  for (const hides of [false, true]) {
+    const engine = engineOf({ compares: 'closed', hides });
+    const first = engine.roll('-2+3d6 > 3', { random: random.sequence([0.9, 0.1, 0.9]) });
+    assert.equal(first.total, 2);
+    const parts = copy(engine.edit(first));
+    const again = engine.roll(parts, { random: NONE });
+    assert.deepEqual([again.total, again.dice.every((die) => die.reused)], [2, true], again.formula);
+    assert.equal(engine.roll([{ ...parts[0], op: '-' }], { random: NONE }).total, -2);
+    assert.equal(engine.roll([...parts, { text: '1d4' }], { random: () => 0.99 }).total, 6);
+    // The same for a text that a person writes.
+    assert.equal(engine.roll([{ text: ' -2+3d6 > 3' }], { random: () => 0.99 }).formula, '-2+3d6 > 3');
+    assert.equal(engine.roll([{ op: '-', text: '-2+3d6 > 3' }, { text: '1' }], { random: () => 0.99 }).formula, '-(-2+3d6 > 3)+1');
+  }
 });
 
 test('a part that is wrong alone is still the error, with its place', () => {
