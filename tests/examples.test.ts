@@ -173,8 +173,10 @@ test('Safeguard S38: a file that the page and the Worker do not share is found',
 
 test('Safeguard S55: the playground bundle uses dist/ through an alias, and the paths to src/ are only for the types', () => {
   const script = read('playground/build.mjs');
-  assert.match(script, /alias: \{ diceglot: dist, 'diceglot-roll20': source\('diceglot-roll20'\), 'diceglot-fvtt': source\('diceglot-fvtt'\), 'diceglot-avrae': source\('diceglot-avrae'\), 'diceglot-rollem': source\('diceglot-rollem'\), 'diceglot-narrative': source\('diceglot-narrative'\) \}/);
-  assert.match(script, /const dist = join\(root, 'dist', 'index\.js'\)/);
+  assert.match(script, /const alias = \{ diceglot: dist, 'diceglot-roll20': source\('diceglot-roll20'\), 'diceglot-fvtt': source\('diceglot-fvtt'\), 'diceglot-avrae': source\('diceglot-avrae'\), 'diceglot-rollem': source\('diceglot-rollem'\), 'diceglot-narrative': source\('diceglot-narrative'\) \}/);
+  assert.match(script, /const engine = resolve\(process\.argv\[3\] \?\? root\);\nconst dist = join\(engine, 'dist', 'index\.js'\)/);
+  assert.equal(script.match(/^ {2}alias,$/gm)?.length, 1, 'the page');
+  assert.match(script, /'try\.ts'\)\], outfile: file, bundle: true, format: 'esm', alias,/, 'the examples');
   const config = JSON.parse(read('playground/tsconfig.json').replace(/^\/\/.*$/gm, '')) as { compilerOptions: { paths: Record<string, string[]>; noEmit: boolean } };
   const external = (name: string): string[] => [`../node_modules/${name}/src/index.ts`];
   assert.deepEqual(config.compilerOptions.paths, { diceglot: ['../src/index.ts'], 'diceglot-roll20': external('diceglot-roll20'), 'diceglot-fvtt': external('diceglot-fvtt'), 'diceglot-avrae': external('diceglot-avrae'), 'diceglot-rollem': external('diceglot-rollem'), 'diceglot-narrative': external('diceglot-narrative') });

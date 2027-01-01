@@ -17,11 +17,12 @@ export interface Weight {
 
 const MODULES = 'node_modules/';
 
-/** A source file as its package calls it, so a copy in another folder is the same file. `dist/` is of this repository. */
+/** A source file as its package calls it, so a copy in another folder is the same file. `dist/` is the engine, here or in the folder of a release. */
 function nameOf(file: string): string {
   const at = file.lastIndexOf(MODULES);
   if (at >= 0) return file.slice(at + MODULES.length);
-  return file.startsWith('dist/') ? `diceglot/${file}` : file;
+  const engine = /(?:^|\/)(dist\/.*)$/.exec(file);
+  return engine ? `diceglot/${engine[1]}` : file;
 }
 
 /** Safeguard S38 (docs/safeguards.md): the build of the playground fails when something is `repeated`. */
