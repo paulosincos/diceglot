@@ -97,6 +97,7 @@ export function runCustom<U>(run: Run, step: CustomStep, arg: ModifierArg, host:
     get kept() {
       return host.alive().map(pieceOf);
     },
+    average: run.average,
     discard: (piece) => host.discard(unitOf(piece)),
     reroll: (piece) => {
       const unit = unitOf(piece);

@@ -78,7 +78,7 @@ The `FunctionContext` (`ctx`) has:
 - `fail(message)`: fails the formula with a text or a `DiceMessage`. It never returns;
 - `rollDie(faces)`: rolls one die with the random source of the roll. It counts in the limits, and it is a draw that a replay keeps;
 - `throwDice(faces)`: rolls dice together, one for each item of the list: how many faces it has, or the numbers on them. It gives the dice, as `RolledDie`. A die that is in no result of the function shows as dropped, and [dice from outside](dice-from-outside.md) are asked for in one group;
-- `average`: true when the roll is an average;
+- `average`: true when the roll is an average. `arg.roll()` gives averages then, but `rollDie` and `throwDice` still roll, so look at it before you use them ([below](#functions-and-modifiers-in-an-average));
 - `limits`: the limits of the roll ([Configuration](configuration.md#limits)).
 
 **Use `ctx.rollDie`, `ctx.throwDice` and `arg.roll()` for every random number.** A function that calls `Math.random` itself breaks seeds and replays ([Random numbers](random.md)).
@@ -170,6 +170,7 @@ What `apply` gets:
 
 - `arg.number` is the number written after the name, and `arg.test(value)` says whether a value meets the condition, with its target already rolled. Both are `null` when they were not written;
 - `dice.kept` lists the pieces that still count, and each has `value`, `min` and `max`;
+- `dice.average` is true when the roll is an average. Only a modifier with `average: true` runs in one;
 - `dice.discard(piece)` takes a piece out of the total, `dice.reroll(piece)` rolls it again, `dice.score(points)` changes the points of each die, and `dice.fail(message)` fails the formula. `reroll` and `score` do not work on a group.
 
 Rules:
@@ -177,6 +178,44 @@ Rules:
 - A modifier acts after keep and drop, and before successes are counted. Several act in the order they are written.
 - A name has only lower case letters, and it is not a sequence of modifiers of the notation: `khd` would change the meaning of `4d6khd1`. `top` and `skip` are fine. `modifiers` has only `add`: the modifiers of the notation never go out and are never replaced ([S57](../safeguards.md#s57-an-extension-never-changes-how-a-working-formula-reads)).
 - A modifier can only change the pieces of its own dice, and a piece that was discarded is not rolled again. The contract is checked while the roll goes on ([S59](../safeguards.md#s59-the-contract-of-the-extensions-is-checked)).
+
+## Functions and modifiers in an average
+
+With the `average` option, each die that the engine makes is worth the average of its faces, and nothing should be random. So:
+
+- A function that throws dice by itself gives their average, or fails with `noAverage`.
+- A modifier with `average: false` is skipped. One that counts dice has `average: true`, and fails with `noAverage`. To count the averages, or to skip the count, gives a number that means nothing.
+
+```ts
+import { configure, message, tryRoll } from 'diceglot';
+import type { DiceModifier, RollFunction } from 'diceglot';
+import { myNotation } from './my-notation.ts';
+
+// `fire(1d8)`: the same, and one more d6.
+const fire: RollFunction = {
+  args: { min: 1, max: 1 },
+  evaluate: ([damage], ctx) => damage.number().value + (ctx.average ? 3.5 : ctx.rollDie(6)),
+};
+
+// `4d6odd`: how many dice are odd.
+const odd: DiceModifier = {
+  takes: 'nothing',
+  required: false,
+  groups: false,
+  average: true,
+  apply(dice) {
+    if (dice.average) dice.fail(message('noAverage'));
+    dice.score((value) => value % 2);
+  },
+};
+
+configure({ notation: myNotation, average: true, functions: { add: { fire } }, modifiers: { add: { odd } } });
+
+const first = tryRoll('fire(1d8)');
+first.ok && first.total; // → 8
+const second = tryRoll('4d6odd');
+second.ok ? '' : second.error.code; // → 'noAverage'
+```
 
 ## What goes wrong
 

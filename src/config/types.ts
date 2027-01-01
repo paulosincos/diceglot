@@ -46,7 +46,10 @@ export interface ModifiersConfig {
 export interface DiceConfig {
   /** The notations that read the formulas; see `NotationChoice`. There is none by default: a roll with no notation is a `TypeError`. */
   notation?: NotationChoice;
-  /** Every die shows its average instead of being rolled. */
+  /**
+   * Every die is worth the average of its faces, and nothing is rolled. With keep, drop or explosions, the total is not the average
+   * of many rolls: `2d20kh1` gives 10.5, as `1d20` does.
+   */
   average?: boolean;
   /** Where the random numbers come from. `Math.random` when absent. */
   random?: RandomInput;

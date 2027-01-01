@@ -27,6 +27,10 @@
 - Fixed: `with` and `configure` read an `add` object again, so a function that was put in it after the last time is in the new engine. Before, it was in the `config` and not in the formulas.
 - For who writes a notation: `read` can give `notes`, messages for the person about a formula that still rolls, and they are in `outcome.notes`. `notesOfComment(text, end)` makes the one of a free text with a piece of a roll in it, with the new code `notRolled` (D96). The [guide](docs/guides/writing-a-notation.md) has the two.
 - Fixed: the error of `1d20 5` does not suggest Dice Roller any more, which reads it as one die of 205 faces.
+- Fixed: an average counts `min` and `max`, so it is never a number that the roll cannot give (D97). `1d6min5` gives 5.17, and before it gave 3.5.
+- Fixed: in a notation that ignores the count of successes in an average, a group with a count adds its dice too. Before, it counted the averages.
+- For who writes a modifier: `dice.average` says that the roll is an average, so a modifier that counts can fail with `noAverage`.
+- Docs: the [average](docs/notations/index.md#average) says what it ignores, and when it is not the average of many rolls. The guide of [extensions](docs/guides/extending.md#functions-and-modifiers-in-an-average) says what a function that throws dice does in one.
 - Docs: [Editing a roll](docs/guides/editing-a-roll.md) says what a die that is `out` does to the rest of its part, that a number of `thrownIds` is of one edit, and what a person can change in a list of parts.
 - Docs: the examples of [names and tables](docs/guides/names-and-tables.md) use a `Map`. With a plain object, a formula with the name `constructor` made `tryRoll` throw. **If your `resolve` or your `table` looks a name up in a plain object, change it.**
 

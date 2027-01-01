@@ -136,6 +136,33 @@ function clampStep(state: DiceState, { low, high }: StepOf<'clamp'>): void {
   }
 }
 
+/** The sum of the whole numbers from `from` to `to`; 0 when there are none. */
+const sumFrom = (from: number, to: number): number => (to < from ? 0 : ((from + to) * (to - from + 1)) / 2);
+
+/** The average of a die whose faces are never under `low` nor over `high`. */
+function averageWithin({ node, min, max }: DiceContext, low: number, high: number): number {
+  const within = (face: number): number => Math.min(Math.max(face, low), high);
+  if (node.faces.type === 'list') return node.faces.values.reduce((sum, face) => sum + within(face), 0) / node.faces.values.length;
+  // The faces that stay, and the ones that are worth one of the two ends. A limit may have a fraction.
+  const first = Math.min(Math.max(Math.ceil(low), min), max + 1);
+  const last = Math.max(Math.min(Math.floor(high), max), first - 1);
+  return ((first - min) * low + sumFrom(first, last) + (max - last) * high) / (max - min + 1);
+}
+
+/**
+ * A clamp in an average: the exact average of the die with its faces raised and lowered. Explosions and rerolls are ignored, as
+ * in the rest of an average. The faces of a die of digits are not in a row, so only its average is raised or lowered.
+ */
+function clampAverage(ctx: DiceContext, state: DiceState, step: StepOf<'clamp'>): void {
+  // The same order as in a roll: a low over the high gives the high.
+  const limit = (value: number): number => Math.min(Math.max(value, step.low ?? -Infinity), step.high ?? Infinity);
+  const { low, high } = state.clamp ?? { low: ctx.min, high: ctx.max };
+  const clamp = { low: limit(low), high: limit(high) };
+  state.clamp = clamp;
+  const average = ctx.node.faces.type === 'digits' ? null : averageWithin(ctx, clamp.low, clamp.high);
+  for (const die of state.dice) die.value = average ?? limit(die.value);
+}
+
 function matchStep(ctx: DiceContext, state: DiceState, step: StepOf<'match'>, alive: readonly Die[]): void {
   const match = { gives: step.gives, count: step.count, cond: step.target ? lateTarget(ctx, state, step.target) : null };
   state.match = match;
@@ -288,7 +315,7 @@ function countStep(ctx: DiceContext, state: DiceState, step: StepOf<'count'>, al
   for (const die of alive) markCount(die, some(hits, die.value), some(misses, die.value), step.onBoth);
 }
 
-/** Runs the steps of the die in order. An average draws nothing, so only `keep`, `drop`, the shown order of `s` and the external modifiers that ask for it still apply. */
+/** Runs the steps of the die in order. An average draws nothing, so only `keep`, `drop`, the clamp, the shown order of `s` and the external modifiers that ask for it still apply. */
 export function applySteps(ctx: DiceContext, state: DiceState): void {
   for (const step of ctx.node.steps) {
     // Safeguard S19 (docs/safeguards.md): a step goes over all the dice, and that is work too.
@@ -302,6 +329,8 @@ export function applySteps(ctx: DiceContext, state: DiceState): void {
       if (!ctx.average) matchStep(ctx, state, step, alive);
     } else if (step.type === 'custom') {
       if (!ctx.average || step.modifier.average) customStep(ctx, state, step);
+    } else if (step.type === 'clamp' && ctx.average) {
+      clampAverage(ctx, state, step);
     } else if (ctx.average) {
       continue; // the rest does not change an average
     } else if (step.type === 'sort') {

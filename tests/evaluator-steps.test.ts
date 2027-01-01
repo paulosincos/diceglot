@@ -274,9 +274,9 @@ test('max refuses what is not a number', () => {
   assert.throws(() => max.evaluate([arg(two), arg({ value: { kind: 'symbols' }, dice: [] })], ctx), (e) => e instanceof DiceError && e.detail.code === 'notNumber');
 });
 
-test('an average keeps and drops, and leaves the other steps out', () => {
+test('an average keeps, drops and clamps, and leaves the other steps out', () => {
   const average = { average: true } as DiceConfig;
-  assert.equal(roll(dice(4, 6, clamp(5, null)), [], average).total, 14);
+  assert.equal(roll(dice(4, 6, clamp(4, null)), [], average).total, 18);
   assert.equal(roll(dice(4, 6, explode(false, true), different(1000)), [], average).total, 14);
   assert.equal(roll(dice(4, 6, pick('kh3'), pick('dl2')), [], average).total, 7);
   fails(dice(4, 6, count([target('>', 3)])), [], 'noAverage', average);

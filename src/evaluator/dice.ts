@@ -359,7 +359,7 @@ export function rollDice(node: DiceNode, scope: Scope, level: number, traced: bo
   const ctx = contextOf(node, scope, quantity, min, max, level, side);
 
   const { dice, shownText } = drawDice(ctx, drawing, quantity);
-  const state: DiceState = { dice, shown: null, score: null, match: null, late: null };
+  const state: DiceState = { dice, shown: null, score: null, match: null, late: null, clamp: null };
   applySteps(ctx, state);
   if (!run.average) markCritical(node, state.dice, drawing);
   if (state.score !== null || state.match?.gives === 'matches') for (const die of state.dice) die.counted = true;
