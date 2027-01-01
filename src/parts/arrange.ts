@@ -265,15 +265,55 @@ function stay(dice: readonly { die: Loose; order: number }[], seats: readonly Se
   return left;
 }
 
-/** The dice that wait for a place, by type, each list in the order they were rolled. */
+/** Dice that came back to the queue: a heap, with the oldest one first. */
+class Heap {
+  readonly dice: Loose[] = [];
+
+  push(die: Loose): void {
+    const { dice } = this;
+    let at = dice.length;
+    while (at > 0) {
+      const above = (at - 1) >> 1;
+      if (byAge(dice[above], die) <= 0) break;
+      dice[at] = dice[above];
+      at = above;
+    }
+    dice[at] = die;
+  }
+
+  /** Takes the oldest one out. There has to be one. */
+  pop(): Loose {
+    const { dice } = this;
+    const oldest = dice[0];
+    const last = dice.pop() as Loose;
+    if (dice.length === 0) return oldest;
+    let at = 0;
+    for (;;) {
+      let below = 2 * at + 1;
+      if (below >= dice.length) break;
+      if (below + 1 < dice.length && byAge(dice[below + 1], dice[below]) < 0) below++;
+      if (byAge(last, dice[below]) <= 0) break;
+      dice[at] = dice[below];
+      at = below;
+    }
+    dice[at] = last;
+    return oldest;
+  }
+}
+
+/**
+ * The dice that wait for a place, by type, each list in the order they were rolled. The explosions that come back wait
+ * beside it, and the oldest die of the two goes first. Safeguard S19 (docs/safeguards.md): to put them in the list, one by
+ * one, would move the rest of it each time.
+ */
 class Queue {
-  private readonly lists = new Map<string, { dice: Loose[]; at: number }>();
+  private readonly lists = new Map<string, { dice: Loose[]; at: number; back: Heap }>();
 
   constructor(dice: readonly Loose[]) {
     for (const die of [...dice].sort(byAge)) {
       const list = this.lists.get(die.type);
       if (list) list.dice.push(die);
-      else this.lists.set(die.type, { dice: [die], at: 0 });
+      else this.lists.set(die.type, { dice: [die], at: 0, back: new Heap() });
     }
   }
 
@@ -281,18 +321,18 @@ class Queue {
   fill(seats: readonly Seat[]): void {
     for (const seat of seats) {
       const list = seat.die === null ? this.lists.get(seat.term.type) : undefined;
-      if (!list || list.at >= list.dice.length) continue;
-      for (const die of sit(seat, list.dice[list.at++])) {
-        // Back in the queue, in the order of the roll.
-        let to = list.at;
-        while (to < list.dice.length && byAge(list.dice[to], die) < 0) to++;
-        list.dice.splice(to, 0, die);
-      }
+      if (!list) continue;
+      const { dice, back } = list;
+      const waits = list.at < dice.length;
+      if (!waits && back.dice.length === 0) continue;
+      const die = waits && (back.dice.length === 0 || byAge(dice[list.at], back.dice[0]) < 0) ? dice[list.at++] : back.pop();
+      for (const made of sit(seat, die)) back.push(made);
     }
   }
 
+  /** The ones with no place, in no order. */
   get rest(): Loose[] {
-    return flat([...this.lists.values()].map(({ dice, at }) => dice.slice(at)));
+    return flat([...this.lists.values()].map(({ dice, at, back }) => [...dice.slice(at), ...back.dice]));
   }
 }
 

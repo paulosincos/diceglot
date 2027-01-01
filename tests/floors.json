@@ -176,6 +176,11 @@
       "branches": 99.1,
       "functions": 100
     },
+    "src/parts/outcome.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
     "src/parts/read.ts": {
       "lines": 100,
       "branches": 97.6,
