@@ -103,7 +103,7 @@ engine.config.average; // → undefined
 | `average`, `random`, `rollDice`, `table`, `symbolName`, `detail` | Wins when it is set. `undefined` (and, for `random`, `null`) is not set; to clear one, use `mode: 'replace'`. |
 | `limits` | Key by key, with the same rule. |
 | `resolve` | Chained: the upper one first, and the lower one when it gives `undefined`. A call can know one name and the instance another in the same formula. |
-| `functions` | Layer by layer: `builtIns` starts again from the functions of the package (`true`) or from none (`false`); then `remove` takes names out; then `add` puts functions in, replacing a name that is there. A name in `remove` that is not there throws an `Error`. |
+| `functions` | Layer by layer: `builtIns` starts again from the functions of the package (`true`) or from none (`false`); then `remove` takes names out; then `add` puts functions in, replacing a name that is there. A name in `remove` that is not there throws an `Error`. In a call, the same `add` object is read once: to change it, give another one. |
 | `modifiers` | `add` is merged by name, and the upper layer replaces a name that is there. The modifiers of the notation are always there. |
 
 `mode: 'replace'` (in `configure`, `with` or a call) uses the layer alone, over the defaults of the package. The notations of the layers below leave too, so the layer has to bring its own. `mode: 'merge'` is the default.

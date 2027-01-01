@@ -52,6 +52,7 @@ export function chooseNotation(below: Notations, given: NotationChoice): Notatio
 
 /** The same, as a config keeps it: a value that gives these notations again. */
 export function asChoice({ notations, notation }: Notations): NotationChoice {
-  if (notation === 'auto') return Object.freeze(['auto' as const, ...notations]);
+  // A list with no notation is a mistake in a config, and the word alone is not: the notations may come in a layer above.
+  if (notation === 'auto') return notations.length === 0 ? 'auto' : Object.freeze(['auto' as const, ...notations]);
   return notations.length === 1 ? notations[0] : Object.freeze([...notations]);
 }
