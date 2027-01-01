@@ -31,6 +31,9 @@ export interface State {
   limits: Partial<Limits>;
 }
 
+/** The largest count and the largest faces that a die of Dice Roller takes when it has none (S63). */
+const MAX_DEFAULT = 1_000_000_000;
+
 export const DEFAULT_STATE: Readonly<State> = {
   formula: '4d6kh3',
   notation: 'roll20',
@@ -59,7 +62,8 @@ export function isDraws(source: Source): source is readonly number[] {
 
 /** A seed of digits is a whole number, anything else is a text. `random.seeded` takes both. */
 export function parseSeed(text: string): number | string {
-  const trimmed = text.trim();
+  // Half of a character of two halves has no UTF-8, so the link could not be written: it becomes the mark of an unknown character.
+  const trimmed = new TextDecoder().decode(new TextEncoder().encode(text.trim()));
   const number = Number(trimmed);
   return /^-?\d+$/.test(trimmed) && Number.isSafeInteger(number) ? number : trimmed;
 }
@@ -67,6 +71,29 @@ export function parseSeed(text: string): number | string {
 /** The seed of the next roll: the fixed one when the field has text, else a new one from `draw`. */
 export function seedFor(state: State, draw: () => number): number | string {
   return state.fixedSeed.trim() === '' ? draw() : parseSeed(state.fixedSeed);
+}
+
+/** What is wrong in the options of the screen, in words, or an empty text. A roll with a wrong option would only say it in the words of a program. */
+export function optionsProblem(state: State, max: Limits): string {
+  const isWrong = (value: number | undefined, most: number): boolean => value !== undefined && !(Number.isInteger(value) && value >= 1 && value <= most);
+  for (const key of Object.keys(max) as (keyof Limits)[]) {
+    if (isWrong(state.limits[key], max[key])) return `The limit ${key} must be a whole number from 1 to ${max[key]}.`;
+  }
+  if (state.notation !== 'obsidiandiceroller') return '';
+  for (const [key, name] of [['count', 'Count'], ['faces', 'Faces']] as const) {
+    if (isWrong(state.dicerollerDefaults[key], MAX_DEFAULT)) return `${name}, in the Dice Roller defaults, must be a whole number from 1 to ${MAX_DEFAULT}.`;
+  }
+  return '';
+}
+
+/**
+ * What an example writes in the Names or the Tables area. `mine` is the text that the last example wrote there: anything else is of the
+ * person, and it stays when the example has none of its own. `lost` is the text of the person that the one of the example takes the place of.
+ */
+export function areaOf(now: string, mine: string, wanted = ''): { text: string; lost: string | null } {
+  const ofPerson = now.trim() !== '' && now !== mine;
+  if (wanted === '') return { text: ofPerson ? now : '', lost: null };
+  return { text: wanted, lost: ofPerson && now !== wanted ? now : null };
 }
 
 /** The limits of `limits` that differ from `defaults`. */
@@ -126,6 +153,11 @@ export function encodeHash(state: State, source: Source, version: string, defaul
   if (state.names !== '') parts.push(`names=${toBase64Url(state.names)}`);
   if (state.tables !== '') parts.push(`tables=${toBase64Url(state.tables)}`);
   return parts.join('&');
+}
+
+/** Can this page open the hash, with its `#`? (S53) */
+export function isOpenable(hash: string): boolean {
+  return hash.length - 1 <= MAX_HASH_CHARS;
 }
 
 /** What a hash says. */
@@ -227,8 +259,8 @@ export const HISTORY_MAX = 10;
 
 export interface HistoryEntry {
   text: string;
-  /** The hash of the link that repeats the roll, with its `#`. */
-  hash: string;
+  /** The hash of the link that repeats the roll, with its `#`. Null when it is too long to be opened (S53). */
+  hash: string | null;
 }
 
 /** The history with a new roll in front. The oldest leave when there are more than `HISTORY_MAX`. */

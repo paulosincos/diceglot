@@ -66,22 +66,30 @@ export function isChanged(rows: readonly Row[]): boolean {
 /** Where a die of the preview is in the first roll: the line and the place in it. Null for a new die. */
 export type DiePlace = { row: number; index: number } | null;
 
-const sameList = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((value, i) => value === b[i]);
-const sameDie = (a: PartDie, b: PreviewDie): boolean => a.die === b.die && sameList(a.rolls, b.rolls) && sameList(a.thrownIds, b.thrownIds);
+const keyOf = ({ die, rolls, thrownIds }: PartDie | PreviewDie): string => JSON.stringify([die, rolls, thrownIds]);
 
 /**
  * Finds each die of the preview in the first roll, so a click knows which one it takes out. A narrative die has no
- * number, so two dice of a kind with the same face take turns: the ones that are out go with the discarded.
+ * number, so two dice of a kind with the same face take turns: the ones that are out go with the discarded. It looks at each die
+ * once: this runs on the page, where the time limit of the Worker does not hold, and a roll can have 10 000 dice.
  */
 export function placesOf(rows: readonly Row[], preview: readonly PartPreview[]): DiePlace[][] {
-  const used = rows.map(() => new Set<number>());
+  /** The places of the dice that are alike, by line, in order, and how many of them were given. */
+  const alike = rows.map(({ part, out }) => {
+    const places = new Map<string, { list: number[]; given: number }>();
+    (part?.dice ?? []).forEach((own, i) => {
+      const key = `${out.has(i)} ${keyOf(own)}`;
+      const known = places.get(key);
+      if (known) known.list.push(i);
+      else places.set(key, { list: [i], given: 0 });
+    });
+    return places;
+  });
   const find = (die: PreviewDie, wantOut: boolean): DiePlace => {
     if (die.from === null) return null;
-    const row = rows[die.from];
-    const index = (row?.part?.dice ?? []).findIndex((own, i) => !used[die.from!].has(i) && row.out.has(i) === wantOut && sameDie(own, die));
-    if (index < 0) return null;
-    used[die.from].add(index);
-    return { row: die.from, index };
+    const known = alike[die.from]?.get(`${wantOut} ${keyOf(die)}`);
+    if (!known || known.given === known.list.length) return null;
+    return { row: die.from, index: known.list[known.given++] };
   };
   return preview.map(({ dice }) => dice.map((die) => (die.state === 'discarded' ? (find(die, true) ?? find(die, false)) : find(die, false))));
 }
@@ -119,6 +127,11 @@ export function fateOf(die: PreviewDie, row: number, isOut: boolean): string {
     case 'discarded':
       return isOut ? 'taken out' : 'is discarded';
   }
+}
+
+/** Why a die that fell cannot be taken out, or an empty text: it has no place of its own in the first roll when it was an explosion of another die. */
+export function whyFixed(die: PreviewDie, place: DiePlace): string {
+  return place === null && die.from !== null && die.state !== 'discarded' ? 'It is an explosion of another die, and leaves only with that one.' : '';
 }
 
 const count = (amount: number, one: string, many: string): string => `${amount} ${amount === 1 ? one : many}`;

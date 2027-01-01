@@ -6,7 +6,7 @@
 // Safeguard S54 (docs/safeguards.md): the preview waits for a pause in the typing (`pause`).
 // Safeguard S60 (docs/safeguards.md): every text is put in with `textContent` or `value` (see render.ts).
 import type { DiceMessage, PartPreview, PreviewDie, Redistribute, RollPart } from 'diceglot';
-import { faceOf, fateOf, isChanged, limitDice, MAX_PARTS, moveRow, newRow, partsOf, placesOf, rowsOf, summaryOf } from './edit.ts';
+import { faceOf, fateOf, isChanged, limitDice, MAX_PARTS, moveRow, newRow, partsOf, placesOf, rowsOf, summaryOf, whyFixed } from './edit.ts';
 import type { DiePlace, Row } from './edit.ts';
 import { button, el } from './render.ts';
 import { CHECK_PAUSE_MS, pause } from './state.ts';
@@ -134,8 +134,9 @@ export function renderEditor(body: HTMLElement, parts: readonly RollPart[], narr
     // A die that has no place cannot be taken out: it is not in the roll. One that was taken out can come back.
     if (place === null || (die.state === 'discarded' && !isOut)) {
       const node = el('span', undefined, `chip ${die.state}`);
-      node.append(...parts, spoken(name));
-      node.title = fate;
+      const why = whyFixed(die, place);
+      node.append(...parts, spoken(why === '' ? name : `${name}. ${why}`));
+      node.title = why === '' ? fate : `${fate}. ${why}`;
       return node;
     }
     const node = button('', () => {
