@@ -145,3 +145,11 @@ A limit of a notation that is in another package is in the documentation of that
 - **What we did:** the comma is not in the list of the hints, in any notation.
 - **To change it:** a decision in that package that lets this one case have another code. Then the comma is one more entry in the list.
 - **Status:** open
+
+### C18. The code `unknownCondition` is never given
+
+- **We wanted:** a list of codes where each one is of an error that exists.
+- **What stopped it:** to take a code out is a major version (`docs/versioning.md`), because a program may translate it.
+- **What we did:** `unknownCondition` stays in the list and in [the guide of the errors](guides/errors.md). No notation of the package, and none of the five in packages of their own, gives it.
+- **To change it:** take it out in the next major version.
+- **Status:** open
