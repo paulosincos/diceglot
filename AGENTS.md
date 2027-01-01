@@ -7,6 +7,7 @@ Rules for coding agents, and a short version of them for people. [CONTRIBUTING.m
 - `src/`: the engine, and the notations that stay in this package. Other notations are in packages of their own.
 - `docs/`: the documentation, which goes to npm with the package. The code blocks in it are run by the tests.
 - `docs/decisions.md` (`D<n>`) and `docs/safeguards.md` (`S<n>`): why things are as they are.
+- `docs/compromises.md` (`C<n>`): the decisions that a limit held back, to look at again.
 - `etc/diceglot.api.md`: the report of the public API, written by `npm run build`.
 - `tests/fixtures/`: recorded results that each notation has to match. The files in `tests/frozen.json` do not change.
 
@@ -24,6 +25,7 @@ Node 22.18 or later, and `npm ci`.
 - **Safeguards:** a decision that limits something for security, stability, performance, memory, parity or compatibility is a safeguard (D50). Each one is listed in `docs/safeguards.md` and marked with a `Safeguard S<n>` comment in the code. Never loosen or remove one on the way to something else, not even to make a test pass or to fit a budget. Changing one is a decision of its own that cites its id.
 - **Decisions:** the ids are never reused. Changing a decision is a new one that names the old id.
 - When a test of parity or a frozen file is in the way, the change is what is wrong, until a decision says otherwise.
+- **Compromises:** when a frozen file, parity, a safeguard or compatibility limits a decision or stops a fix, add an entry to `docs/compromises.md` in the same pull request (D91). The one of a notation in another package goes in the docs of that package.
 
 ## The public API
 
