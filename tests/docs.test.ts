@@ -18,7 +18,7 @@ import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as diceglot from '../src/index.ts';
 
-const { configure } = diceglot;
+const { configure, getConfig } = diceglot;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const INDEX_URL = pathToFileURL(join(ROOT, 'src', 'index.ts')).href;
@@ -107,6 +107,9 @@ test.after(() => rmSync(scratch, { recursive: true, force: true }));
 // It reads with the source of the package too, so there is one copy of it.
 writeFileSync(join(scratch, 'my-notation.ts'), MY_NOTATION.replace(/from 'diceglot'/g, `from '${INDEX_URL}'`));
 
+// The config of the other tests, which comes back after each block.
+const before = getConfig();
+
 codeBlocks.forEach((b, index) => {
   const name = `${b.file}:${b.line} runs`;
   if (b.noRun) return test(name, { skip: 'marked no-run' }, () => {});
@@ -120,7 +123,7 @@ codeBlocks.forEach((b, index) => {
       const text = error instanceof Error ? error.message : String(error);
       assert.fail(`${where(b)}: the block failed: ${text}`);
     } finally {
-      configure({}, { mode: 'replace' });
+      configure(before, { mode: 'replace' });
     }
   });
 });

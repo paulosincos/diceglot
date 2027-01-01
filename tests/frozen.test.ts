@@ -26,6 +26,6 @@ test('every fixture and every parity test is frozen', () => {
     .filter((file) => file.endsWith('.json'))
     .map((file) => `tests/fixtures/${file.replaceAll('\\', '/')}`);
   const tests = readdirSync(new URL('tests/', ROOT)).filter((file) => /^(parity-.*|frozen)\.test\.ts$/.test(file)).map((file) => `tests/${file}`);
-  assert.deepEqual([fixtures.length, tests.length], [5, 5]);
+  assert.deepEqual([fixtures.length, tests.length], [6, 6]);
   assert.deepEqual([...fixtures, ...tests].sort(), Object.keys(frozen).sort());
 });

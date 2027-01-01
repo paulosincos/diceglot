@@ -63,8 +63,8 @@ A limit of a notation that is in another package is in the documentation of that
 - **We wanted:** recorded rolls whose first number goes over the whole range.
 - **What stopped it:** the files of parity are frozen (S11), and the seeds in them give first numbers that are close to each other: in 1 298 of the rolls, the first d6 is always a 2.
 - **What we did:** the files stay as they are, so a mistake that shows only with a high first die would pass these tests.
-- **To change it:** a new file with better seeds, beside this one, changes nothing that is frozen.
-- **Status:** open
+- **To change it:** a new file with better seeds, beside this one, changes nothing that is frozen. D109 did it: `recorded-more.json`.
+- **Status:** settled in D109
 
 ### C8. The error of another copy of diceglot, inside a function
 

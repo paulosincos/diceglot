@@ -46,9 +46,15 @@ test('a sign keeps a count of successes a single value, and dice with a sign are
   assert.equal(failed('each(-2d6)'), 'notParts');
 });
 
-test('the Dice Roller notation never gives -0', () => {
-  const { value } = rolled('(0-1)*0', { notation: 'obsidiandiceroller' });
-  assert.ok(value.kind === 'number' && Object.is(value.value, 0));
+test('no notation gives -0, in any operation that could', () => {
+  for (const notation of ['obsidiandiceroller', 'rpgdiceroller', 'plain']) {
+    // The Dice Roller notation has no functions.
+    const functions = notation === 'obsidiandiceroller' ? [] : ['round(0-0.2)', 'ceil(0-0.5)'];
+    for (const formula of ['(0-1)*0', '0*(0-1)', '0/(0-1)', '(0-1d6)*0', ...functions]) {
+      const { value } = rolled(formula, { notation, random: () => 0 });
+      assert.ok(value.kind === 'number' && Object.is(value.value, 0), `${notation}: ${formula}`);
+    }
+  }
 });
 
 test('the Dice Roller notation shows a saved formula without the spaces around it', () => {

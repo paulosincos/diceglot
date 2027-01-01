@@ -14,6 +14,7 @@ import { evaluateFormula } from '../src/evaluator/index.ts';
 import type { DiceConfig, DieRequest, Outcome } from './all.ts';
 import { readersOf, rulesOf } from '../src/readers.ts';
 import { rpgdiceroller } from '../src/rpgdiceroller/parser.ts';
+import { numbers } from './formulas.ts';
 import { faces, ranged, script, unnumbered } from './helpers.ts';
 
 const at = { start: 0, end: 0 };
@@ -292,16 +293,10 @@ const MIXED: [string, FormulaNode][] = [
   ['functions', call('max', dice(3, 6, different(1000)), call('pow', dice(1, 4, clamp(2, null)), num(2)))],
 ];
 
-/** A small generator with a seed, so a failure can be repeated. */
-function generator(seed: number): () => number {
-  let state = seed;
-  return () => (state = (state * 48271) % 2147483647) / 2147483647;
-}
-
 test('the draws of a roll give the same roll again', () => {
   for (const [name, node] of MIXED) {
     for (let seed = 1; seed <= 40; seed++) {
-      const first = roll(node, [], { random: generator(seed) });
+      const first = roll(node, [], { random: numbers(seed) });
       assert.deepEqual(roll(node, [...first.draws]), first, `${name}, seed ${seed}`);
     }
   }
@@ -311,7 +306,7 @@ test('dice from outside give the same as the engine with the same faces', () => 
   let asked = 0;
   for (const [name, node] of MIXED) {
     for (let seed = 1; seed <= 40; seed++) {
-      const next = generator(seed);
+      const next = numbers(seed);
       const rollDice = (wants: readonly DieRequest[]): number[] => {
         asked += wants.length;
         return wants.map(({ sides }) => 1 + Math.floor(next() * sides));

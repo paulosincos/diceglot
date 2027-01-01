@@ -110,16 +110,14 @@ test('with the ceilings, a long chain inside two repeats stops in under 2 second
   assert.ok('error' in result && (result.error.code === 'tooManySteps' || result.error.code === 'tooMuchOutput'), JSON.stringify('error' in result ? result.error.code : 'worked'));
 });
 
-test('3000 different saved formulas of 10 000 characters stop with tooManySteps in under 2 seconds', () => {
+test('1000 different saved formulas of 10 000 characters stop with tooManySteps in under 2 seconds', () => {
   const started = Date.now();
   const resolve = (name: string) => {
     const n = Number(name.slice(1));
     return name.startsWith('s') && Number.isInteger(n) ? { formula: `${chain(4990)}+${n}`, notation: 'plain' as const } : undefined;
   };
-  const names = Array.from({ length: 3000 }, (_, i) => `s${i}`).join('+');
   // The formula that names them has to fit in `length` too.
   const formula = Array.from({ length: 1000 }, (_, i) => `s${i}`).join('+');
-  void names;
   const result = createEngine({ random: zero, resolve, limits: { names: 3000, length: 10_000 } }).tryRoll(formula);
   assert.ok(Date.now() - started < 2000);
   assert.ok('error' in result && result.error.code === 'tooManySteps', JSON.stringify(result).slice(0, 200));

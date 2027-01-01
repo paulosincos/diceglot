@@ -308,7 +308,7 @@ test('the keep and drop of a group is not quadratic: four times the dice go over
   assert.ok(times < 5, `${times.toFixed(1)} times the items`);
 });
 
-test('an overflow of the stack inside a callback of the program reaches the caller as it is, and one inside the package is tooDeep', () => {
+test('an overflow of the stack inside a callback of the program reaches the caller as it is', () => {
   const error = new RangeError('Maximum call stack size exceeded');
   assert.throws(
     () =>

@@ -44,14 +44,14 @@ const node = (formula: string): unknown => parse(formula, BUILT_IN).node;
 // What is a roll and what is a table
 
 test('a formula with a table in it reads it as a table, and a formula with a roll as a roll', () => {
-  for (const formula of ['[[Armas]]', '[[5]]', '[[2026-12-16]]', '[[10/12]]', '[[dex]]', '[[Armas + Escudos]]', '[[Note#Heading]]', '[[1d6|1]]']) {
+  for (const formula of ['[[Items]]', '[[5]]', '[[2026-12-16]]', '[[10/12]]', '[[dex]]', '[[Items + Escudos]]', '[[Note#Heading]]', '[[1d6|1]]']) {
     assert.equal((node(formula) as { type: string }).type, 'table', formula);
   }
   for (const formula of ['[[2d6]]', '[[5+3]]', '[[ 3d6>[[1+3]] ]]']) {
     assert.equal((node(formula) as { type: string }).type, 'inline', formula);
   }
   const asked: string[] = [];
-  for (const [formula, target] of [['[[5]]', '5'], ['[[2026-12-16]]', '2026-12-16'], ['[[10/12]]', '10/12'], ['[[dex]]', 'dex'], ['[[Armas + Escudos]]', 'Armas + Escudos'], ['[[1d6|1]]', '1d6']]) {
+  for (const [formula, target] of [['[[5]]', '5'], ['[[2026-12-16]]', '2026-12-16'], ['[[10/12]]', '10/12'], ['[[dex]]', 'dex'], ['[[Items + Escudos]]', 'Items + Escudos'], ['[[1d6|1]]', '1d6']]) {
     asked.length = 0;
     rollFormula(formula, { random: script([0]), table: tables(asked), resolve: fields });
     assert.deepEqual(asked, [target], formula);
@@ -87,7 +87,7 @@ test('the spaces and the brackets around the formula inside do not matter', () =
 test('a label inside stays, and a label that is not closed with a table is still a label', () => {
   const outcome = rollFormula('[[1d6[fire]]]', { random: script(faces(6, 4)) });
   assert.equal(outcome.breakdown, '([4][fire])');
-  for (const formula of ['[[fogo] 1d6', '1d6 [[fogo]', '[[fogo]1d6', '1d6[[fogo]']) assert.equal(total(formula, script(faces(6, 2))), 2, formula);
+  for (const formula of ['[[fire] 1d6', '1d6 [[fire]', '[[fire]1d6', '1d6[[fire]']) assert.equal(total(formula, script(faces(6, 2))), 2, formula);
 });
 
 // What it is worth
@@ -142,8 +142,8 @@ test('the average applies inside it', () => {
 
 test('a table inside an inline roll is a table, and a cell that is a roll is a number', () => {
   const asked: string[] = [];
-  assert.equal(failure('[[ [[Armas]] + 1 ]]', { random: script([0]), table: tables(asked) }).code, 'notNumber');
-  assert.deepEqual(asked, ['Armas']);
+  assert.equal(failure('[[ [[Items]] + 1 ]]', { random: script([0]), table: tables(asked) }).code, 'notNumber');
+  assert.deepEqual(asked, ['Items']);
   assert.equal(total('[[ [[5]] + 1 ]]', script([0]), { table: tables() }), 6);
 });
 
