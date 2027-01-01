@@ -661,13 +661,13 @@ Rules:
 ### S55. The playground and the CLI run on the built package
 
 - **Kind:** compatibility
-- **Rule:** The examples and the playground import `diceglot` by its name and run on the built package in `dist/`, never on `src/`. The notations of other packages that the playground offers are built from their source, with that same copy of `diceglot`. `paths` that point `diceglot` to `../src/index.ts` are only in `examples/tsconfig.json`, `playground/tsconfig.json` and `tests/tsconfig.json`, and only for the type check.
+- **Rule:** The examples and the playground import `diceglot` by its name and run on the built package in `dist/`, never on `src/`. In the root of the site, it is the `dist/` of the newest release (D114). The notations of other packages that the playground offers are built from their source, with that same copy of `diceglot`. `paths` that point `diceglot` to `../src/index.ts` are only in `examples/tsconfig.json`, `playground/tsconfig.json` and `tests/tsconfig.json`, and only for the type check.
 - **Why:** The demo has to test what goes to npm, not the source. It also has to fail, in the same way as a user, when the package is not built or its `exports` are wrong.
 - **Evidence:** `node examples/cli/main.ts` resolves `diceglot` through the `exports` of the package (self reference) and, without `dist/`, stops with the message "Run `npm run build` first" (2026-12-21).
 - **Where:** `examples/cli/main.ts`, `examples/my-notation/my-notation.ts`, `examples/tsconfig.json`, `playground/build.mjs`, `playground/tsconfig.json`, `tests/tsconfig.json`
 - **Guarded by:** `tests/examples.test.ts` "Safeguard S55: the CLI imports the package by name and never reads src/"; `tests/examples.test.ts` "the CLI rolls with a seed and prints the text"; `tests/examples.test.ts` "the tests of the example notation pass on the built package"; `tests/examples.test.ts` "Safeguard S55: the playground bundle uses dist/ through an alias, and the paths to src/ are only for the types"
 - **Changing it:** A decision that names S55. Check that `npm run check` and `npm run lint` still work in a clone that has not been built (D41).
-- **Decisions:** D41, D92
+- **Decisions:** D41, D92, D114
 - **Status:** active
 
 ### S56. The registry of safeguards is checked

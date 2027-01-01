@@ -2,7 +2,8 @@ name: Pages
 
 # The playground on GitHub Pages:
 # - `/next/` is the main branch;
-# - the root is the newest released version that has the playground (see scripts/pages-tag.mjs);
+# - the root is the playground of the main branch too, with the engine of the newest release (see
+#   scripts/pages-root.mjs and scripts/pages-tag.mjs), so the site needs no release to change;
 # - `/api/` and `/next/api/` are for the API reference.
 on:
   push:
@@ -22,17 +23,12 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
-# The build and the deploy are two jobs because an artifact can be missing from the list for some
-# seconds after its upload, and the deploy then finds nothing. A job of its own starts later, and
-# "Re-run failed jobs" repeats only the deploy: to upload again in the same run gives two artifacts
-# with the same name, which also fails. See https://github.com/actions/deploy-pages/issues/451.
+# The build and the deploy are two jobs, so "Re-run failed jobs" can repeat only the deploy.
 jobs:
-  # Not for the push of `chore: release <version>`. GitHub Pages knows a deploy by its commit, and the release is
-  # of the same commit: after the one of the push, the one of the release says "success" and changes nothing, and the
-  # root stays on the version before (seen in 2.6.0). The release builds `/next/` too, a little later.
   build:
-    if: "github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'chore: release ')"
     runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact_id }}
     steps:
       # The main branch, with every tag. On a `release` event the default checkout is the tag, and
       # `/next/` would be made from the tag.
@@ -52,20 +48,16 @@ jobs:
           npm run playground:build -- site/next
           npm run --if-present docs:api -- site/next/api
 
-      - name: Build the root from the newest released version
+      - name: Build the root, with the engine of the newest release
         run: |
           tag="$(node scripts/pages-tag.mjs)"
           if [ -n "$tag" ]; then
-            echo "The root shows $tag."
+            echo "The root has the engine of $tag."
             git worktree add site-src "$tag"
+            (cd site-src && npm ci && npm run build)
             # Built in its own folder: the build of a folder deletes what was in it, and `site/next` is in `site/`.
-            (
-              cd site-src
-              npm ci
-              npm run build
-              npm run playground:build -- ../site-root
-              npm run --if-present docs:api -- ../site-root/api
-            )
+            node scripts/pages-root.mjs site-src site-root
+            (cd site-src && npm run --if-present docs:api -- ../site-root/api)
             # A version without `docs:api` has no reference of its own: its `/api/` goes to the one of `/next/`.
             if [ ! -d site-root/api ]; then
               mkdir -p site-root/api
@@ -77,7 +69,8 @@ jobs:
             printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=./next/"><a href="./next/">Playground</a>' > site/index.html
           fi
 
-      - uses: actions/upload-pages-artifact@v5
+      - id: upload
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
@@ -86,16 +79,15 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      # The second try comes first: a first try that failed late can have an address too.
-      url: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          sparse-checkout: scripts
+      # Not `actions/deploy-pages`: it names the deploy by the commit, and a second one of the same commit does nothing (D115).
       - id: deployment
-        uses: actions/deploy-pages@v5
-        continue-on-error: true
-      # One more try, for when the artifact is still not in the list. If this one fails, the job fails.
-      - name: Wait before the second try
-        if: steps.deployment.outcome == 'failure'
-        run: sleep 30
-      - id: retry
-        if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v5
+        run: node scripts/pages-deploy.mjs
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact }}
+          GITHUB_TOKEN: ${{ github.token }}

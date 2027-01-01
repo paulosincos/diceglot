@@ -1,7 +1,9 @@
 // Builds the playground into a folder (default `site/next`): the page, its style, and the JavaScript of the
 // page and of the Worker. Run `npm run build` first: the bundle uses the built package, `dist/index.js`.
 //
-//   node playground/build.mjs [folder]
+//   node playground/build.mjs [folder] [folder of the engine]
+//
+// The engine is the one of this repository. The root of the site gives the folder of a release (scripts/pages-root.mjs).
 //
 // Safeguard S55 (docs/safeguards.md): `diceglot` is an `alias` to `dist/index.js`, so the page tests what goes
 // to npm. The `paths` of `tsconfig.json` is only for the type check. The notations of other packages are built from
@@ -10,14 +12,18 @@
 // Safeguard S39 (docs/safeguards.md): the page asks for nothing outside its own folder.
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { weigh } from './weight.ts';
 
 const root = resolve(import.meta.dirname, '..');
-const dist = join(root, 'dist', 'index.js');
+const engine = resolve(process.argv[3] ?? root);
+const dist = join(engine, 'dist', 'index.js');
 const source = (name) => join(root, 'node_modules', name, 'src', 'index.ts');
 const out = resolve(process.argv[2] ?? join(root, 'site', 'next'));
+const alias = { diceglot: dist, 'diceglot-roll20': source('diceglot-roll20'), 'diceglot-fvtt': source('diceglot-fvtt'), 'diceglot-avrae': source('diceglot-avrae'), 'diceglot-rollem': source('diceglot-rollem'), 'diceglot-narrative': source('diceglot-narrative') };
 
 /**
  * The most JavaScript the page may have, in bytes: the files of the page and of the Worker, minified, each
@@ -31,7 +37,7 @@ if (!existsSync(dist)) {
   process.exit(2);
 }
 
-const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
+const version = JSON.parse(readFileSync(join(engine, 'package.json'), 'utf8')).version;
 let commit = 'local';
 try {
   commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || 'local';
@@ -45,6 +51,21 @@ try {
 // (`chunk-[hash].js` already has the hash of its content in its name.)
 const buildId = `${version}-${commit}`;
 const query = `?v=${encodeURIComponent(buildId)}`;
+
+// Every example has to roll with this engine (try.ts), before anything is written.
+const trial = mkdtempSync(join(tmpdir(), 'diceglot-examples-'));
+try {
+  const file = join(trial, 'try.mjs');
+  await build({ absWorkingDir: root, entryPoints: [join(root, 'playground', 'try.ts')], outfile: file, bundle: true, format: 'esm', alias, logLevel: 'warning' });
+  const { failed } = await import(pathToFileURL(file).href);
+  if (failed.length > 0) {
+    console.error(`These examples of the playground do not roll with diceglot ${version}:\n${failed.join('\n')}`);
+    process.exitCode = 1;
+  }
+} finally {
+  rmSync(trial, { recursive: true, force: true });
+}
+if (process.exitCode) process.exit();
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -62,7 +83,7 @@ const { metafile } = await build({
   minify: true,
   target: 'es2022',
   legalComments: 'none',
-  alias: { diceglot: dist, 'diceglot-roll20': source('diceglot-roll20'), 'diceglot-fvtt': source('diceglot-fvtt'), 'diceglot-avrae': source('diceglot-avrae'), 'diceglot-rollem': source('diceglot-rollem'), 'diceglot-narrative': source('diceglot-narrative') },
+  alias,
   define: {
     __VERSION__: JSON.stringify(version),
     __COMMIT__: JSON.stringify(commit),

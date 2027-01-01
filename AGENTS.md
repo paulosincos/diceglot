@@ -53,4 +53,5 @@ Node 22.18 or later, and `npm ci`.
 - Commits, pull requests, documentation and comments are in plain English: short sentences and common words. Commits follow Conventional Commits, as in `fix: read a sign before a group`.
 - A change that people can notice has a line under `## Unreleased` in `CHANGELOG.md`.
 - Only the maintainer merges, changes the version, or releases. Nothing from 2.0.0 on is unpublished.
+- Never release a version only to update the site. After each merge, the root of the site has the playground and the notations of `main`, with the engine of the newest release (D114).
 - This repository is public. Nothing private goes in it: names of people, paths of a computer, or conversations.

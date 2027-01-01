@@ -43,7 +43,7 @@ What the engine can do and no notation of the package writes, such as tables and
 
 A notation of a product with an owner lives in a repository of its own and uses only what the package exports (D69). The [README](README.md#notations) lists them. The playground offers them, so they are development dependencies here, pinned to a commit in `package.json`, and built from their source with the engine of this repository. The package never depends on them.
 
-A change in what `Build`, `ReadContext` or the tree do can break them. The CI runs their tests, from the `main` of each one, with the engine of the pull request. When a change is meant to break one, say so in the pull request, and change the package right after. To show a new version of one in the playground, change its commit in `package.json` and run `npm install`.
+A change in what `Build`, `ReadContext` or the tree do can break them. The CI runs their tests, from the `main` of each one, with the engine of the pull request. When a change is meant to break one, say so in the pull request, and change the package right after. To show a new version of one in the playground, change its commit in `package.json` and run `npm install`. The site has it after the merge, and needs no release (D114).
 
 ## Errors
 
@@ -94,7 +94,7 @@ Only the owner of the repository releases. The steps:
 2. Merge it, with the CI green.
 3. On GitHub, create a release for the tag `v<version>` (new, on `main`), with the CHANGELOG text. Mark it "Set as a pre-release" for a version with a `-`, such as `1.2.0-beta.1`. Do not mark a stable version.
 4. Publishing the release runs the [Publish](https://github.com/paulosincos/diceglot/blob/main/.github/workflows/publish.yml) workflow. It checks that the tag is `v` plus the version of `package.json`, runs the whole of the CI and packs, and another job publishes that file to npm with trusted publishing (no token) and provenance (D111). A version with a `-` goes to the dist-tag `next`, and any other to `latest`.
-5. The [Pages](https://github.com/paulosincos/diceglot/blob/main/.github/workflows/pages.yml) workflow runs with the release: the root of the site shows the newest stable version, `/next/` shows `main`, and `/api/` has the API reference. The merge of `chore: release <version>` does not build the site, because GitHub Pages takes only one deploy of each commit: the title has to be this one.
+5. The [Pages](https://github.com/paulosincos/diceglot/blob/main/.github/workflows/pages.yml) workflow runs with the release: the root of the site has the engine of the newest stable version, `/next/` has the one of `main`, and `/api/` has the API reference.
 6. Check the release: `npm view diceglot dist-tags`, the provenance, and a clean install.
 
 From 2.0.0 on, nothing is unpublished: a version with a problem is fixed by the next one. The versions before it were removed once, on purpose (D72).
