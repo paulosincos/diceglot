@@ -188,7 +188,7 @@ What is worth a test:
 - **What each formula gives**, with its breakdown. The breakdown shows a wrong `start` or `end`, and the total does not.
 - **What is wrong**, by the `code` of the error: an empty text, a formula that ends early, a character out of place, and one that is too deep.
 - **Any text.** Join pieces of your notation at random and give them to `tryRoll`. It gives a failure for a wrong formula, and throws for a mistake of the notation, so the test only has to call it.
-- **Editing**, if a program will use it: `edit` reads each part of a roll with your notation again.
+- **Editing**, if a program will use it: `edit` reads each part of a roll with your notation again. Read a sum as `build.binary` when you can: each term is then a part with its own dice. When your notation reads the whole sum as one call, [fewer dice are kept](editing-a-roll.md#when-one-call-rolls-the-whole-sum).
 
 The [tests of the example](https://github.com/paulosincos/diceglot/blob/main/examples/my-notation/my-notation.test.ts) have the first three. To look at the tree alone, call `read` with `readContext()`, as above.
 

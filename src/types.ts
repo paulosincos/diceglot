@@ -294,7 +294,7 @@ export interface PartPreview {
   text: string;
   /** The dice of the part, in the order they are rolled, and after them the ones that fell for it and are discarded. */
   dice: PreviewDie[];
-  /** Does it have something new that is only known when it is rolled, such as a saved formula, a table, a calculated count, or how many times a function rolls? Then `dice` may not have every die, or may have more. */
+  /** Does it have something new that is only known when it is rolled, such as a saved formula, a table, a calculated count, or how many times a function rolls? It is also true when one call of a function rolls this part with others. Then `dice` may not have every die, or may have more. */
   unknown: boolean;
 }
 

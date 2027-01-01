@@ -169,7 +169,7 @@ function prepare(formula: Given, given: Settings, options: RollOptions | undefin
   if (typeof formula === 'string') return { formula, tree: readOrThrow(formula, given), settings: given, readers: readersOf(given), rollId: id };
   const read = readParts(formula, given, options?.notation !== undefined);
   const { settings } = read;
-  return { formula: read.formula, tree: read.tree, settings, readers: readersOf(settings), rollId: id, known: new Known(arrange(read, options?.redistribute ?? 'samePart'), settings.notations) };
+  return { formula: read.formula, tree: read.tree, settings, readers: readersOf(settings), rollId: id, known: new Known(arrange(read, options?.redistribute ?? 'samePart'), settings.notations, read.joined) };
 }
 
 /** The same for a call that does not throw. */
