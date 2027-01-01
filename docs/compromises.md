@@ -129,3 +129,19 @@ A limit of a notation that is in another package is in the documentation of that
 - **What we did:** its comment says it, and to look first with `isDigit(reader.peek())`.
 - **To change it:** a major version.
 - **Status:** open
+
+### C16. Dice Roller blames the parentheses for what is wrong inside them
+
+- **We wanted:** `(5 ? 2)` to say that the `?` does not fit, as the other notations do, and `()` to say it of the `)`.
+- **What stopped it:** five of the recorded formulas have the codes `missingClose` and `unmatchedClose` for it, and one has the text (S11).
+- **What we did:** nothing changes in Dice Roller. RPG Dice Roller and Basic say which character it is. The hints of D104 do not reach what is inside parentheses in Dice Roller either.
+- **To change it:** a decision that lets the recordings differ in the code of an error, and not in what a formula rolls.
+- **Status:** open
+
+### C17. A comma in the place of the point of a number has no hint
+
+- **We wanted:** `1,5` to say to write a point, as `2d6×2` says to write `*` (D104). Many countries write the comma.
+- **What stopped it:** the recorded cases of a notation in another package have `1,5+2` with the code `unexpected`, and they do not change.
+- **What we did:** the comma is not in the list of the hints, in any notation.
+- **To change it:** a decision in that package that lets this one case have another code. Then the comma is one more entry in the list.
+- **Status:** open

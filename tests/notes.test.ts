@@ -50,6 +50,7 @@ test('a piece of a roll in the free text has a note', () => {
   ];
   for (const [text, end, piece] of cases) assert.equal(said(text, end)?.[0] ?? null, piece, text);
   assert.equal(notesOfComment('2d6 fire + 3', 3)[0].text, '"+ 3" at position 10 is in the comment, and it was not rolled.');
+  assert.deepEqual(['1d100 % 10', '2d6 ^ 2', '2d6 100% sure', '2d6 %'].map((text) => notesOfComment(text, text.indexOf(' ')).map(({ vars }) => vars)), [[{ text: '% 10', pos: 7 }], [{ text: '^ 2', pos: 5 }], [], []]);
 });
 
 test('a long comment takes time that grows with its size', () => {

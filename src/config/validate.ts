@@ -14,7 +14,7 @@ import type { Notation } from '../notation.ts';
 import type { DiceModifier } from '../modifiers/types.ts';
 
 /** A value for a message: numbers and texts as they are, anything else by its type. */
-const show = (value: unknown): string => (typeof value === 'string' ? JSON.stringify(value) : typeof value === 'number' ? String(value) : typeof value);
+const show = (value: unknown): string => (typeof value === 'string' ? JSON.stringify(value) : typeof value === 'number' || value === null ? String(value) : typeof value);
 
 const KEYS = ['notation', 'average', 'random', 'resolve', 'functions', 'modifiers', 'table', 'symbolName', 'limits', 'detail', 'rollDice'];
 const REDISTRIBUTE: readonly unknown[] = ['none', 'samePart', 'removed', 'all'];

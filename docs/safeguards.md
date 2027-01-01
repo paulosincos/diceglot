@@ -49,13 +49,13 @@ Rules:
 ### S4. At most 10 saved formulas inside saved formulas
 
 - **Kind:** stability
-- **Rule:** Saved formulas, and tables inside table cells, nest at most 10 deep; the eleventh is `selfRef`. This also stops a cycle.
+- **Rule:** Saved formulas, and tables inside table cells, nest at most 10 deep; the eleventh is `namesTooDeep`. This also stops a cycle, and the error is `selfRef` when the name is inside itself.
 - **Why:** Without it, a saved formula that uses itself would never end, and a deep chain could overflow the stack of JavaScript.
 - **Evidence:** The stack of JavaScript overflows between about 1 000 and 2 500 levels in Node 22; 10 names of 100 levels each is 1 000 levels, already near the edge (measured 2026-12-20).
-- **Where:** `src/limits.ts`, `src/evaluator/index.ts`, `src/evaluator/tables.ts`
-- **Guarded by:** `tests/facade.test.ts` "ten names across the two notations are fine, and the eleventh is a self reference"
+- **Where:** `src/limits.ts`, `src/evaluator/index.ts`, `src/evaluator/saved.ts`, `src/evaluator/tables.ts`
+- **Guarded by:** `tests/facade.test.ts` "ten names across the two notations are fine, and the eleventh is too many"
 - **Changing it:** Measure the stack again with the product of this limit and S6. A higher limit can turn a message into a stack overflow, so it may only go down (D16).
-- **Decisions:** from the start; D16 makes it lower-only
+- **Decisions:** from the start; D16 makes it lower-only, D103
 - **Status:** active
 
 ### S5. A formula has at most 1 000 characters
@@ -848,4 +848,16 @@ Rules:
 - **Guarded by:** `tests/error-codes.test.ts` "Safeguard S70: no error of the package is only a text"; `tests/error-codes.test.ts` "Safeguard S70: every code is in the guide of the errors, with its values and its text"; `eslint.config.mjs` "An error needs a code of its own"
 - **Changing it:** Only a decision that names S70. The one text left, in `src/evaluator/host.ts`, never leaves the engine.
 - **Decisions:** D82
+- **Status:** active
+
+### S71. A wrong formula is read at most 8 more times to find a hint
+
+- **Kind:** performance
+- **Rule:** To say what to write in the place of a character, the notation reads the formula again with the other character. It does so at most 8 times for a formula, and it stops when the next error is not further ahead. The hint is given only when the formula is read to the end of what was wrong.
+- **Why:** A text full of `×` would be read once for each one of them, and the cost would be the square of its length.
+- **Evidence:** Without the limit, a text of 1 000 characters with 500 of them would be read 500 times.
+- **Where:** `src/readers.ts`
+- **Guarded by:** `tests/hints.test.ts` "a formula with many wrong characters is read at most 9 times (Safeguard S71)"
+- **Changing it:** The test has the number. A higher one makes a wrong formula slower, and no person writes a formula like that.
+- **Decisions:** D104
 - **Status:** active

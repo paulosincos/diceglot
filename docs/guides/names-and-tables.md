@@ -62,7 +62,7 @@ isName('2fast'); // → false
 
 Some points about saved formulas:
 
-- A formula that uses itself, directly or through others, fails with `selfRef`.
+- A formula that uses itself, directly or through others, fails with `selfRef`. One that only has too many others inside each other fails with `namesTooDeep`.
 - A roll reads at most `limits.names` saved formulas and table cells that are formulas, and `limits.nameDepth` levels of them inside each other ([Configuration](configuration.md#limits)).
 - Each saved formula is read **once** in a roll, even when it is used many times. A text that was read is kept once in `result.texts`, and the `trace` points into it ([Results](results.md#the-trace)).
 - Every layer of the configuration can have a `resolve`. They are chained: the upper one first, and the lower one when it gives `undefined`.
@@ -186,6 +186,7 @@ rollWithTables('1d6+[[Arms#Damage]]', random.seeded(7)).total; // → 8
 | `unknownName` | `resolve` gave `undefined` for a name (or there is no `resolve`). |
 | `savedFormula` | A saved formula failed, or `resolve` gave `{ error }`. It holds the message of the failure. |
 | `selfRef` | A saved formula uses itself. |
+| `namesTooDeep` | There are more saved formulas inside each other than `limits.nameDepth`. |
 | `noTables` | A formula has a table and the configuration has no `table`. |
 | `tableNotLoaded` | `table` gave `undefined`. |
 | `tableShape` | What is in the brackets does not name a table, or has a column that is not a whole number from 1. The notation says which names it takes. |

@@ -79,6 +79,7 @@ function stateOf(engine: DiceEngine): State {
 
 function checkOptions(options: MergeOptions | undefined): void {
   if (options === undefined) return;
+  if (typeof options !== 'object' || options === null) throw new TypeError('The options must be an object.');
   validateConfig({ mode: options.mode }, true);
   for (const key of Object.keys(options)) if (key !== 'mode') throw new TypeError(`The options have an unknown key "${key}". The only key is: mode.`);
 }
@@ -127,7 +128,7 @@ function failure(error: DiceError, formula: string, settings: Settings): Failure
   for (const other of settings.notations) {
     if (!other.canBeSuggested || other.name === notation) continue;
     try {
-      const read = readMain(formula, other.name, settings);
+      const read = readMain(formula, other.name, settings, false);
       // Dice Roller reads `1d20 5` as `1d205`, and nobody who wrote a space there wants that die.
       if (/\d\s+\d/.test(formula.slice(0, read.end))) continue;
       if (hasDiceOrCall(read.node)) return { ok: false, error: error.detail, notation, otherNotation: other.name };

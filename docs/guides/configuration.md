@@ -182,7 +182,7 @@ A saved formula keeps the notation that `resolve` gives it. See [Which notation 
 
 Every limit has a ceiling ([S17](../safeguards.md#s17-every-limit-has-a-ceiling)), and a value over it throws a `RangeError`. `depth` and `nameDepth` can only be lowered: the deeper a formula goes, the more stack of JavaScript it needs, and the stack is not the package's to give.
 
-A roll that goes over a limit fails with a message that carries the value: `tooManyDice`, `tooManyResults`, `tooManyNames`, `tooLong`, `tooDeep`, `tooManySteps` or `tooMuchOutput`. `traceNodes` never fails a roll: it only cuts the trace. No limit is of the size of the result in memory: with `detail: 'full'` each die takes about 320 characters of JSON, so with `dice` raised to 100 000 a result can have 30 MB or more. A function of your own reads the limits of its roll in `ctx.limits` ([Extending](extending.md)).
+A roll that goes over a limit fails with a message that carries the value: `tooManyDice`, `tooManyResults`, `tooManyNames`, `namesTooDeep`, `tooLong`, `tooDeep`, `tooManySteps` or `tooMuchOutput`. `traceNodes` never fails a roll: it only cuts the trace. No limit is of the size of the result in memory: with `detail: 'full'` each die takes about 320 characters of JSON, so with `dice` raised to 100 000 a result can have 30 MB or more. A function of your own reads the limits of its roll in `ctx.limits` ([Extending](extending.md)).
 
 ```ts
 import { createEngine, DEFAULT_LIMITS, MAX_LIMITS, rpgdiceroller } from 'diceglot';

@@ -556,6 +556,10 @@ export interface MessageVars {
         name: string;
     };
     modifiersRegular: Record<string, never>;
+    namesTooDeep: {
+        name: string;
+        max: number;
+    };
     needsDice: {
         name: string;
     };
@@ -677,6 +681,11 @@ export interface MessageVars {
         name: string;
     };
     unmatchedClose: Record<string, never>;
+    useInstead: {
+        char: string;
+        pos: number;
+        instead: string;
+    };
     usePower: {
         pos: number;
     };

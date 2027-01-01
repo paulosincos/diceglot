@@ -29,6 +29,9 @@
 - Fixed: the error of `1d20 5` does not suggest Dice Roller any more, which reads it as one die of 205 faces.
 - Fixed: an average counts `min` and `max`, so it is never a number that the roll cannot give (D97). `1d6min5` gives 5.17, and before it gave 3.5.
 - Fixed: in a notation that ignores the count of successes in an average, a group with a count adds its dice too. Before, it counted the averages.
+- When a character does not fit and another one works in its place, the error says it, with the new code `useInstead`: `2d6×2` says to write `*`, and `1D20` to write `d` (S71, D104). These errors were `unexpected`.
+- A chain of more than 10 saved formulas gives the new code `namesTooDeep`, and not `selfRef`, which said that a name was inside itself (S4, D103).
+- Fixed: in RPG Dice Roller, `()` is no longer a `)` with no `(`, `02d6` is wrong at the zero, and `1d+2` and `(1d)` say that the die needs its faces.
 - For who writes a notation: `takesFunctions: true` lets the formulas of a notation with functions of its own call the ones of the program too (D102).
 - For who writes a notation: a typo in `rules`, a symbol that no die shows, a node with a missing field or an argument with no position is a `TypeError` that names it (S26, S68, D101). `build` refuses the steps that a group ignored, such as `explode` and `clamp`.
 - For who writes a modifier: `dice.average` says that the roll is an average, so a modifier that counts can fail with `noAverage`.

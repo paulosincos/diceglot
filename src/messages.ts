@@ -49,6 +49,8 @@ export interface MessageVars {
   unknownName: { name: string };
   /** A saved formula that uses itself, directly or through other saved formulas. */
   selfRef: { name: string };
+  /** Saved formulas inside saved formulas, more than `max` of them, and none uses itself. `name` is the first one that is too many. */
+  namesTooDeep: { name: string; max: number };
   /** A message inside another one: the saved formula that failed, and why. */
   savedFormula: { name: string; message: DiceMessage };
   /** The roll needs more dice than `max`. */
@@ -63,6 +65,8 @@ export interface MessageVars {
   missing: { close: string };
   /** A `d` with no faces after it, at `pos`. */
   missingFaces: { pos: number };
+  /** A character at `pos` that the notation does not know, such as `×`, in a formula that it reads with `instead` in its place. */
+  useInstead: { char: string; pos: number; instead: string };
   /** A `^` where the notation writes `**` for a power, at `pos`. */
   usePower: { pos: number };
   /** A modifier that repeats or conflicts with another one, at `pos`. */
@@ -203,6 +207,7 @@ const TEXTS: { [C in MessageCode]: string } = {
   divZero: 'A number cannot be divided by zero.',
   unknownName: '"{name}" is not a known name.',
   selfRef: '"{name}" is used inside itself.',
+  namesTooDeep: '"{name}" is inside too many other names: at most {max} can be one inside the other.',
   savedFormula: 'In the saved formula "{name}": {message}',
   tooManyDice: 'A roll has at most {max} dice.',
   tooManyNames: 'That uses saved formulas more than {max} times.',
@@ -210,6 +215,7 @@ const TEXTS: { [C in MessageCode]: string } = {
   faceTooLarge: 'A face is over the largest number allowed.',
   missing: 'Missing "{close}".',
   missingFaces: 'The die at position {pos} needs its faces, such as d6.',
+  useInstead: '"{char}" does not fit at position {pos}. Write "{instead}" in its place.',
   usePower: 'Write ** for powers, not ^ (position {pos}).',
   repeatedModifier: '"{name}" at position {pos} repeats or conflicts with another modifier.',
   failureAlone: '"f" at position {pos} only works with a success target, such as 3d6>4f1.',

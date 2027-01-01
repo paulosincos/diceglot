@@ -228,20 +228,20 @@ function chain(first: string): Record<string, string> {
   return out;
 }
 
-test('ten names across the two notations are fine, and the eleventh is a self reference', () => {
+test('ten names across the two notations are fine, and the eleventh is too many', () => {
   const resolve = names(chain('obsidiandiceroller'));
   assert.equal(total(rolled('n2', request('plain', { resolve }))), 5);
-  assert.equal(failed('n1', request('plain', { resolve })), english('selfRef', { name: 'n11' }));
+  assert.equal(failed('n1', request('plain', { resolve })), english('namesTooDeep', { name: 'n11', max: 10 }));
   assert.equal(total(rolled('n3', request('plain', { resolve }))), 5);
 });
 
 test('the same chain from the Dice Roller notation counts each passage', () => {
   const resolve = names(chain('obsidiandiceroller'));
-  // n11 is the eleventh passage: it is a self reference, as it is from the plain notation.
-  assert.equal(failed('n1', request('obsidiandiceroller', { resolve })), english('selfRef', { name: 'n11' }));
+  // n11 is the eleventh passage, as it is from the plain notation.
+  assert.equal(failed('n1', request('obsidiandiceroller', { resolve })), english('namesTooDeep', { name: 'n11', max: 10 }));
   assert.equal(total(rolled('n2', request('obsidiandiceroller', { resolve }))), 5);
-  // n11 calls n1 again: a loop through both notations.
-  const loop = failed('n1', request('obsidiandiceroller', { resolve: names({ ...chain('obsidiandiceroller'), n11: 'n1|obsidiandiceroller' }) }));
+  // n10 calls n1 again: a loop through both notations.
+  const loop = failed('n1', request('obsidiandiceroller', { resolve: names({ ...chain('obsidiandiceroller'), n10: 'n1|plain' }) }));
   assert.equal(loop, english('selfRef', { name: loop.match(/n\d+/)?.[0] ?? '' }));
 });
 
