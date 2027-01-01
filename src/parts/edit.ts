@@ -352,8 +352,9 @@ export function partsOf(outcome: Outcome, notations: readonly Notation[], read: 
   if (traces.length !== nodes.length) throw refuse('its trace does not have the shape of its formula. Was it rolled with other functions or modifiers, or was its trace too big?');
   let pieces = piecesOf(formula, tree, nodes, signsOf(node), (list) => join(list, notation));
   if (pieces === null) {
-    // With its sign apart, as the roll of the part takes it.
-    pieces = [signed({ text: formula.slice(0, tree.end) })];
+    // With its sign apart, as the roll of the part takes it. In a closed formula the sign is of its first term, so it stays.
+    const text = formula.slice(0, tree.end);
+    pieces = [tree.closed === true ? { op: '+', text: text.trim() } : signed({ text })];
     nodes = [node];
     traces = [outcome.trace];
   }

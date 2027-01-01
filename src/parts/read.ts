@@ -310,10 +310,15 @@ function readSideBySide(pieces: readonly Piece[], settings: Settings): ReadJoine
  */
 export function readParts(given: readonly unknown[], base: Settings, chosen: boolean): ReadParts {
   checkParts(given, base);
-  const pieces = given.map(signed);
-  const settings = notationOf(given, pieces.map((piece) => piece.text), base, chosen);
+  const apart = given.map(signed);
+  const settings = notationOf(given, apart.map((piece) => piece.text), base, chosen);
   const { hasSum = true } = notationNamed(settings.notation, settings.notations);
-  const alone = pieces.map(({ text }, i) => (text === '' || !hasSum ? null : readAlone(text, i, settings)));
+  const read = ({ text }: Piece, i: number): ReturnType<typeof readAlone> | null => (text === '' || !hasSum ? null : readAlone(text, i, settings));
+  const first = apart.map(read);
+  // In `-2+1d6 > 3`, which is closed (decision D106), the sign is of the 2 and not of the part: `-(2+1d6 > 3)` is another formula.
+  const keeps = given.map(({ text }, i) => first[i]?.tree.closed === true && text.trim()[0] === '-');
+  const pieces = apart.map((piece, i): Piece => (keeps[i] ? { op: given[i].op ?? '+', text: given[i].text.trim() } : piece));
+  const alone = pieces.map((piece, i) => (keeps[i] ? read(piece, i) : first[i]));
   const { formula, places, tree } = hasSum ? readSum(pieces, alone.map((one) => one?.tree.closed === true), settings) : readSideBySide(pieces, settings);
   const { terms, ...rest } = writtenIn(tree.node, formula);
   const nodes = sumOf(tree.node);
