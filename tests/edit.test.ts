@@ -5,10 +5,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { check, createEngine, DiceError, edit, plain, preview, random, roll, rollAsync, rollTotal, tryRoll, tryRollAsync } from './all.ts';
+import { ALL, check, createEngine, DiceError, edit, message, plain, signs, preview, random, roll, rollAsync, rollTotal, tryRoll, tryRollAsync } from './all.ts';
 import type { DiceEngine, DieRequest, Notation, Outcome, PartDie, PartPreview, Redistribute, RollOptions, RollPart } from './all.ts';
 import { faces, script, unnamed } from './helpers.ts';
 import { createEngine as engineOfPackage } from '../src/index.ts';
+import { beside, together, whole } from './whole.ts';
 
 const MODES: readonly Redistribute[] = ['none', 'samePart', 'removed', 'all'];
 const NONE = (): number => {
@@ -530,6 +531,272 @@ test('rollDice is asked only for the dice that are missing, with numbers that no
 
 test('when nothing is missing, rollDice is not called', () => {
   roll(rewrite(partsOf('3d6', [3, 5, 6]), ['2d6']), { rollDice: NONE as never, random: NONE });
+});
+
+// A notation that reads a whole sum as one call
+
+/** An engine that reads with `notation`, and has the others for the saved formulas. */
+const oneCall = (notation: Notation = whole, config: RollOptions = {}): DiceEngine => createEngine({ notation: [notation, ...ALL], ...config } as never);
+/** The parts of some formulas, each one rolled alone with the faces of its dice, given as `[sides, face]`. */
+const fallen = (engine: DiceEngine, ...rolls: [formula: string, ...dice: [sides: number, face: number][]][]): RollPart[] =>
+  rolls.flatMap(([formula, ...dice]) => copy(engine.edit(engine.roll(formula, { random: script(...dice.map(([sides, face]) => faces(sides, face))) }))));
+
+/** Rolls a list in every way, checks that they agree, and gives the dice as `told` does. Each new die shows 1. */
+function everyWay(engine: DiceEngine, parts: readonly RollPart[], options: RollOptions = {}): { dice: string; ids: number[]; asked: number[]; outcome: Outcome } {
+  const source = engine.roll(parts, { ...options, random: () => 0 });
+  const asked: DieRequest[] = [];
+  // The source gives the row of a table, and no die.
+  const program = engine.roll(parts, { ...options, random: () => 0, rollDice: (list) => (asked.push(...list), list.map(() => 1)) });
+  assert.deepEqual(told(program), told(source));
+  const ids = source.dice.flatMap((die) => die.thrownIds);
+  assert.deepEqual(program.dice.flatMap((die) => die.thrownIds), ids);
+  assert.equal(new Set(ids).size, ids.length);
+  // What was asked for is what is new. A new die may be thrown again.
+  const fresh = source.dice.filter((die) => !die.reused).flatMap((die) => die.thrownIds);
+  assert.deepEqual(asked.filter((die) => die.reason !== 'reroll').map((die) => die.thrownId).sort((a, b) => a - b), fresh.sort((a, b) => a - b));
+  return { dice: told(source), ids, asked: asked.map((die) => die.sides), outcome: source };
+}
+
+for (const notation of [whole, together]) {
+  test(`a list that is one call keeps the dice of its first parts, and rolls the new ones (${notation.name})`, async () => {
+    const engine = oneCall(notation);
+    const parts = [...fallen(engine, ['1d6', [6, 5]]), { text: '1d4' }];
+    assert.equal(parts.length, 2);
+    assert.deepEqual(engine.check(parts), { ok: true, end: 7, notation: notation.name });
+    for (const redistribute of MODES) {
+      const said = engine.preview(parts, { redistribute });
+      assert.equal(line(said), 'k5 | ');
+      assert.deepEqual(said.map((part) => part.unknown), [true, true]);
+      const { dice, ids, asked, outcome } = everyWay(engine, parts, { redistribute });
+      assert.deepEqual([dice, ids, asked, outcome.total], ['d6:5= d4:1?', [0, 1], [4], 6]);
+      assert.deepEqual(unnamed(await engine.rollAsync(parts, { redistribute, random: () => 0 })), unnamed(outcome));
+      assert.equal(engine.roll(outcome.formula, { random: random.sequence(outcome.draws) }).total, 6);
+      // The result has one part, and it can be edited like any other.
+      const again = copy(engine.edit(outcome));
+      assert.deepEqual(again.map((part) => part.text), ['1d6+1d4']);
+      assert.equal(engine.roll(again, { random: NONE }).total, 6);
+      // Now it has dice of two types, and keeps them all.
+      const more = everyWay(engine, [...again, { op: '-', text: '2d6' }], { redistribute });
+      assert.deepEqual([more.dice, more.ids, more.asked, more.outcome.total], ['d6:5= d4:1= d6:1? d6:1?', [0, 1, 2, 3], [6, 6], 4]);
+    }
+  });
+}
+
+test('in a list that is one call, the dice of a part that comes after a new or a changed one are rolled again', () => {
+  const engine = oneCall();
+  const [a, b, c] = fallen(engine, ['2d6', [6, 5], [6, 4]], ['1d8', [8, 7]], ['1d6', [6, 3]]);
+  const go = (...parts: RollPart[]): string[] => [line(engine.preview(parts)), everyWay(engine, parts).dice];
+  assert.deepEqual(go(a, b, c), ['k5 k4 | k7 | k3', 'd6:5= d6:4= d8:7= d6:3=']);
+  assert.deepEqual(go(c, a), ['k3 | k5 k4', 'd6:3= d6:5= d6:4=']);
+  assert.deepEqual(go({ text: '1d6' }, a), [' | d5 d4', 'd6:1? d6:1? d6:1?']);
+  assert.deepEqual(go(a, { text: '2' }, c), ['k5 k4 |  | d3', 'd6:5= d6:4= d6:1?']);
+  assert.deepEqual(go(a, { ...b, text: '2d8' }, c), ['k5 k4 | d7 | d3', 'd6:5= d6:4= d8:1? d8:1? d6:1?']);
+  // A sign is not a change of the dice, and a part that is out of the formula changes nothing for the others.
+  assert.deepEqual(go({ ...a, op: '-' }, { ...b, op: '-' }), ['k5 k4 | k7', 'd6:5= d6:4= d8:7=']);
+  assert.deepEqual(go({ ...b, text: '' }, a, c), ['d7 | k5 k4 | k3', 'd6:5= d6:4= d6:3=']);
+  const marked = copy(a);
+  (marked.dice as PartDie[])[0].out = true;
+  assert.deepEqual(go(marked, b), ['d5 d4 | d7', 'd6:1? d6:1? d8:1?']);
+  // With only one part in the formula, the call is of that part, as before.
+  assert.deepEqual(engine.preview([a, { text: '' }]).map((part) => part.unknown), [false, false]);
+});
+
+test('the parts of a list that is one call may come from two results, and no two dice have the same number', () => {
+  const engine = oneCall();
+  const [a, b] = fallen(engine, ['2d6', [6, 5], [6, 5]], ['1d6!', [6, 6], [6, 5]]);
+  const { dice, ids } = everyWay(engine, [a, b, { text: '1d6' }]);
+  assert.deepEqual([dice, ids], ['d6:5= d6:5= d6:6= d6:5= d6:1?', [0, 1, 2, 3, 4]]);
+});
+
+test('in a list that is one call, a die takes no number of a die of another type (Safeguard S66)', () => {
+  // `together` throws the first dice of every part before the explosions, so the d4 comes in the place of the explosion.
+  const other = oneCall(together);
+  const parts = [...fallen(other, ['1d6!', [6, 6], [6, 3]]), { text: '1d4' }];
+  assert.deepEqual([line(other.preview(parts)), everyWay(other, parts).dice], ['k6 k3 | ', 'd6:6= d4:1? d6:1?']);
+  // In a list of faces, the type says what is on each one.
+  const engine = oneCall();
+  const listed = fallen(engine, ['1d[1,3,5]', [3, 2]]);
+  assert.equal(everyWay(engine, [...listed, { text: '1d5' }]).dice, 'd5:3= d5:1?');
+  // A digit of a `d66%` is not a d6, and no d6 is one. The number that changed leaves a face with no die.
+  const at = (n: number): RollOptions => ({ resolve: (name) => (name === 'n' ? n : { formula: '1d66%', notation: 'obsidiandiceroller' }) });
+  const rolled = (formula: string): RollPart[] => copy(engine.edit(engine.roll(formula, { ...at(2), random: script(faces(6, 5, 4)) })));
+  assert.equal(everyWay(engine, [...rolled('(n)d6'), { text: 'tens' }], at(1)).dice, 'd6:5= d66:11?');
+  assert.equal(everyWay(oneCall(together), [...fallen(oneCall(together), ['1d6', [6, 5]]), { text: 'tens' }], at(1)).dice, 'd66:11? d6:1?');
+  // The dice of symbols of a saved formula are asked for before the d6, and take nothing from it. Then the roll fails: a sum has no symbols.
+  const symbols = oneCall(together, { resolve: () => ({ formula: '1g', notation: 'signs' }) });
+  const asked: DieRequest[] = [];
+  const failed = symbols.tryRoll([...fallen(symbols, ['1d6', [6, 5]]), { text: 'omen' }], { rollDice: (dice) => (asked.push(...dice), dice.map(() => 1)) });
+  assert.ok(!failed.ok);
+  assert.deepEqual(asked.map((die) => Array.isArray(die.faces?.[0])), [true]);
+});
+
+test('a part whose numbers may be of any die is rolled again in a list that is one call, and preview says so (Safeguard S66)', () => {
+  const resolve: RollOptions['resolve'] = (name) => ({ formula: ({ one: '2d6!', mixed: '1d6!+1d4', again: '1d6ro1+1d4', simple: '1d6+1d4', tens: '1d36%', single: '1d1+1d6' } as Record<string, string>)[name], notation: name === 'tens' ? 'obsidiandiceroller' : 'plain' });
+  const engine = oneCall(whole, { resolve, table: () => ({ pick: (next) => ({ text: ['3', '1d6'][Math.floor(next() * 2)] }) }) });
+  const go = (formula: string, shown: number[]): [string, string] => {
+    const list = [...copy(engine.edit(engine.roll(formula, { random: random.sequence(shown) }))), { text: '1d6' }];
+    return [line(engine.preview(list)), everyWay(engine, list).dice];
+  };
+  assert.deepEqual(go('one', faces(6, 6, 2, 3)), ['k6!2 k3 | ', 'd6:6= d6:2= d6:3= d6:1?']);
+  assert.deepEqual(go('simple', [...faces(6, 2), ...faces(4, 3)]), ['k2 k3 | ', 'd6:2= d4:3= d6:1?']);
+  assert.deepEqual(go('tens', [...faces(3, 2), ...faces(6, 5)]), ['k25 | ', 'd36:25= d6:1?']);
+  assert.deepEqual(go('single', [0, ...faces(6, 4)]), ['k1 k4 | ', 'd1:1= d6:4= d6:1?']);
+  // Dice of two types, with an explosion, a die thrown again or a table.
+  assert.deepEqual(go('mixed', [...faces(6, 6, 2), ...faces(4, 3)]), ['d6!2 d3 | ', 'd6:1? d4:1? d6:1?']);
+  assert.deepEqual(go('again', [...faces(6, 1, 2), ...faces(4, 3)])[0], 'd1>2 d3 | ');
+  // The row of a table is a number too, and it is chosen again with the die.
+  assert.deepEqual(go('[[loot]]', [0.1]), [' | ', 'd6:1?']);
+  assert.deepEqual(go('[[loot]]', [0.9, ...faces(6, 4)])[0], 'd4 | ');
+});
+
+test('in a list that is one call, a name of a new part changes nothing for the others, and a saved formula that changed rolls them again', () => {
+  const at = (names: Record<string, number | string>): RollOptions => ({ resolve: (name) => (typeof names[name] === 'string' ? { formula: names[name], notation: 'plain' } : names[name]) });
+  const engine = oneCall();
+  const go = (formula: string, before: RollOptions, after: RollOptions, shown: number[], text: string): [string, string] => {
+    const list = [...copy(engine.edit(engine.roll(formula, { ...before, random: random.sequence(shown) }))), { text }];
+    return [line(engine.preview(list)), everyWay(engine, list, after).dice];
+  };
+  const shown = faces(6, 5, 4);
+  assert.deepEqual(go('2d6', {}, at({ bonus: 3 }), shown, 'bonus'), ['k5 k4 | ', 'd6:5= d6:4=']);
+  assert.deepEqual(go('2d6', {}, at({ attack: '1d8' }), shown, 'attack'), ['k5 k4 | ', 'd6:5= d6:4= d8:1?']);
+  // `together` reads the name before it throws the dice that are old.
+  const early = oneCall(together);
+  assert.equal(everyWay(early, [...fallen(early, ['2d6', [6, 5], [6, 4]]), { text: 'attack' }], at({ attack: '3+4' })).dice, 'd6:5= d6:4=');
+  // A number that changed: the dice stay while they are of the same type.
+  assert.deepEqual(go('(n)d6', at({ n: 2 }), at({ n: 3 }), shown, '1d8'), ['k5 k4 | ', 'd6:5= d6:4= d6:1? d8:1?']);
+  assert.deepEqual(go('1d6+1d(n)', at({ n: 6 }), at({ n: 4 }), shown, '1d8'), ['k5 k4 | ', 'd6:5= d4:1? d8:1?']);
+  assert.deepEqual(go('n+2d6', at({ n: 6 }), at({ n: 4 }), shown, '1d8'), ['k5 k4 | ', 'd6:5= d6:4= d8:1?']);
+  assert.deepEqual(go('attack', at({ attack: '2d6' }), at({ attack: '3d6' }), shown, '1d8'), ['k5 k4 | ', 'd6:1? d6:1? d6:1? d8:1?']);
+  assert.deepEqual(go('attack+1d6', at({ attack: '1d6' }), at({ attack: 3 }), shown, '1d8'), ['k5 k4 | ', 'd6:1? d8:1?']);
+  // Two results read the same name, and it was not the same saved formula: the second part is not what it was, or the first one is not.
+  const rolled = (attack: string | number, dice: number[]): RollPart[] => copy(engine.edit(engine.roll('attack', { ...at({ attack }), random: random.sequence(dice) })));
+  const two = [...rolled('1d6', faces(6, 5)), ...rolled('1d4+1', faces(4, 2))];
+  assert.equal(line(engine.preview(two)), 'k5 | d2');
+  assert.equal(everyWay(engine, two, at({ attack: '1d6' })).dice, 'd6:5= d6:1?');
+});
+
+test('a die of one face in a list that is one call is old when its part is', () => {
+  const engine = oneCall();
+  const [a] = fallen(engine, ['1d1+1d6', [1, 1], [6, 5]]);
+  const { dice } = engine.roll([a, { text: '2d1' }], { random: () => 0 });
+  assert.deepEqual(dice.map((die) => [die.max, die.reused]), [[1, true], [6, true], [1, false], [1, false]]);
+  assert.deepEqual(engine.roll([{ text: '1d1' }, a], { random: () => 0 }).dice.map((die) => die.reused), [false, false, false]);
+});
+
+test('a call that covers only some of the parts, or is not at the top, makes one list too', () => {
+  // The pair of `whole` inside something else: in parentheses, or with one more part beside it.
+  const inside = (name: string, wrap: (inner: ReturnType<Notation['read']>['tree'], text: string, build: Parameters<Notation['read']>[1]['build']) => ReturnType<Notation['read']>['tree']): Notation => ({
+    ...whole,
+    name,
+    read: (text, context) => ({ tree: wrap(whole.read(text, context).tree, text, context.build) }),
+  });
+  const engine = oneCall(inside('wrapped', (expr, text, build) => build.paren({ expr, start: 0, end: text.length })));
+  assert.equal(everyWay(engine, [...fallen(engine, ['1d6', [6, 5]]), { text: '1d4' }]).dice, 'd6:5= d4:1?');
+  // The last number of a sum is out of the call.
+  const last: Notation = {
+    ...whole,
+    name: 'last',
+    read(text, context) {
+      const at = /[+](\d+)$/.exec(text);
+      if (!at) return whole.read(text, context);
+      const { build } = context;
+      return { tree: build.binary({ op: '+', left: whole.read(text.slice(0, at.index), context).tree, right: build.number({ value: Number(at[1]), start: at.index + 1, end: text.length }) }) };
+    },
+  };
+  const some = oneCall(last);
+  const parts = fallen(some, ['1d6', [6, 5]]);
+  const { dice, outcome } = everyWay(some, [...parts, { text: '1d4' }, { text: '7' }]);
+  assert.deepEqual([dice, outcome.total, some.edit(outcome).map((part) => part.text)], ['d6:5= d4:1?', 13, ['1d6+1d4', '7']]);
+  // With the number alone beside it, each part is in a node of its own, and nothing is joined.
+  assert.deepEqual(some.preview([...parts, { text: '7' }]).map((part) => part.unknown), [false, false]);
+  // Here only the terms that explode are in a call, and the others are dice of the formula. `rollDice` is asked for them before the call starts.
+  const mixed = oneCall(beside);
+  const [a, b, c, d] = fallen(mixed, ['1d6!', [6, 5]], ['1d8!', [8, 4]], ['1d6', [6, 3]], ['1d6!', [6, 2]]);
+  const go = (...list: RollPart[]): string[] => [line(mixed.preview(list)), everyWay(mixed, list).dice];
+  assert.deepEqual(go(a, b, c), ['k5 | k4 | k3', 'd6:5= d8:4= d6:3=']);
+  assert.deepEqual(go(c, a, b), ['k3 | k5 | k4', 'd6:3= d6:5= d8:4=']);
+  assert.deepEqual(go(a, d, { text: '1d6' }), ['k5 | k2 | n', 'd6:5= d6:2= d6:1?']);
+  assert.deepEqual(go(a, { text: '1d4!' }, c), ['k5 |  | n d3', 'd6:5= d4:1? d6:1?']);
+  // Each call is of one part, so these are like the ones of any other list.
+  assert.deepEqual(go(a, { text: '2d6' }, d), ['k5 | n n | k2', 'd6:5= d6:1? d6:1? d6:2=']);
+});
+
+test('a notation that puts the dice of a sum in the arguments of one call can be edited too', () => {
+  const sum: Notation = {
+    name: 'sum',
+    functions: {
+      sum: {
+        args: { min: 1, max: Infinity },
+        evaluate: (args) => {
+          const items = args.map((arg) => arg.number().item);
+          return { items: [{ value: { kind: 'number', value: items.reduce((all, { value }) => all + (value as { value: number }).value, 0) }, dice: items.flatMap((item) => item.dice) }] };
+        },
+      },
+    },
+    read(text, context) {
+      const inner = [...text.matchAll(/(\d+)d(\d+)/g)].map(({ index, 0: all, 1: count, 2: sides }) => {
+        const start = index;
+        const end = index + all.length;
+        const { build } = context;
+        return { start, end, expr: build.dice({ count: build.number({ value: Number(count), start, end: start + count.length }), faces: Number(sides), start, end }) };
+      });
+      if (inner.length === 0) throw new DiceError(message('empty'));
+      return { tree: inner.length === 1 ? inner[0].expr : context.build.call({ name: 'sum', args: inner, start: 0, end: text.length }) };
+    },
+  };
+  const engine = oneCall(sum);
+  const parts = [...fallen(engine, ['2d6', [6, 5], [6, 4]], ['1d8', [8, 7]]), { text: '1d6' }];
+  assert.equal(line(engine.preview(parts)), 'k5 k4 | k7 | n');
+  const { dice, ids, outcome } = everyWay(engine, parts);
+  assert.deepEqual([dice, ids], ['d6:5= d6:4= d8:7= d6:1?', [0, 1, 2, 3]]);
+  const more = [...copy(engine.edit(outcome)), { text: '1d8' }];
+  assert.deepEqual([line(engine.preview(more)), everyWay(engine, more).dice], ['k5 k4 k7 k1 | n', 'd6:5= d6:4= d8:7= d6:1= d8:1?']);
+});
+
+test('dice with no signs between them can be in one call too, and the dice of symbols are rolled again', () => {
+  // One letter is a die of symbols, and more of them are a call that throws a d6 for each one.
+  const rows: Notation = {
+    name: 'rows',
+    hasSum: false,
+    symbols: signs.symbols,
+    functions: { row: { args: { min: 1, max: 1 }, evaluate: ([arg], ctx) => ({ items: [{ value: { kind: 'number', value: 1 }, dice: ctx.throwDice(Array.from(arg.text, () => 6)) }] }) } },
+    read: (text, { build }) => {
+      const all = { start: 0, end: text.length };
+      return { tree: text.length === 1 ? build.symbols({ dice: [{ name: 'green', count: 1, ...all }], ...all }) : build.call({ name: 'row', args: [{ expr: build.number({ value: 0, ...all }), ...all }], ...all }) };
+    },
+  };
+  const engine = oneCall(rows);
+  const one = fallen(engine, ['g', [6, 5]]);
+  assert.deepEqual(engine.preview(one).map((part) => part.unknown), [false]);
+  const [pair] = fallen(engine, ['gg', [6, 5], [6, 4]]);
+  for (const redistribute of MODES) assert.equal(line(engine.preview([...one, { text: 'g' }], { redistribute })), 'd5 | ');
+  assert.equal(everyWay(engine, [...one, { text: 'g' }]).dice, 'd6:1? d6:1?');
+  assert.equal(everyWay(engine, [pair, ...one]).dice, 'd6:5= d6:4= d6:1?');
+});
+
+test('a notation that reads a part in another way in the formula, with no call, is still a defect', () => {
+  // It reads any sum as its first number.
+  const broken: Notation = { name: 'broken', read: (text, { build }) => ({ tree: build.number({ value: 1, start: 0, end: text.length }) }) };
+  const engine = oneCall(broken);
+  for (const go of [() => engine.roll([{ text: '1' }, { text: '2' }]), () => engine.preview([{ text: '1' }, { text: '2' }])]) assert.throws(go, /^Error: A part reads in another way in the formula than alone\. This is a defect of diceglot\.$/);
+  // And so is a call that is in one part only, when the others do not match.
+  const lost: Notation = { ...whole, name: 'lost', read: (text, context) => (text.includes('+') ? broken.read(text, context) : whole.read(text, context)) };
+  assert.throws(() => oneCall(lost).preview([{ text: '1d6' }, { text: '1d4' }]), /This is a defect of diceglot/);
+});
+
+test('the limits are for a list that is one call too', () => {
+  const big = oneCall().edit(oneCall().roll('90d6', { random: random.seeded(1) }));
+  const list = [...big, { text: '20d6' }];
+  const at = (limits: object): DiceEngine => oneCall(whole, { limits } as never);
+  assert.equal(code(() => at({ dice: 100 }).preview(list)), 'no error', 'only the function knows how many dice there are');
+  assert.equal(code(() => at({ dice: 100 }).roll(list)), 'tooManyDice');
+  assert.equal(code(() => at({ steps: 100 }).preview(list)), 'tooManySteps');
+  assert.equal(code(() => at({ length: 5 }).preview(list)), 'tooLong');
+  const long = Array.from({ length: 300 }, (): RollPart[] => oneCall().edit(oneCall().roll('1d6'))).flat();
+  const engine = at({ length: 10000 });
+  const start = performance.now();
+  for (const redistribute of MODES) assert.equal(engine.roll([...long, { text: '1d6' }], { redistribute }).dice.filter((die) => die.reused).length, 300);
+  assert.ok(performance.now() - start < 3000);
 });
 
 // What is wrong

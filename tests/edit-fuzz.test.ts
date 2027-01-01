@@ -6,18 +6,20 @@
  *   where the mode lets it, and the program is asked only for the dice that are missing;
  * - `rollAsync`, a `rollDice` that answers null and a replay of `draws` give the same roll;
  * - the result of an edited roll can be edited again;
- * - when a number of the program changed, an old die shows a face that fell on a die of its type, and keeps its number.
+ * - when a number of the program changed, an old die shows a face that fell on a die of its type, and keeps its number;
+ * - the same rules hold for a notation that reads a whole sum as one call, where only the first parts can keep their dice.
  *
  * `FUZZ_COUNT` and `FUZZ_SEED` in the environment make a bigger run, with other formulas.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createEngine, random, withDefaults } from './all.ts';
+import { ALL, createEngine, random, withDefaults } from './all.ts';
 import type { DiceConfig, DiceEngine, DieRequest, Outcome, PartDie, PreviewDie, Redistribute, Resolved, RollPart, TableSource } from './all.ts';
 import { DiceError } from './all.ts';
 import { EXTENDED, functions, generate, modifiers, numbers, resolve, table } from './formulas.ts';
 import { unnamed } from './helpers.ts';
+import { beside, sharesCall, together, whole } from './whole.ts';
 
 interface Case {
   id: string;
@@ -340,6 +342,132 @@ test('when a number changed, an old die shows a face that fell on a die of its t
   // Only the second throw of an old die may be an old die with a new number.
   assert.ok(seen.rolled > 1000 && seen.kept > 3000 && seen.made > 3000 && seen.left < seen.numbers / 20, JSON.stringify(seen));
 });
+
+// A sum that is one call
+
+/** What the program has for a roll: two numbers, and the cells of its table. */
+interface World {
+  n: number;
+  m: number;
+  cells: readonly string[];
+}
+
+const SAVED: Record<string, { formula: string; notation: string }> = {
+  six: { formula: '2d6', notation: 'plain' },
+  odd: { formula: '2d[1,3,5]', notation: 'obsidiandiceroller' },
+  burst: { formula: '2d6!', notation: 'plain' },
+  mixed: { formula: '1d6+1d4', notation: 'plain' },
+  tens: { formula: '1d36%', notation: 'obsidiandiceroller' },
+  twice: { formula: '2d6r1', notation: 'plain' },
+};
+const TERMS = ['1d6', '2d6', '3d6!', '1d4', '2d4!', '1d20', '2d[1,3,5]', '1d5', '2', '(n)d6', '1d(m)', '(n)d(m)!', 'n', '[[loot]]', '1d1', ...Object.keys(SAVED)];
+const CELLS = [['1', '2d6', '1d4'], ['1', '2d6', '1d4'], ['2d6', '3', '1d4']];
+
+const inWorld = ({ n, m, cells }: World): DiceConfig => ({
+  resolve: (name) => (name === 'n' ? n : name === 'm' ? m : SAVED[name]),
+  table: () => ({ pick: (next) => ({ text: cells[Math.floor(next() * cells.length)] }) }),
+});
+
+/** Each face of some dice of parts, with the type of its die. */
+const typed = (dice: readonly Pick<PartDie, 'die' | 'rolls' | 'explosions'>[]): string[] => dice.flatMap((die) => [die, ...die.explosions].flatMap(({ rolls }) => rolls.map((face) => `${die.die} ${face}`)));
+
+for (const notation of [whole, together, beside]) {
+  test(`a list that is one call follows the same rules (${notation.name}, Safeguard S66)`, async (t) => {
+    const next = numbers(Number(process.env.FUZZ_SEED ?? 20261222) + 1);
+    const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)];
+    const formula = (): string => Array.from({ length: 1 + Math.floor(next() * 3) }, () => pick(TERMS)).reduce((text, term) => text + pick(['+', '-', ' + ']) + term);
+    const engine = createEngine({ notation: [notation, ...ALL] });
+    const seen = { rolled: 0, kept: 0, discarded: 0, made: 0, dropped: 0 };
+    // Each list is rolled in many ways, so there are fewer of them.
+    for (let i = Number(process.env.FUZZ_COUNT ?? 3000) / 3; i > 0; i--) {
+      const world = (): World => ({ n: 1 + Math.floor(next() * 4), m: 2 + Math.floor(next() * 5), cells: pick(CELLS) });
+      const before = world();
+      const after = next() < 0.5 ? before : world();
+
+      // Parts of one or more results, some of them changed, and new ones.
+      const list: RollPart[] = [];
+      for (let count = 2 + Math.floor(next() * 3); count > 0; count--) {
+        const what = next();
+        if (what < 0.3) {
+          list.push({ op: pick(['+', '-'] as const), text: formula() });
+          continue;
+        }
+        const parts = copy(engine.edit(engine.roll(formula(), { ...inWorld(before), random: numbers(Math.floor(next() * 1e9)) })));
+        const [part] = parts;
+        if (what < 0.37) part.text = formula();
+        else if (what < 0.44) part.text = '';
+        else if (what < 0.5 && part.dice?.length) (pick(part.dice) as PartDie).out = true;
+        else if (what < 0.6) part.op = part.op === '-' ? '+' : '-';
+        list.push(...parts);
+      }
+      // When each call is of one part only, the list is like any other.
+      const texts = list.map((part) => part.text).filter((text) => text !== '');
+      if (notation === beside ? !sharesCall(texts) : texts.length < 2) continue;
+      const why = `${JSON.stringify(list.map(({ op, text, dice }) => [op, text, dice && typed(dice)]))}, ${JSON.stringify([before, after])}`;
+      const original = copy(list);
+
+      const said = engine.preview(list);
+      assert.deepEqual(list, original, why);
+      assert.ok(said.every((part) => part.unknown), why);
+      assert.deepEqual(typed(said.flatMap((part) => part.dice).filter((die) => die.state !== 'new')).sort(), typed(list.flatMap((part) => part.dice ?? [])).sort(), `each die that fell is in one place: ${why}`);
+      // The parts that keep their dice are the first ones, and did not change.
+      const keeps = said.map((part, at) => part.text === '' || (list[at].rolled?.text === part.text && part.dice.every((die) => die.state === 'kept')));
+      const end = keeps.indexOf(false) < 0 ? said.length : keeps.indexOf(false);
+      said.forEach((part, at) => part.dice.forEach((die) => assert.ok(die.state === (part.text !== '' && at < end ? 'kept' : 'discarded') || die.state === 'new', why)));
+      const kept = said.flatMap((part) => part.dice.filter((die) => die.state === 'kept'));
+
+      const seed = Math.floor(next() * 1e9);
+      const config = inWorld(after);
+      const roll = (options: DiceConfig & { redistribute?: Redistribute } = {}): ReturnType<DiceEngine['tryRoll']> => engine.tryRoll(list, { ...config, random: numbers(seed), ...options });
+      const got = roll();
+      const asked: DieRequest[] = [];
+      assert.deepEqual(unnamed(roll({ rollDice: (dice) => (asked.push(...dice), dice.map(() => null)) })), unnamed(got), `with rollDice: ${why}`);
+      const { resolve } = config;
+      const late = await engine.tryRollAsync(list, { ...config, random: numbers(seed), resolve: (name, context) => Promise.resolve(resolve?.(name, context) as Resolved | undefined) });
+      assert.deepEqual(unnamed(late), unnamed(got), `rollAsync: ${why}`);
+      for (const redistribute of MODES) {
+        assert.deepEqual(engine.preview(list, { redistribute }), said, why);
+        assert.deepEqual(unnamed(roll({ redistribute })), unnamed(got), `${redistribute}: ${why}`);
+      }
+      assert.ok(got.ok, why);
+
+      const ids = got.dice.flatMap((die) => die.thrownIds);
+      assert.equal(new Set(ids).size, ids.length, `no die is used twice: ${why}`);
+      const old = new Set(list.flatMap((part) => part.rolled?.thrown.flat() ?? []));
+      assert.ok(asked.every((die) => die.reason === 'reroll' || !old.has(die.thrownId)), `a new die has a new number: ${why}`);
+
+      // An old die shows a face that fell on a die of its type, and that `preview` did not call discarded.
+      const reused = new Set(got.dice.filter((die) => die.reused).flatMap((die) => die.thrownIds));
+      const again = copy(engine.edit(got));
+      const faces = typed(kept);
+      const used = typed(again.flatMap((part) => part.dice ?? []).filter((die) => die.thrownIds.length > 0 && die.thrownIds.every((id) => reused.has(id))).map((die) => ({ ...die, explosions: die.explosions.filter((one) => one.thrownIds.every((id) => reused.has(id))) })));
+      for (const face of used) {
+        const place = faces.indexOf(face);
+        assert.ok(place >= 0, `${face} did not fall on a die that stays: ${why}`);
+        faces.splice(place, 1);
+      }
+      // With nothing else changed, and with the dice thrown in the order of the text, every one that stays is there, in its order and with its number.
+      if (before === after && notation !== together) {
+        const first = got.dice.slice(0, got.dice.findIndex((die) => !die.reused) >>> 0);
+        const stay = kept.flatMap((die) => die.thrownIds.concat(die.explosions.flatMap((one) => one.thrownIds)));
+        assert.equal(reused.size, stay.length, `every die that stays is in the result: ${why}`);
+        assert.equal(first.flatMap((die) => die.thrownIds).length, stay.length, `the old dice are the first ones: ${why}`);
+        if (new Set(list.flatMap((part) => part.rolled?.rollId ?? [])).size === 1) assert.deepEqual([...reused].sort((a, b) => a - b), stay.sort((a, b) => a - b), `an old die keeps its number: ${why}`);
+      }
+
+      const replay = engine.roll(got.formula, { ...config, random: random.sequence(got.draws) });
+      assert.deepEqual([replay.value, replay.text], [got.value, got.text], `replay: ${why}`);
+      assert.deepEqual(essence(engine.roll(again, { ...config, random: NONE })), essence(got), `edited again: ${why}`);
+      seen.rolled++;
+      seen.kept += used.length;
+      seen.discarded += said.flatMap((part) => part.dice).filter((die) => die.state === 'discarded').length;
+      seen.made += ids.length - reused.size;
+      seen.dropped += faces.length;
+    }
+    t.diagnostic(JSON.stringify(seen));
+    assert.ok(seen.rolled > 600 && seen.kept > 900 && seen.discarded > 900 && seen.made > 1500 && seen.dropped > 100, JSON.stringify(seen));
+  });
+}
 
 test('the changes of the fuzz cover every state', () => {
   assert.ok(tally.kept > 5000 && tally.moved > 1000 && tally.made > 3000 && tally.discarded > 1000 && tally.unknown > 100, JSON.stringify(tally));

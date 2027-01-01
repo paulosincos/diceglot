@@ -68,6 +68,17 @@ export function thrownFor(type: string): number {
   return digitsOf(type)?.filter((digit) => digit > 1).length ?? 1;
 }
 
+/**
+ * The types of the dice thrown for one die of this type: a `d36%` is a `d3` and a `d6`. Null is a digit with one face, which
+ * is not thrown. With `apart`, a digit has a type of its own, `d36% 0` and `d36% 1`, and is not the die of the same faces.
+ */
+export function thrownTypes(type: string, apart: boolean): (string | null)[] {
+  const digits = digitsOf(type)?.filter((digit) => digit > 0);
+  if (!digits) return [type];
+  let order = 0;
+  return digits.map((digit) => (digit > 1 ? (apart ? `${type} ${order++}` : rangeType(1, digit)) : null));
+}
+
 /** The faces of a die that has a name and not a number, such as `ability`; null when no notation has a die with this name. */
 function facesOfKind(type: string, notations: readonly Notation[]): NotationSymbols['dice'][string] | null {
   for (const { symbols } of notations) if (symbols && Object.prototype.hasOwnProperty.call(symbols.dice, type)) return symbols.dice[type];

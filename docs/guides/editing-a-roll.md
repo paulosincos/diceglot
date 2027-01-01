@@ -118,7 +118,7 @@ error?.text; // → 'Part 2: The die at position 2 needs its faces, such as d6.'
 
 `preview` does not call `resolve`, `table` or `rollDice`. To count the dice of a function, such as `repeat`, it runs the function with random numbers of its own.
 
-It cannot know if a die will explode or be rolled again. And when `unknown` is true, the part has something else that only the roll tells, such as a saved formula, a table or `(1d4)d6`.
+It cannot know if a die will explode or be rolled again. And when `unknown` is true, the part has something else that only the roll tells, such as a saved formula, a table or `(1d4)d6`, or [one call rolls the whole sum](#when-one-call-rolls-the-whole-sum).
 
 ### Choosing the die that leaves
 
@@ -152,6 +152,18 @@ A part that did not change gives exactly the same again, with its saved formulas
 A number that changed may also change which dice explode or are thrown again, so the faces of before may be on other dice. Then each die takes, in `thrownIds`, the number of the first old die of its part that has the same type, showed the same face, and still has its number free. When there is none, it takes a new number, and `reused` is still true: when a die that showed 1 and then 5 is not thrown again any more, the 5 may be the next die, and one number cannot be of two dice.
 
 When the text of that part changes, those dice are rolled again, and they do not go to another place. The dice that are written in the text are kept as usual.
+
+## When one call rolls the whole sum
+
+Some notations read a sum as one call of a function of their own, and that function throws all the dice. The notations of this package do not. Then `edit` gives the whole sum as one part. You can still put more parts beside it, but the engine cannot see which part asks for a die. So there are other rules for a list where one call rolls more than one part:
+
+- **The first parts that did not change keep their dice.** With `{ text: '1d4' }` after an old `1d6`, only the d4 is rolled.
+- **From the first part that is new or changed, every die is rolled**, the ones of old parts too: one of their faces could go to another part. So put a new part at the end. A part with an empty text does not count.
+- **A part is rolled again, and the ones after it, when nobody can tell which die had each random number:** it has dice of more than one type and one of them exploded or was thrown again, or it has dice and a table.
+- **No die takes another place**, so the four values of `redistribute` do the same.
+- **`unknown` is true in every part of `preview`**: only the roll tells which dice the function throws. `preview` shows the dice that wait for the function as `kept`. They are used in the order they were thrown, while the function asks for dice of the same types. When it asks for another type, what is left is rolled.
+
+The result is one part again.
 
 ## What cannot be edited
 

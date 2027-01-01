@@ -2,6 +2,7 @@
  * Reads a list of parts: checks what the program gave, joins the texts in one formula, and says what each part has
  * written and where it is in the tree of the formula (decision D61).
  */
+import { childrenOf } from '../ast.ts';
 import type { Formula, FormulaNode } from '../ast.ts';
 import { DiceError } from '../errors.ts';
 import { message } from '../messages.ts';
@@ -10,7 +11,7 @@ import { detect, notationNamed } from '../notations.ts';
 import { readMain } from '../readers.ts';
 import type { PartDie, PartExplosion, PartRolled, RollPart, Settings } from '../types.ts';
 import { positionsOf, sumOf, writtenIn } from './terms.ts';
-import type { Written } from './terms.ts';
+import type { Written, WrittenTerm } from './terms.ts';
 
 /** A part that was checked, with its sign taken out of its text. */
 export interface ReadPart {
@@ -23,8 +24,10 @@ export interface ReadPart {
   readonly written: Written;
   /** The tree of the text alone; null for dice of symbols and for a part that is out. */
   readonly alone: { readonly tree: Formula; readonly written: Written } | null;
-  /** Its nodes in the sum of the formula: one, or more when its text has a sum. */
+  /** Its nodes in the sum of the formula: one, or more when its text has a sum. None in a list that is joined. */
   readonly nodes: readonly FormulaNode[];
+  /** The terms of dice of the whole formula that are in its text. */
+  readonly terms: readonly WrittenTerm[];
 }
 
 /** A list of parts, read. */
@@ -34,6 +37,8 @@ export interface ReadParts {
   /** The settings of the roll, with the notation decided. */
   readonly settings: Settings;
   readonly parts: readonly ReadPart[];
+  /** Is the list joined? Then a function rolls more than one part in one call, and nobody can tell which part it is rolling. */
+  readonly joined: boolean;
 }
 
 const NOTHING: Written = /* @__PURE__ */ Object.freeze({ terms: [], calls: false, names: [], calculated: false });
@@ -140,6 +145,35 @@ function readAlone(text: string, index: number, settings: Settings): { tree: For
   }
 }
 
+/** Where the text of a part is in the formula. */
+interface Place {
+  readonly start: number;
+  readonly end: number;
+}
+
+/** Is there something of two parts in the node? `places` are in order, with no empty one. */
+function coversTwo({ start, end }: FormulaNode, places: readonly Place[]): boolean {
+  // The first part that ends after the start of the node.
+  let first = 0;
+  for (let last = places.length; first < last; ) {
+    const middle = (first + last) >> 1;
+    if (places[middle].end > start) last = middle;
+    else first = middle + 1;
+  }
+  return first + 1 < places.length && places[first + 1].start < end;
+}
+
+/** Is there a call with more than one part in it? Safeguard S22 (docs/safeguards.md): a list of what is left, not recursion. */
+function isJoined(nodes: readonly FormulaNode[], places: readonly Place[]): boolean {
+  const todo = [...nodes];
+  for (let node = todo.pop(); node !== undefined; node = todo.pop()) {
+    if (!coversTwo(node, places)) continue;
+    if (node.type === 'call') return true;
+    for (const child of childrenOf(node)) todo.push(child);
+  }
+  return false;
+}
+
 /**
  * Reads a list of parts as one formula. `given` says that the call chose the notation. Throws a `TypeError` for a list
  * that is not one, and a `DiceError` for a text that cannot be read.
@@ -161,6 +195,7 @@ export function readParts(given: readonly unknown[], base: Settings, chosen: boo
   const tree = readMain(formula, settings.notation, settings);
   const { terms, ...rest } = writtenIn(tree.node, formula);
   const nodes = sumOf(tree.node);
+  const joined = isJoined(nodes, starts.map((start, i) => ({ start, end: start + pieces[i].text.length })).filter(({ start, end }) => end > start));
   let term = 0;
   let node = 0;
   const parts = pieces.map((piece, i): ReadPart => {
@@ -172,9 +207,11 @@ export function readParts(given: readonly unknown[], base: Settings, chosen: boo
     const from = node;
     while (node < nodes.length && nodes[node].end <= end) node++;
     const own = terms.slice(first, term);
+    // The terms of the formula may be another way to read the same text, so a part has the ones of its own reading.
+    if (joined) return { ...piece, dice, rolled, written: piece.text === '' ? NOTHING : (one?.written ?? { ...rest, terms: own }), alone: one, nodes: [], terms: own };
     // Each part is a whole formula, and a sign comes before the next one: together they read as they do alone.
     if (one && (own.length !== one.written.terms.length || node - from !== sumOf(one.tree.node).length)) throw new Error('A part reads in another way in the formula than alone. This is a defect of diceglot.');
-    return { ...piece, dice, rolled, written: piece.text === '' ? NOTHING : { ...(one?.written ?? rest), terms: own }, alone: one, nodes: nodes.slice(from, node) };
+    return { ...piece, dice, rolled, written: piece.text === '' ? NOTHING : { ...(one?.written ?? rest), terms: own }, alone: one, nodes: nodes.slice(from, node), terms: own };
   });
-  return { formula, tree, settings, parts };
+  return { formula, tree, settings, parts, joined };
 }

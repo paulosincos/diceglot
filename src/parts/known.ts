@@ -7,14 +7,24 @@
  * make it roll other dice, so the type of each die is compared when it takes its number. The number of the thrown die goes
  * by the face: a random number does not say which die had it, because a reroll may come after all the dice.
  *
+ * A list that is joined is one part here: the parts that `arrange` kept, put together. What comes after them in the formula
+ * may ask for its dice in the same call, so the type of each die is always compared.
+ *
  * Safeguard S66 (docs/safeguards.md): a face goes to a die of the same type, and only once.
  */
-import type { FormulaNode } from '../ast.ts';
+import type { DiceNode, FormulaNode } from '../ast.ts';
 import { numberOfFace } from '../attempts.ts';
-import type { DieRequest, DieTrace, Outcome } from '../types.ts';
+import type { DieRequest, DieTrace, Outcome, PartDie, PartRolled } from '../types.ts';
+import { typesOf, typesOfDraws } from './arrange.ts';
 import type { Arranged, Loose, Seat } from './arrange.ts';
 import type { Notation } from '../notation.ts';
-import { digitsOf, flat, listType, positionsOf, rangeType, thrownFor } from './terms.ts';
+import { digitsOf, flat, listType, positionsOf, rangeType, thrownFor, thrownTypes } from './terms.ts';
+
+/** A die that the roll asked for, with its type. */
+interface Owed {
+  readonly die: DieRequest;
+  readonly type: string;
+}
 
 /** A part in the roll. */
 interface Part {
@@ -22,16 +32,12 @@ interface Part {
   /** How many of its numbers were given again; only for a part that did not change. */
   at: number;
   /** The dice that were told to take one of its numbers and did not take it yet, by their number in this roll. */
-  readonly owed: Map<number, DieRequest>;
+  readonly owed: Map<number, Owed>;
   /** Did it stop being the same? A saved formula or a table changed in the meantime, so the rest of it is rolled. */
   broken: boolean;
-  /** Did a number that it reads change? Then it may roll other dice, and the type of each one is compared with `types`. */
+  /** May it roll other dice, because a number that it reads changed, or because its list is joined? Then the type of each one is compared with `types`. */
   moved: boolean;
-  /**
-   * The types of the dice that had its numbers, when it has dice of one type only, in an order that repeats: a `d36%` is a
-   * `d3` and a `d6`. Null is a number that no thrown die had: the row of a table, or a die of one face. The whole list is
-   * null when nobody can tell whose each number is.
-   */
+  /** The types of the dice that had its numbers, in an order that repeats; null when nobody can tell them (`typesOf`). */
   readonly types: readonly (string | null)[] | null;
   /** The thrown dice it had, when it did not change: the ones of the formula, and the ones that explosions made. */
   readonly old: { readonly thrown: Faces; readonly made: Faces };
@@ -64,26 +70,30 @@ function firstOf(node: FormulaNode): FormulaNode {
 
 const NONE: Part['old'] = /* @__PURE__ */ Object.freeze({ thrown: new Map(), made: new Map() });
 
-/** Whose the numbers of a part that did not change are, for `Part.types`. */
-function typesOf({ dice, rolled }: Arranged['read']): Part['types'] {
-  const { draws, faces, tables } = rolled as NonNullable<typeof rolled>;
-  if (dice.length === 0) return draws.length === tables.length ? [null] : null;
-  const type = dice[0].die;
-  if (dice.some((die) => die.die !== type)) return null;
-  const digits = digitsOf(type)?.filter((digit) => digit > 0);
-  // Other numbers are of tables, or of dice of symbols, which are not in the list.
-  if (draws.length !== (digits ? digits.length * dice.length : faces.length)) return null;
-  if (digits) return digits.map((digit) => (digit > 1 ? rangeType(1, digit) : null));
-  return [dice.every((die) => die.thrownIds.length === 0) ? null : type];
-}
-
 const typeOfRequest = ({ faces, min, max }: DieRequest): string => (faces ? listType(faces as readonly number[]) : rangeType(min, max));
+
+/**
+ * The type of each die of a group that a list that is joined asks for. Dice of every part are there, so a digit of a `d36%`
+ * has a type of its own, and a die of symbols has one that no old die has.
+ */
+function typesApart(wants: readonly DieRequest[], terms: readonly (object | null)[]): string[] {
+  const orders = new Map<object, number>();
+  return wants.map((want, i) => {
+    if (Array.isArray(want.faces?.[0])) return 'symbols';
+    const term = terms[i] as DiceNode | null;
+    if (term?.faces.type !== 'digits') return typeOfRequest(want);
+    const order = orders.get(term) ?? 0;
+    orders.set(term, order + 1);
+    const types = thrownTypes(`d${term.faces.digits.join('')}%`, true).filter((type) => type !== null);
+    return types[order % types.length];
+  });
+}
 
 /** A face of a type, for `Faces`. */
 const faceKey = (type: string, face: number): string => `${type} ${face}`;
 
 /** The thrown dice of a part that did not change, by the faces they showed, for `Part.old`. */
-function oldDice({ dice }: Arranged['read'], notations: readonly Notation[]): Part['old'] {
+function oldDice({ dice }: Arranged['read'], notations: readonly Notation[], apart = false): Part['old'] {
   const thrown = new Map<string, number[]>();
   const made = new Map<string, number[]>();
   const add = (faces: Map<string, number[]>, type: string, face: number, id: number | undefined): void => {
@@ -94,8 +104,8 @@ function oldDice({ dice }: Arranged['read'], notations: readonly Notation[]): Pa
     else faces.set(key, [id]);
   };
   for (const { die: type, rolls, thrownIds, explosions } of dice) {
-    const digits = digitsOf(type)?.filter((digit) => digit > 1);
-    if (digits) positionsOf(type, rolls[0], notations)?.forEach((digit, i) => add(thrown, rangeType(1, digits[i]), digit, thrownIds[i]));
+    const digits = thrownTypes(type, apart).filter((one) => one !== null);
+    if (digitsOf(type)) positionsOf(type, rolls[0], notations)?.forEach((digit, i) => add(thrown, digits[i], digit, thrownIds[i]));
     // An explosion that a reroll took away is one of these faces: the result does not have its number.
     else for (const face of rolls) add(thrown, type, face, thrownIds[0]);
     for (const one of explosions) for (const face of one.rolls) add(made, type, face, one.thrownIds[0]);
@@ -104,19 +114,18 @@ function oldDice({ dice }: Arranged['read'], notations: readonly Notation[]): Pa
   return { thrown, made };
 }
 
-/** Can `die` take the next number of the part? It has to be of the type of the die that had it. Without `die`, the number is for no thrown die. */
-function fits({ at, types, moved }: Part, die: DieRequest | undefined): boolean {
+/** Can this die take the next number of the part? It has to be of the type of the die that had it. Without one, the number is for no thrown die. */
+function fits({ at, types, moved }: Part, owed: Owed | undefined): boolean {
   if (!moved || !types) return true;
   const type = types[at % types.length];
-  if (!die) return type === null;
-  // A part with dice of symbols has no `types`, so the faces are numbers.
-  return type === typeOfRequest(die);
+  return type === (owed ? owed.type : null);
 }
 
 export class Known {
-  private readonly parts: readonly Part[];
   private readonly places = new Map<object, Place>();
   private readonly entries = new Map<FormulaNode, Part>();
+  /** In a list that is joined, the terms that are written in the parts that keep no dice. */
+  private readonly rolled = new Set<object>();
   private current: Part | null = null;
   /** Where the dice of each part start, in the order of the roll. */
   private readonly starts = new Map<Part, number>();
@@ -141,25 +150,64 @@ export class Known {
 
   private readonly notations: readonly Notation[];
 
-  constructor(arranged: readonly Arranged[], notations: readonly Notation[]) {
+  /** `joined`: is the list joined (`ReadParts`)? */
+  constructor(arranged: readonly Arranged[], notations: readonly Notation[], joined: boolean) {
     this.notations = notations;
-    this.parts = arranged.map((one): Part => {
+    for (const { read } of arranged) {
+      const ids = flat([...(read.rolled?.thrown ?? []), ...flat(read.dice.map((die) => [die.thrownIds, ...die.explosions.map((other) => other.thrownIds)]))]);
+      this.next = Math.max(this.next, read.rolled?.free ?? 0);
+      for (const id of ids) this.next = Math.max(this.next, id + 1);
+    }
+    if (joined) {
+      for (const { whole, read } of arranged) if (!whole) for (const { node } of read.terms) this.rolled.add(node);
+      // It is rolled from the start to the end.
+      this.current = this.join(arranged.filter(({ whole }) => whole).map(({ read }) => read));
+      this.starts.set(this.current, 0);
+      return;
+    }
+    const parts = arranged.map((one): Part => {
       const { read, turns, whole } = one;
       const part: Part = { arranged: one, at: 0, owed: new Map(), broken: false, moved: false, types: whole ? typesOf(read) : null, old: whole ? oldDice(read, notations) : NONE };
       read.written.terms.forEach(({ node }, i) => this.places.set(node, { part, turns: whole ? [] : turns[i], turn: 0 }));
       for (const node of read.nodes) this.entries.set(firstOf(node), part);
-      const ids = flat([...(read.rolled?.thrown ?? []), ...flat(read.dice.map((die) => [die.thrownIds, ...die.explosions.map((other) => other.thrownIds)]))]);
-      this.next = Math.max(this.next, read.rolled?.free ?? 0);
-      for (const id of ids) this.next = Math.max(this.next, id + 1);
       return part;
     });
     // The numbers of a part that did not change are its own, unless another part has them: the list may come from two results.
-    for (const part of this.parts) {
+    for (const part of parts) {
       if (!part.arranged.whole) continue;
       const again = new Map<number, number>();
       for (const id of flat(part.arranged.read.rolled?.thrown ?? [])) again.set(id, this.take(id));
       this.kept.set(part, again);
     }
+  }
+
+  /**
+   * The parts of a list that is joined that did not change, as one part. The list may come from two results, so each die gets
+   * here the number that it has in this roll.
+   */
+  private join(reads: readonly Arranged['read'][]): Part {
+    const again = new Map<number, number>();
+    const renumber = (ids: readonly number[]): number[] =>
+      ids.map((id) => {
+        const number = this.take(id);
+        again.set(number, number);
+        return number;
+      });
+    const dice = flat(reads.map((read) => read.dice)).map((die): PartDie => ({ ...die, thrownIds: renumber(die.thrownIds), explosions: die.explosions.map((made) => ({ ...made, thrownIds: renumber(made.thrownIds) })) }));
+    const all = <T>(list: (rolled: PartRolled) => readonly T[]): T[] => flat(reads.map(({ rolled }) => list(rolled as PartRolled)));
+    const rolled: PartRolled = { text: '', notation: '', rollId: '', terms: [], draws: all((one) => one.draws), faces: [], thrown: [], free: 0, names: all((one) => one.names), tables: all((one) => one.tables), block: true };
+    const read: Arranged['read'] = { op: '+', text: '', dice, rolled, written: { terms: [], calls: false, names: [], calculated: false }, alone: null, nodes: [], terms: [] };
+    const part: Part = {
+      arranged: { read, whole: true, seats: [], turns: [], varies: false, joined: true, discarded: [] },
+      at: 0,
+      owed: new Map(),
+      broken: false,
+      moved: true,
+      types: flat(reads.map((one) => typesOfDraws(one) as NonNullable<Part['types']>)),
+      old: oldDice(read, this.notations, true),
+    };
+    this.kept.set(part, again);
+    return part;
   }
 
   /** The roll is going to work out `node`. The parts are rolled one after the other, so this says which one is being rolled. */
@@ -176,7 +224,8 @@ export class Known {
     if (!part?.arranged.whole) return;
     const { names, tables } = part.arranged.read.rolled as NonNullable<Arranged['read']['rolled']>;
     const before = (kind === 'name' ? names : tables).filter(([name]) => name === key);
-    if (before.some(([, was]) => was === value)) return;
+    // In a list that is joined, only a part that is new reads what nobody read before.
+    if (before.some(([, was]) => was === value) || (part.arranged.joined && before.length === 0)) return;
     // A number that changed may say how many dice there are, or how many faces they have. With one type of dice, `number` sees if each one is still of that type.
     // A saved formula that is now a number had dice of its own, and nobody else can take them.
     if (typeof value === 'number' && part.types && !before.some(([, was]) => typeof was === 'string')) part.moved = true;
@@ -198,23 +247,23 @@ export class Known {
     this.taker = null;
     if (!part?.arranged.whole) return [];
     const { owed } = part;
-    const die = id === null ? undefined : owed.get(id);
+    const one = id === null ? undefined : owed.get(id);
     // A die that had no number to take is a new one, and the numbers that are left stay for the dice that wait for them.
-    if (id !== null && !die) return [];
+    if (id !== null && !one) return [];
     if (!part.broken) {
       const { draws } = part.arranged.read.rolled as NonNullable<Arranged['read']['rolled']>;
-      if (part.at < draws.length && fits(part, die)) {
+      if (part.at < draws.length && fits(part, one)) {
         const draw = draws[part.at++];
-        if (die) {
-          owed.delete(die.thrownId);
-          this.show(part, die, draw);
+        if (one) {
+          owed.delete(one.die.thrownId);
+          this.show(part, one, draw);
         }
         return draw;
       }
       part.broken = true;
     }
-    if (!die) return [];
-    const lost = [...owed.values()];
+    if (!one) return [];
+    const lost = [...owed.values()].map(({ die }) => die);
     owed.clear();
     for (const { thrownId } of lost) this.throwNow(thrownId);
     return lost;
@@ -225,11 +274,11 @@ export class Known {
    * the same with `rollDice`, which asks for its explosions by it. A die of an explosion waits until it is in the result,
    * because a reroll may take it away.
    */
-  private show(part: Part, die: DieRequest, draw: number): void {
+  private show(part: Part, { die, type }: Owed, draw: number): void {
     const { thrownId, reason, faces, min, sides } = die;
     if (reason === 'reroll') return;
     const position = Math.floor(draw * sides);
-    this.shown.set(thrownId, { part, made: reason === 'explosion', face: faceKey(typeOfRequest(die), faces ? (faces[position] as number) : min + position) });
+    this.shown.set(thrownId, { part, made: reason === 'explosion', face: faceKey(type, faces ? (faces[position] as number) : min + position) });
     if (reason === 'throw') this.numberOf(thrownId);
   }
 
@@ -262,6 +311,7 @@ export class Known {
    */
   answer(wants: readonly DieRequest[], terms: readonly (object | null)[]): (number | null | undefined)[] {
     const orders = new Map<Place, number>();
+    const types = this.current?.arranged.joined ? typesApart(wants, terms) : null;
     return wants.map((want, i) => {
       const term = terms[i];
       const place = term ? this.places.get(term) : undefined;
@@ -270,8 +320,8 @@ export class Known {
         // Dice of symbols are all one node, so the part that is being rolled does not say whose they are.
         const { draws } = part.arranged.read.rolled as NonNullable<Arranged['read']['rolled']>;
         if (place && Array.isArray(want.faces?.[0])) return draws[part.at++];
-        if (!part.broken && part.at + part.owed.size < draws.length) {
-          part.owed.set(want.thrownId, want);
+        if (!part.broken && !(term && this.rolled.has(term)) && part.at + part.owed.size < draws.length) {
+          part.owed.set(want.thrownId, { die: want, type: types ? types[i] : typeOfRequest(want) });
           return null;
         }
       } else if (place && want.reason === 'throw') this.seat(place, want, orders);
@@ -335,14 +385,21 @@ export class Known {
     const starts = [...this.starts];
     starts.forEach(([part, from], i) => {
       const own = dice.slice(from, starts[i + 1]?.[1] ?? dice.length);
-      const { whole, read } = part.arranged;
+      const { whole, read, joined } = part.arranged;
       const thrown = read.rolled?.thrown ?? [];
       const isOld = (die: DieTrace): boolean => !die.thrownIds.some((id) => this.fresh.has(id));
       const same = whole && !part.broken && !part.moved && thrown.length === own.length && own.every(isOld);
       const again = this.kept.get(part);
+      // A die with one face is not thrown: it is as old as its part. In a list that is joined, the old ones are the first ones.
+      const single = read.dice.filter((die) => die.thrownIds.length === 0).map((die) => die.rolls[0]).reverse();
+      const isOldSingle = ({ rolls }: DieTrace): boolean => {
+        if (!joined) return whole;
+        if (single.length === 0 || single[single.length - 1] !== rolls[0]) return false;
+        single.pop();
+        return true;
+      };
       own.forEach((die, k) => {
-        // A die with one face is not thrown: it is as old as its part.
-        die.reused = die.thrownIds.length > 0 ? isOld(die) : whole;
+        die.reused = die.thrownIds.length > 0 ? isOld(die) : isOldSingle(die);
         die.thrownIds = same ? thrown[k].map((id) => again?.get(id) as number) : die.thrownIds.map((id) => this.numberOf(id));
       });
     });
