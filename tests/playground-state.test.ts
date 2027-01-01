@@ -8,14 +8,14 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import test from 'node:test';
-import { basic, createEngine, DEFAULT_LIMITS, isName, obsidiandiceroller, random, rpgdiceroller } from '../src/index.ts';
+import { basic, createEngine, DEFAULT_LIMITS, isName, MAX_LIMITS, obsidiandiceroller, random, rpgdiceroller } from '../src/index.ts';
 import { avrae, fvtt, isNarrative, narrative, roll20, rollem } from './external.ts';
 import { codeFor, installFor, installLine } from '../playground/src/code.ts';
 import { EXAMPLES } from '../playground/src/examples.ts';
 import { parseNames, parseTables, tableSource, toRollOptions } from '../playground/src/config.ts';
 import { NAMES, notationsFor, READ_BY_AUTO } from '../playground/src/notations.ts';
-import { addToHistory, CHECK_PAUSE_MS, DEFAULT_STATE, decodeHash, encodeHash, fromBase64Url, HISTORY_MAX, holdsRoll, MAX_HASH_CHARS, pause, toBase64Url } from '../playground/src/state.ts';
-import type { Clock, State } from '../playground/src/state.ts';
+import { addToHistory, areaOf, CHECK_PAUSE_MS, DEFAULT_STATE, decodeHash, encodeHash, fromBase64Url, HISTORY_MAX, holdsRoll, isOpenable, MAX_HASH_CHARS, optionsProblem, parseSeed, pause, toBase64Url } from '../playground/src/state.ts';
+import type { Clock, HistoryEntry, State } from '../playground/src/state.ts';
 
 const page = { version: '1.0.0-beta.1+abc', defaults: DEFAULT_LIMITS };
 const state = (change: Partial<State> = {}): State => ({ ...DEFAULT_STATE, dicerollerDefaults: {}, limits: {}, ...change });
@@ -59,6 +59,42 @@ test('a link from before D65 reads the notation of Dice Roller by its old name',
   assert.deepEqual(old.warnings, []);
 });
 
+test('a seed with half of a character still has a link', () => {
+  const seed = parseSeed(' \ud800a ');
+  assert.equal(seed, '\ufffda');
+  assert.equal(decodeHash(`#${encodeHash(state(), seed, '1', DEFAULT_LIMITS)}`, page).source, seed);
+  assert.deepEqual([parseSeed('42'), parseSeed('99999999999999999999'), parseSeed('🎲')], [42, '99999999999999999999', '🎲']);
+});
+
+test('a hash that the page can open is one that it reads (Safeguard S53)', () => {
+  for (const size of [MAX_HASH_CHARS - 1, MAX_HASH_CHARS, MAX_HASH_CHARS + 1]) {
+    const hash = '#v=1&f=MWQ2&x='.padEnd(size + 1, 'a');
+    assert.equal(isOpenable(hash), decodeHash(hash, page).link, String(size));
+  }
+});
+
+test('an option that is wrong is said in words for a person', () => {
+  const wrong = (change: Partial<State>): string => optionsProblem(state(change), MAX_LIMITS);
+  assert.equal(wrong({}), '');
+  assert.equal(wrong({ limits: { dice: MAX_LIMITS.dice } }), '');
+  for (const dice of [0, 1.5, -1, MAX_LIMITS.dice + 1]) assert.equal(wrong({ limits: { dice } }), `The limit dice must be a whole number from 1 to ${MAX_LIMITS.dice}.`);
+  assert.match(wrong({ notation: 'obsidiandiceroller', dicerollerDefaults: { count: 1.5 } }), /^Count, in the Dice Roller defaults, must be a whole number/);
+  assert.match(wrong({ notation: 'obsidiandiceroller', dicerollerDefaults: { count: 2, faces: 0 } }), /^Faces/);
+  assert.equal(wrong({ notation: 'obsidiandiceroller', dicerollerDefaults: { count: 2, faces: 20 } }), '');
+  // The box of these two is only on the screen in that notation.
+  assert.equal(wrong({ notation: 'basic', dicerollerDefaults: { count: 1.5 } }), '');
+});
+
+test('an example leaves the names and the tables of the person, or keeps them to put back', () => {
+  assert.deepEqual(areaOf('mine = 1', ''), { text: 'mine = 1', lost: null });
+  assert.deepEqual(areaOf('mine = 1', 'a = 2', 'b = 3'), { text: 'b = 3', lost: 'mine = 1' });
+  // What the last example wrote is not of the person, until they change it.
+  assert.deepEqual(areaOf('a = 2', 'a = 2'), { text: '', lost: null });
+  assert.deepEqual(areaOf('a = 2', 'a = 2', 'b = 3'), { text: 'b = 3', lost: null });
+  assert.deepEqual(areaOf('a = 2\nc = 4', 'a = 2'), { text: 'a = 2\nc = 4', lost: null });
+  assert.deepEqual(areaOf(' \n', '', 'b = 3'), { text: 'b = 3', lost: null });
+});
+
 test('a malformed hash gives a warning and the usual state', () => {
   for (const hash of ['#v=1&f=!!!&s=1', `#v=1&f=${toBase64Url('1d6')}&lim=${toBase64Url('[1]')}`, `#v=1&dd=${toBase64Url('{')}`]) {
     const read = decodeHash(hash, page);
@@ -91,7 +127,7 @@ test('Safeguard S37: a link with limits above the default, with names or with ta
 });
 
 test('Safeguard S54: the history keeps 10 rolls, and the oldest leaves', () => {
-  let history: { text: string; hash: string }[] = [];
+  let history: HistoryEntry[] = [];
   for (let i = 1; i <= 11; i++) history = addToHistory(history, { text: `roll ${i}`, hash: `#${i}` });
   assert.equal(history.length, HISTORY_MAX);
   assert.equal(HISTORY_MAX, 10);

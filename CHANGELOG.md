@@ -56,6 +56,8 @@
 - The package has the example notation, `examples/my-notation/my-notation.ts`, which the guides use (D107). It reads what a modifier of the program takes, a number or a condition.
 - The examples in the comments of the API work as they are (D108).
 - The documentation says what was missing or wrong: the number after `r` in Dice Roller is how many times, and not a face; a target on a group of RPG Dice Roller compares the total; the texts of a result are as the person typed them, so they are never HTML; a letter of a name has no accent; and the Stunt dice.
+- The playground: editing a roll of 10 000 dice does not stop the page for seconds any more; an example leaves your names and tables, or gives them back; the result is above the examples, so it is on the screen of a phone; the keyboard stays on Roll after a roll; a link that waits takes the old result away; the line under the formula uses the limits of the screen; the button says when a roll is slow; and a wrong option is said in plain words.
+- The command line example writes a long `--json` one result at a time, ends quietly when its reader stops, and says how to write a seed below zero.
 
 ## 2.5.2
 

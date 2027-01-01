@@ -42,13 +42,15 @@ import {
 } from './render.ts';
 import {
   addToHistory,
+  areaOf,
   decodeHash,
   encodeHash,
   isDraws,
+  isOpenable,
+  optionsProblem,
   pause,
   parseSeed,
   CHECK_PAUSE_MS,
-  MAX_HASH_CHARS,
 } from './state.ts';
 import type { HistoryEntry, Source, State } from './state.ts';
 
@@ -181,15 +183,7 @@ function showLineErrors(): void {
   const state = readState();
   listErrors(byId('names-errors'), parseNames(state.names, state.notation, tools).errors);
   listErrors(byId('tables-errors'), parseTables(state.tables).errors);
-  let problem = '';
-  for (const key of limitKeys) {
-    const value = numberOrUndefined(limitInputs.get(key)!);
-    if (value !== undefined && (!Number.isInteger(value) || value < 1 || value > MAX_LIMITS[key])) {
-      problem = `The limit ${key} must be a whole number from 1 to ${MAX_LIMITS[key]}.`;
-      break;
-    }
-  }
-  optionsError.textContent = problem;
+  optionsError.textContent = optionsProblem(state, MAX_LIMITS);
 }
 
 /** Reads what is typed, with every notation of the page. */
@@ -197,7 +191,9 @@ const reader = createEngine({ notation: [roll20, obsidiandiceroller, rpgdiceroll
 
 function updateReading(): void {
   const state = readState();
-  showReading(reading, state.formula, reader.check(state.formula, { notation: state.notation }), tryNotation);
+  // With an option that is wrong there is no roll, and the line reads with the usual limits.
+  const limits = optionsProblem(state, MAX_LIMITS) === '' ? state.limits : {};
+  showReading(reading, state.formula, reader.check(state.formula, { notation: state.notation, limits }), tryNotation);
 }
 
 // The reading line waits for a pause in the typing (S54).
@@ -207,7 +203,7 @@ function tryNotation(other: string): void {
   notation.value = other;
   showDefaultsBox();
   updateReading();
-  void rollNow();
+  askRoll();
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -245,9 +241,12 @@ function currentLink(): string {
  */
 function updateLink(state: State, source: Source, write = true): string {
   const hash = linkHash(state, source);
-  if (write) window.history.replaceState(null, '', hash);
+  const canOpen = isOpenable(hash);
+  // An address that the page cannot open would lose the roll when the page is loaded again, and the one of the roll before is not of this one.
+  if (write) window.history.replaceState(null, '', canOpen ? hash : location.pathname + location.search);
+  byId<HTMLButtonElement>('copy-link').disabled = !canOpen;
   let warning = '';
-  if (hash.length > MAX_HASH_CHARS) warning = 'This link is too long for this page to open it (S53).';
+  if (!canOpen) warning = 'This roll is too long for a link, so it has none. To keep it, copy its text and your names and tables.';
   else if (new URL(hash, location.href).href.length > 2000) warning = 'This link is long; it may not fit in a chat message.';
   byId('link-warning').textContent = warning;
   return hash;
@@ -283,9 +282,20 @@ function renderHistory(): void {
   byId('history').replaceChildren(
     ...rolls.map((entry) => {
       const item = el('li');
-      const link = el('a', 'link');
+      if (entry.hash === null) {
+        item.append(el('span', entry.text, 'history-text'));
+        return item;
+      }
+      const link = el('a', entry.text, 'history-text');
       link.href = entry.hash;
-      item.append(el('span', entry.text, 'history-text'), ' ', link);
+      link.title = 'Open this roll again';
+      // With the same address there is no `hashchange`, and the fields may have something else now.
+      link.addEventListener('click', (event) => {
+        if (link.hash !== location.hash) return;
+        event.preventDefault();
+        openLink();
+      });
+      item.append(link);
       return item;
     }),
   );
@@ -299,6 +309,8 @@ function showMetaLine(): void {
     current = { ...current!, state: { ...current!.state, fixedSeed: String(source) } };
     updateLink(current.state, source);
     showMetaLine();
+    // The button that was pressed is gone.
+    rollButton.focus();
   });
 }
 
@@ -307,25 +319,70 @@ function showRoll(next: Current, writeLink = true): void {
   current = next;
   showSummary(summary, next.outcome);
   const hash = updateLink(next.state, next.source, writeLink);
-  rolls = addToHistory(rolls, { text: next.outcome.text, hash });
+  rolls = addToHistory(rolls, { text: next.outcome.text, hash: isOpenable(hash) ? hash : null });
   renderHistory();
   showMetaLine();
   actions.hidden = false;
 }
 
-async function rollNow(writeLink = true): Promise<void> {
-  const state = readState();
-  const source = state.fixedSeed.trim() !== '' ? parseSeed(state.fixedSeed) : (linkSource ?? drawSeed());
-  linkSource = null;
-  rollButton.disabled = true;
-  region.setAttribute('aria-busy', 'true');
-  updateReading();
-  const answer = await ask({ kind: 'roll', state, source });
-  rollButton.disabled = false;
-  region.removeAttribute('aria-busy');
+/** Takes the result off the page, with everything that is about it. */
+function clearResult(): void {
   current = null;
+  summary.replaceChildren();
   metaLine.replaceChildren();
   actions.hidden = true;
+  byId('link-warning').textContent = '';
+}
+
+/** How many rolls wait for the Worker. */
+let waiting = 0;
+/** How long a roll takes before the page says so, in milliseconds. */
+const SAY_ROLLING_MS = 300;
+let slowTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** The button stays where the focus is: a button that is off would lose it, so it only says that it is off. */
+function showWaiting(change: 1 | -1): void {
+  waiting += change;
+  const isBusy = waiting > 0;
+  rollButton.setAttribute('aria-disabled', String(isBusy));
+  if (isBusy) region.setAttribute('aria-busy', 'true');
+  else region.removeAttribute('aria-busy');
+  clearTimeout(slowTimer);
+  const say = (isSlow: boolean): void => {
+    rollButton.textContent = isSlow ? 'Rolling…' : 'Roll';
+    region.classList.toggle('slow', isSlow);
+  };
+  if (isBusy) slowTimer = setTimeout(() => say(true), SAY_ROLLING_MS);
+  else say(false);
+}
+
+/** A roll that the person asked for: what was said of the link is old, and the result has to be on the screen. */
+function askRoll(): void {
+  showNotices([]);
+  // The button that was pressed, such as "Try with", goes away with the old result.
+  const pressed = document.activeElement;
+  void rollNow().then(() => {
+    if (pressed && !pressed.isConnected) rollButton.focus({ preventScroll: true });
+    region.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+async function rollNow(writeLink = true): Promise<void> {
+  const state = readState();
+  const problem = optionsProblem(state, MAX_LIMITS);
+  if (problem !== '') {
+    clearResult();
+    showError(summary, `${problem} See Options.`);
+    resetLayers();
+    return;
+  }
+  const source = state.fixedSeed.trim() !== '' ? parseSeed(state.fixedSeed) : (linkSource ?? drawSeed());
+  linkSource = null;
+  showWaiting(1);
+  updateReading();
+  const answer = await ask({ kind: 'roll', state, source });
+  showWaiting(-1);
+  clearResult();
   if (answer.kind === 'timeout') {
     showError(summary, TOOK_TOO_LONG);
   } else if (answer.kind === 'crashed') {
@@ -350,8 +407,8 @@ function problemOf(answer: Timed<Response>): string {
   if (answer.kind === 'timeout') return TOOK_TOO_LONG;
   if (answer.kind === 'crashed') return `The roll failed: ${answer.message}`;
   if (answer.response.kind === 'mistake') return answer.response.error.text;
-  // A `TypeError` of `edit` says why a result cannot be edited, in words for a person.
-  if (answer.response.kind === 'error') return answer.response.name === 'TypeError' ? answer.response.message : `${answer.response.name}: ${answer.response.message}`;
+  // A `TypeError` of `edit` says why a result cannot be edited, in words for a person, and a `RangeError` says which value is wrong.
+  if (answer.response.kind === 'error') return ['TypeError', 'RangeError'].includes(answer.response.name) ? answer.response.message : `${answer.response.name}: ${answer.response.message}`;
   return 'The roll failed.';
 }
 
@@ -404,16 +461,22 @@ async function openEditor(body: HTMLElement, base: Current): Promise<void> {
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
-  void rollNow();
+  if (waiting === 0) askRoll();
 });
 formula.addEventListener('input', readLater);
 notation.addEventListener('change', () => {
   showDefaultsBox();
+  showLineErrors();
   readLater();
 });
 namesArea.addEventListener('input', showLineErrors);
 tablesArea.addEventListener('input', showLineErrors);
-for (const input of limitInputs.values()) input.addEventListener('input', showLineErrors);
+for (const input of [...limitInputs.values(), ddCount, ddFaces]) {
+  input.addEventListener('input', () => {
+    showLineErrors();
+    readLater();
+  });
+}
 
 byId('copy-text').addEventListener('click', (event) => {
   const target = event.currentTarget as HTMLButtonElement;
@@ -440,19 +503,36 @@ function flash(node: HTMLElement, label: string, said: string): void {
 const notationsLink = byId<HTMLAnchorElement>('notations-link');
 const exampleBox = byId('examples');
 const exampleNote = byId('example-note');
+/** What the last example wrote in the two areas. */
+let ofExample = { names: '', tables: '' };
 for (const example of EXAMPLES) {
   exampleBox.append(
     button(example.label, () => {
       formula.value = example.formula;
       notation.value = example.notation;
-      namesArea.value = example.names ?? '';
-      tablesArea.value = example.tables ?? '';
+      const names = areaOf(namesArea.value, ofExample.names, example.names);
+      const tables = areaOf(tablesArea.value, ofExample.tables, example.tables);
+      namesArea.value = names.text;
+      tablesArea.value = tables.text;
+      ofExample = { names: example.names ?? '', tables: example.tables ?? '' };
+      // The dice of a link that waits are of the formula of that link.
+      linkSource = null;
       showDefaultsBox();
       showLineErrors();
       const about = el('a', 'about this');
       about.href = new URL(example.about, new URL('./', notationsLink.href)).href;
       exampleNote.replaceChildren(`${example.description}. `, about);
-      void rollNow();
+      if (names.lost !== null || tables.lost !== null) {
+        const back = button('Put back your names and tables', () => {
+          if (names.lost !== null) namesArea.value = names.lost;
+          if (tables.lost !== null) tablesArea.value = tables.lost;
+          showLineErrors();
+          back.remove();
+          rollButton.focus();
+        }, 'small');
+        exampleNote.append(' ', back);
+      }
+      askRoll();
     }, 'example'),
   );
 }
@@ -475,6 +555,9 @@ function openLink(): void {
   if (decoded.holdRoll) {
     messages.push('This link has names, tables or limits above the default, so it did not roll by itself. Press Roll.');
     showNotices(messages);
+    // The result on the screen is of another roll.
+    clearResult();
+    resetLayers();
     return;
   }
   showNotices(messages);

@@ -6,7 +6,8 @@
  * run: `publish.yml` runs `npm test` before the build.
  */
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -54,6 +55,27 @@ test('a mistake in the command exits with 2 and one line on stderr', needsDist, 
     assert.equal(run.stderr.trimEnd().split('\n').length, 1, `${args.join(' ')}: ${run.stderr}`);
   }
   assert.equal(cli().stderr, 'missing formula; see --help\n');
+});
+
+test('a seed below zero says how to write it, and one that is too large for a number is a text', needsDist, () => {
+  const run = cli('1d6', '--seed', '-5');
+  assert.deepEqual([run.status, run.stderr], [2, 'a value that starts with "-" needs "=", as in --seed=-5; see --help\n']);
+  assert.equal(cli('1d6', '--seed=-5').status, 0);
+  const big = '99999999999999999999';
+  const [one, other] = [cli('9d100', '--seed', big), cli('9d100', '--seed', big + '0')];
+  assert.deepEqual([one.status, one.stderr], [0, '']);
+  assert.notEqual(one.stdout, other.stdout);
+});
+
+test('--json writes one result at a time, as one list, and a reader that stops early is no error', needsDist, async () => {
+  const text = cli('2d6', '--times', '3', '--json', '--seed', '1').stdout;
+  assert.equal(text, `${JSON.stringify(JSON.parse(text), null, 2)}\n`);
+  const child = spawn(process.execPath, ['examples/cli/main.ts', '5000d6', '--times', '5', '--json'], { cwd: new URL('.', ROOT), stdio: ['ignore', 'pipe', 'pipe'] });
+  let errors = '';
+  child.stderr.on('data', (chunk) => (errors += String(chunk)));
+  child.stdout.once('data', () => child.stdout.destroy());
+  const [code] = (await once(child, 'exit')) as [number | null];
+  assert.deepEqual([code, errors], [0, '']);
 });
 
 test('--times rolls many times on one source, in text, with a trace for each, or as a JSON array', needsDist, () => {
