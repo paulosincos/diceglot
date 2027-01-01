@@ -272,10 +272,8 @@ export class DiceEngine {
     validateConfig(config);
     checkOptions(options);
     if (options?.mode === 'replace') return new DiceEngine(config);
-    const { config: below, settings } = stateOf(this);
-    const next = new DiceEngine();
-    states.set(next, { config: mergeConfig(below, config), settings: overlay(settings, config) });
-    return next;
+    // The engine is made from the config that it gives back, so the two never say different things.
+    return new DiceEngine(mergeConfig(stateOf(this).config, config));
   }
 
   /**

@@ -21,6 +21,10 @@
 - Fixed: `preview` says `unknown: true` for `repeat(1d2, 1d6)`, where a die says how many dice there are. Before, it tried the part twice, and two tries that agreed by chance were enough.
 - Fixed: when a `repeat(1d4, 2d6)` is edited, each time keeps its dice. Before, only the first one did, and the others were rolled again.
 - Fixed: when a part is twice in a list, its dice are used once (S66, D95). The first one has them, and the other one is rolled. Before, both had the same faces, with `reused: true` in the two.
+- Fixed: `limits: { dice: undefined }` in an upper layer leaves the limit of the layer below in the `config` of the engine too. Before, the engine had the limit and its `config` did not, so `configure(before, { mode: 'replace' })` could take a limit away.
+- Fixed: a config that was only `notation: 'auto'` can be put back. Before, it was a `TypeError`.
+- Fixed: a key that an object of the config inherits, as in `Object.create(base)`, counts in `limits` too, and a typo in one is a `TypeError`.
+- Fixed: `with` and `configure` read an `add` object again, so a function that was put in it after the last time is in the new engine. Before, it was in the `config` and not in the formulas.
 - Docs: [Editing a roll](docs/guides/editing-a-roll.md) says what a die that is `out` does to the rest of its part, that a number of `thrownIds` is of one edit, and what a person can change in a list of parts.
 - Docs: the examples of [names and tables](docs/guides/names-and-tables.md) use a `Map`. With a plain object, a formula with the name `constructor` made `tryRoll` throw. **If your `resolve` or your `table` looks a name up in a plain object, change it.**
 

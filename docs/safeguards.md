@@ -317,7 +317,7 @@ Rules:
 - **Why:** A host that changes a config after handing it over, or a typo such as `notaton`, would otherwise change a roll in silence. A seeded source has to go on moving its own state, and a deep freeze would make it throw in an ES module.
 - **Evidence:** A config with a seeded source keeps rolling after it is frozen (2026-12-20).
 - **Where:** `src/config/validate.ts`, `src/config/merge.ts`, `src/engine.ts`
-- **Guarded by:** `tests/config.test.ts` "a key that is not known throws a TypeError with its name, at every level"; `tests/config.test.ts` "the merged config is frozen one level deep, and the objects inside it, but not random, functions or what table gives"; `tests/config.test.ts` "engine.config is frozen one level deep and has no defaults of the package; random keeps going"
+- **Guarded by:** `tests/config-again.test.ts` "a key that an object of the config inherits counts as its own, and a typo in it is seen (Safeguard S26)"; `tests/config.test.ts` "a key that is not known throws a TypeError with its name, at every level"; `tests/config.test.ts` "the merged config is frozen one level deep, and the objects inside it, but not random, functions or what table gives"; `tests/config.test.ts` "engine.config is frozen one level deep and has no defaults of the package; random keeps going"
 - **Changing it:** A deeper freeze breaks the seeded sources, so it needs a new design for them. Accepting an unknown key is a major version.
 - **Decisions:** D68 takes out `dicerollerDefaults`
 - **Status:** active
@@ -605,7 +605,7 @@ Rules:
 - **Why:** The global config is shared by every module of a program. A library that took it would roll in another notation, with other limits or another random source, because of a call it never saw.
 - **Evidence:** A `configure({ notation: obsidiandiceroller })` changes the loose functions and leaves an instance of `createEngine` reading with its own notation (the test below).
 - **Where:** `src/engine.ts`
-- **Guarded by:** `tests/config.test.ts` "configure changes the loose functions and not an instance of createEngine, and gives back the config it replaced"
+- **Guarded by:** `tests/config-again.test.ts` "the config of any engine makes the same engine"; `tests/config.test.ts` "configure changes the loose functions and not an instance of createEngine, and gives back the config it replaced"
 - **Changing it:** It is a decision of its own: a library that wants the global config would have to ask for it by name.
 - **Decisions:** D2, D39
 - **Status:** active

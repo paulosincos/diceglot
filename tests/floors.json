@@ -11,6 +11,11 @@
       "branches": 100,
       "functions": 100
     },
+    "src/config/keys.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
     "src/config/resolve.ts": {
       "lines": 100,
       "branches": 97.4,

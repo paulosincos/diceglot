@@ -4,6 +4,7 @@
  * `TypeError`, so it never passes in silence; a value out of range is a
  * `RangeError`.
  */
+import { definedOnly, keysOf } from './keys.ts';
 import { createRegistry } from '../functions/registry.ts';
 import { DEFAULT_LIMITS, MAX_LIMITS } from '../limits.ts';
 import type { Limits } from '../limits.ts';
@@ -23,8 +24,9 @@ const SYMBOL_KEYS = ['dice', 'cancels', 'countsAs', 'highlight', 'order', 'names
 // Safeguard S26 (docs/safeguards.md): a key that is not known throws a TypeError, so a typo never passes in silence.
 function known(value: unknown, keys: readonly string[] | null, where: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new TypeError(`${where} must be an object.`);
-  for (const key of Object.keys(value)) {
-    if (keys !== null && !keys.includes(key)) throw new TypeError(`${where} has an unknown key "${key}". The keys are: ${keys.join(', ')}.`);
+  if (keys === null) return value as Record<string, unknown>;
+  for (const key of keysOf(value)) {
+    if (!keys.includes(key)) throw new TypeError(`${where} has an unknown key "${key}". The keys are: ${keys.join(', ')}.`);
   }
   return value as Record<string, unknown>;
 }
@@ -33,8 +35,7 @@ function known(value: unknown, keys: readonly string[] | null, where: string): R
 // Safeguard S18 (docs/safeguards.md): `depth` and `nameDepth` have their default as the ceiling: they only go down.
 function checkLimits(limits: unknown): void {
   const given = known(limits, Object.keys(DEFAULT_LIMITS), 'limits');
-  for (const [name, value] of Object.entries(given)) {
-    if (value === undefined) continue;
+  for (const [name, value] of Object.entries(definedOnly(given))) {
     const max = MAX_LIMITS[name as keyof Limits];
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > max) {
       const only = max === DEFAULT_LIMITS[name as keyof Limits] ? ' This limit can only be lowered.' : '';

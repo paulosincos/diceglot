@@ -10,6 +10,7 @@ import { asChoice, chooseNotation } from '../notations.ts';
 import type { Notations } from '../notations.ts';
 import { isThenable } from '../types.ts';
 import type { RandomInput, Resolve } from '../types.ts';
+import { definedOnly } from './keys.ts';
 import type { DiceConfig, FunctionsConfig } from './types.ts';
 
 /**
@@ -26,12 +27,6 @@ export function chainResolve(upper: Resolve, lower: Resolve): Resolve {
 
 /** What there is before any layer. */
 const NO_NOTATIONS: Notations = { notations: [], notation: '' };
-
-/** Takes a key out of the way when its value is `undefined`, so an explicit `undefined` means "not set". */
-function defined<T extends object>(object: T): T {
-  for (const key of Object.keys(object) as (keyof T)[]) if (object[key] === undefined) delete object[key];
-  return object;
-}
 
 /**
  * One layer of functions over a registry: starts again from the functions of the package when the layer says
@@ -75,8 +70,8 @@ function mergeFunctions(a: FunctionsConfig | undefined, b: FunctionsConfig): Fun
 }
 
 /** `b` over `a` for a plain object of options: key by key, and a key that is `undefined` leaves the one below. */
-function shallow<T extends object>(a: T | undefined, b: T): T {
-  return Object.freeze(defined({ ...a, ...b }));
+function shallow<T extends object>(a: T | undefined, b: T): Partial<T> {
+  return Object.freeze({ ...(a && definedOnly(a)), ...definedOnly(b) });
 }
 
 // Safeguard S26 (docs/safeguards.md): the config is frozen one level deep, and only the plain objects in it: never `random`, a function or what `table` gives.
