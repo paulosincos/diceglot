@@ -217,6 +217,9 @@ function stepOf(given: StepInput, ofGroup: boolean): Step {
   }
 }
 
+/** The steps that throw a die again, or one more. */
+const THROWS_AGAIN: readonly string[] = ['explode', 'reroll', 'unique', 'uniqueInTurn'];
+
 function checkFaces(faces: Faces): void {
   switch (faces.type) {
     case 'range':
@@ -303,6 +306,11 @@ export class Builder implements Build {
     checkFaces(faces);
     checkTargets(successes, 'dice');
     checkTargets(failures, 'dice');
+    if (faces.type === 'digits' || faces.type === 'stunt') {
+      // A new throw of one is not one number: each digit is a throw, and the three dice of a stunt go together.
+      const again = explode ? 'explode' : rerolls.length > 0 ? 'reroll' : steps.find(({ type }) => THROWS_AGAIN.includes(type))?.type;
+      if (again) wrong('dice', `dice of the type "${faces.type}" do not take "${again}"`);
+    }
     return this.done({
       type: 'dice',
       count,

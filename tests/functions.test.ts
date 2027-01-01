@@ -358,7 +358,8 @@ test('an invalid return becomes functionResult', () => {
     ['a note that is not text', { items: [item], notes: [1] }],
   ];
   for (const [what, value] of invalid) {
-    assert.throws(() => roll('bad()', returns(value)), { message: 'The function bad returned an invalid result.' }, what);
+    const wrong = what === '101 items' ? 'That is more than 100 results.' : 'The function bad returned an invalid result.';
+    assert.throws(() => roll('bad()', returns(value)), { message: wrong }, what);
   }
   assert.deepEqual(roll('bad()', returns({ items: [item] })).value, number(1));
 });

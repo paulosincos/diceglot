@@ -30,6 +30,13 @@
 - Fixed: an average counts `min` and `max`, so it is never a number that the roll cannot give (D97). `1d6min5` gives 5.17, and before it gave 3.5.
 - Fixed: in a notation that ignores the count of successes in an average, a group with a count adds its dice too. Before, it counted the averages.
 - For who writes a modifier: `dice.average` says that the roll is an average, so a modifier that counts can fail with `noAverage`.
+- Fixed: a `DiceError` thrown by `resolve`, `table`, `pick`, `symbolName`, the random source or a loader is thrown by `tryRoll`, as any other exception of them (S14, D98). Before, it was a failure, and it blamed a formula that had no mistake. To make the formula fail, return `{ error }`.
+- Fixed: the text of a list of results with symbols has a `;` between the results, and a `-` for one that is empty: `2 Success, 1 Threat; -; 1 Failure`. Before, nobody could tell where a result ended.
+- Fixed: a number is rounded the same way with and without a sign: `-1/8` is `-0.13`, as `1/8` is `0.13`.
+- Fixed: in RPG Dice Roller, `1.7%0.1` is 0, and not a little less than 0.
+- Fixed: `isName('F')` is `false`. Dice Roller reads `F` as a Fate die, so a formula could never use that name.
+- Fixed: a function that gives more than `limits.results` results fails with `tooManyResults`. Before, it was `functionResult`.
+- For who writes a notation: `build` refuses explosions, rerolls and unique on dice of digits and of stunts (S68, D99). A die with no faces is always `noFaces`, and before it could roll a 1.
 - Docs: the [average](docs/notations/index.md#average) says what it ignores, and when it is not the average of many rolls. The guide of [extensions](docs/guides/extending.md#functions-and-modifiers-in-an-average) says what a function that throws dice does in one.
 - Docs: [Editing a roll](docs/guides/editing-a-roll.md) says what a die that is `out` does to the rest of its part, that a number of `thrownIds` is of one edit, and what a person can change in a list of parts.
 - Docs: the examples of [names and tables](docs/guides/names-and-tables.md) use a `Map`. With a plain object, a formula with the name `constructor` made `tryRoll` throw. **If your `resolve` or your `table` looks a name up in a plain object, change it.**

@@ -23,6 +23,7 @@ import { DEFAULT_SETTINGS, overlay } from './config/resolve.ts';
 import type { AsyncRollOptions, MergeOptions, DiceConfig, RollOptions } from './config/types.ts';
 import { validateConfig } from './config/validate.ts';
 import { DiceError, isStackOverflow } from './errors.ts';
+import { isFromProgram } from './evaluator/host.ts';
 import { evaluateFormula } from './evaluator/index.ts';
 import { message } from './messages.ts';
 import { arrange, previewOf } from './parts/arrange.ts';
@@ -220,9 +221,9 @@ function rollNow(input: RollInput): Outcome {
   return evaluateFormula(tree, formula, settings, readers.read, readers.readCell, null, rollId);
 }
 
-/** The failure of a roll that does not throw: a `DiceError` of the formula is a `Failure`, and anything else, what `rollDice` threw included, is a mistake of the program. */
+/** The failure of a roll that does not throw: a `DiceError` of the formula is a `Failure`, and anything else, a `DiceError` that the program threw included, is a mistake of the program (Safeguard S14, docs/safeguards.md). */
 function failureOf(e: unknown, input: RollInput): Failure {
-  if (e instanceof DiceError && !input.threw) return { ok: false, error: e.detail, notation: input.settings.notation };
+  if (e instanceof DiceError && !isFromProgram(e)) return { ok: false, error: e.detail, notation: input.settings.notation };
   throw e;
 }
 
@@ -343,7 +344,7 @@ export class DiceEngine {
 
   /**
    * Rolls `formula` and gives the `Outcome`, or the `Failure` when the formula cannot be read or rolled. It throws only
-   * for a mistake of the program (a callback that throws, a bad option).
+   * for a mistake of the program (a callback that throws, with a `DiceError` too, or a bad option).
    *
    * @example
    * ```ts

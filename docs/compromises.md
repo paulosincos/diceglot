@@ -21,9 +21,9 @@ A limit of a notation that is in another package is in the documentation of that
 ### C2. The highlight of a saved formula, in Dice Roller
 
 - **We wanted:** a natural 20 inside a saved formula gives the highlight `max`, as in the other notations.
-- **What stopped it:** the recorded roll of `old+3d2` (S11) has the highlight of the dice outside the saved formula only.
-- **What we did:** only the dice that are written in the formula of the roll count. With `attack` saved as `1d20`, a natural 20 has no highlight.
-- **To change it:** a formula that is only a name has no recorded roll against it, so it can change alone. For the others, a decision that names S11.
+- **What stopped it:** two recorded rolls (S11). `old+3d2` has the highlight of the dice outside the saved formula only, and `moeda`, a formula that is only a name, has none when its `1d2` gives 2.
+- **What we did:** only the dice that are written in the formula of the roll count. With `attack` saved as `1d20`, a natural 20 has no highlight. The page of the notation says so.
+- **To change it:** a decision that names S11, and a major version.
 - **Status:** open
 
 ### C3. The average with keep, drop and explosions
@@ -104,4 +104,20 @@ A limit of a notation that is in another package is in the documentation of that
 - **What stopped it:** Dice Roller cuts the fraction of a count, and the notation reads what it reads (S41).
 - **What we did:** it has 2 dice, and the pages of the notations say so.
 - **To change it:** decide it together with C1, which is about the same average.
+- **Status:** open
+
+### C13. The remainder of a huge number, in RPG Dice Roller
+
+- **We wanted:** the exact remainder: 1 for `1000000000*1000000000%7`.
+- **What stopped it:** the library 5.5.4 gives 0, and the notation gives what it gives (S41).
+- **What we did:** the same calculation as the library. Only a remainder that the rounding leaves past 0, as in `1.7%0.1`, is now 0, as there. The page of the notation says it.
+- **To change it:** decide that this is a defect that the notation does not copy. The recorded rolls pass with the exact one.
+- **Status:** open
+
+### C14. A calculation that is valid only with the dice that stay
+
+- **We wanted:** 2 for `{sqrt(10-4d6)}kh1` with the dice 6, 4, 2 and 2, as the library gives.
+- **What stopped it:** the group looks at its expression with all the dice first, and each node of the trace has its value. A value that is not a number would go through the calculations, the functions and the trace, which are made to never have one (S59).
+- **What we did:** it is the error `notFinite`, and the page of the notation says how to write it.
+- **To change it:** a trace where a node can have no value, which is a major version.
 - **Status:** open

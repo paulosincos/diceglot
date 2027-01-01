@@ -43,10 +43,15 @@ function itemText(run: Run, value: ItemValue): string {
   }
 }
 
-/** The value as shown people: a number, a text, `2 Success, 1 Advantage`, or the items of a list, each as `label: value`. */
+/**
+ * The value as shown people: a number, a text, `2 Success, 1 Advantage`, or the items of a list, each as `label: value`.
+ * In a list with symbols, a `;` is between the results, because a `,` is between the symbols of one, and a `-` is a result
+ * with no symbols left.
+ */
 export function valueText(run: Run, value: ResultValue): string {
   if (value.kind !== 'list') return itemText(run, value);
-  return value.items.map((item) => (item.label !== undefined ? `${item.label}: ` : '') + itemText(run, item.value)).join(', ');
+  const symbols = value.items.some((item) => item.value.kind === 'tally');
+  return value.items.map((item) => (item.label !== undefined ? `${item.label}: ` : '') + (symbols ? itemText(run, item.value) || '-' : itemText(run, item.value))).join(symbols ? '; ' : ', ');
 }
 
 /**

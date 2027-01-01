@@ -95,7 +95,8 @@ function checked(result: unknown, received: Received, { results: maxResults, out
   }
   if (typeof result !== 'object' || result === null) return null;
   const { items, notes = [] } = result as { items?: unknown; notes?: unknown };
-  if (!Array.isArray(items) || items.length < 1 || items.length > maxResults) return null;
+  if (!Array.isArray(items) || items.length < 1) return null;
+  if (items.length > maxResults) throw new DiceError(message('tooManyResults', { max: maxResults }));
   if (!Array.isArray(notes) || notes.some((note) => typeof note !== 'string' && !isMessage(note))) return null;
   const clean: RolledItem[] = [];
   for (const raw of items as unknown[]) {

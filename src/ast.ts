@@ -69,7 +69,10 @@ export type Faces =
 export interface Explode {
   /** The new throws are added to the same die, and are not dice of their own. */
   merge: boolean;
-  /** Each new throw is worth 1 less than its face, and the face is what the targets look at. */
+  /**
+   * Each new throw is worth 1 less than its face, and the face is what the targets look at. With `merge: false`, a die that a
+   * reroll throws again is a new throw of the chain too, and so it is worth 1 less.
+   */
   penetrate: boolean;
   /** At most this many times for each die. `Infinity`, only in `draw`, leaves it to the limits of the roll. */
   times: number;

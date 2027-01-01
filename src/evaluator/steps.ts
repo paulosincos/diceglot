@@ -100,7 +100,11 @@ function customStep(ctx: DiceContext, state: DiceState, step: StepOf<'custom'>):
       discard: (die) => discard([die]),
       // An average draws nothing, so a die keeps its average.
       reroll: (die) => {
-        if (!ctx.average) drawAgain(ctx, die, 'r');
+        if (ctx.average) return;
+        // Each digit is a throw of its own, and the dice of stunts are shown together.
+        const { type } = ctx.node.faces;
+        if (type === 'digits' || type === 'stunt') throw new Error('A die of digits, or of stunts, cannot be rolled again.');
+        drawAgain(ctx, die, 'r');
       },
       score: (points) => {
         state.score = (die) => points(die.value);

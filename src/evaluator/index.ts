@@ -8,7 +8,7 @@ import type { DieTrace, Highlight, Outcome, Settings } from '../types.ts';
 import { addNumberSnippet, render } from './breakdown.ts';
 import { call } from './calls.ts';
 import { rollDice } from './dice.ts';
-import { keepHostError, resolveName, stopForLoad } from './host.ts';
+import { fromProgram, keepHostError, resolveName, stopForLoad } from './host.ts';
 import { rollGroup } from './groups.ts';
 import { commonHighlight, highlightAll, joinHighlights } from './highlight.ts';
 import { rollInline } from './inline.ts';
@@ -336,7 +336,7 @@ export function evaluateFormula(formula: Formula, text: string, settings: Settin
       // Safeguard S35 (docs/safeguards.md): the source of an attempt of `rollAsync` says with this that it waits for a load. It gives no number, and the roll stops as for a table that is not loaded.
       if (e === NOT_LOADED) throw stopForLoad(run, 'The random source');
       // Safeguard S14 (docs/safeguards.md): an exception of the source reaches the caller as it is.
-      keepHostError(run, e);
+      keepHostError(run, fromProgram(e));
       throw e;
     }
     if (typeof value !== 'number' || Number.isNaN(value) || value < 0 || value >= 1) {
