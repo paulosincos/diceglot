@@ -3,6 +3,7 @@
  * `src/index.ts` exports this file as `random`. It must not re-export types:
  * they would end up inside the namespace, and they leave from `types.ts`.
  */
+import { checkSource } from '../types.ts';
 import type { RandomInput, RandomSource } from '../types.ts';
 import { fromState, seeded } from './seeded.ts';
 import type { RecordingRandom } from './types.ts';
@@ -76,11 +77,12 @@ export function sequence(values: readonly number[], options: { then?: RandomInpu
     }
   });
   const { then } = options;
+  checkSource(then, 'then');
   let at = 0;
   return {
     next() {
       if (at < copy.length) return copy[at++];
-      if (then === undefined) throw new Error(`The sequence ran out after ${copy.length} numbers.`);
+      if (then === undefined || then === null) throw new Error(`The sequence ran out after ${copy.length} numbers.`);
       return typeof then === 'function' ? then() : then.next();
     },
   };
@@ -100,6 +102,7 @@ export function sequence(values: readonly number[], options: { then?: RandomInpu
  * ```
  */
 export function record(source: RandomInput = math()): RecordingRandom {
+  checkSource(source, 'The source to record');
   const draws: number[] = [];
   return {
     get draws() {

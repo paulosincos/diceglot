@@ -139,7 +139,7 @@ test('what is not arithmetic with dice is an error that says where', () => {
 });
 
 test('the functions, the modifiers and the names of a program do not get in', () => {
-  const more = engine.with({ functions: { add: { one: { args: 0, value: () => 1 } } }, modifiers: { add: { top: { takes: 'nothing', apply: () => undefined } } }, resolve: () => 3 } as never);
+  const more = engine.with({ functions: { add: { one: { args: { min: 0, max: 0 }, evaluate: () => 1 } } }, modifiers: { add: { top: { takes: 'nothing', apply: () => undefined } } }, resolve: () => 3 } as never);
   for (const formula of ['one()', '2d6top', 'strength']) assert.equal(more.tryRoll(formula).ok, false, formula);
   assert.equal(more.roll('1d1+1').total, 2);
 });

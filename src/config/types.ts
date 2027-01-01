@@ -53,13 +53,17 @@ export interface DiceConfig {
   average?: boolean;
   /** Where the random numbers come from. `Math.random` when absent. */
   random?: RandomInput;
-  /** A name in a formula, or undefined when unknown. With `rollAsync` it may give a `Promise` of that. */
+  /**
+   * What a name in a formula is worth: the variables and the saved formulas of a program, such as the `str` of `1d20+str`. A
+   * function that gets the name, and gives undefined when it does not know it. Of the notations of the package, only Dice Roller
+   * has names. With `rollAsync` it may give a `Promise`.
+   */
   resolve?: Resolve;
-  /** The functions a formula can call, for the notations that have no functions of their own. */
+  /** The functions a formula can call, such as `repeat(3, 1d6)`, for the notations that take them: a notation of your own, and none of the package. */
   functions?: FunctionsConfig;
   /** Modifiers of your own, for the notations that take them. */
   modifiers?: ModifiersConfig;
-  /** The table of a `[[...]]`. Absent: there are no tables. With `rollAsync` it may give a `Promise` of the table. */
+  /** The table of a `[[...]]`, for the notations that have tables: of the package, only Dice Roller. Absent: there are no tables. With `rollAsync` it may give a `Promise` of the table. */
   table?: TableLookup;
   /** The name of a symbol in the breakdown; English when absent. */
   symbolName?: (symbol: string) => string;

@@ -4,11 +4,12 @@
  * `TypeError`, so it never passes in silence; a value out of range is a
  * `RangeError`.
  */
-import { definedOnly, keysOf } from './keys.ts';
+import { definedOnly, entriesOf, keysOf } from './keys.ts';
 import { createRegistry } from '../functions/registry.ts';
 import { DEFAULT_LIMITS, MAX_LIMITS } from '../limits.ts';
 import type { Limits } from '../limits.ts';
 import { NO_MODIFIERS, extendModifiers } from '../modifiers/registry.ts';
+import { checkSource } from '../types.ts';
 import type { Notation } from '../notation.ts';
 import type { DiceModifier } from '../modifiers/types.ts';
 
@@ -88,7 +89,7 @@ function checkFunctions(functions: unknown): void {
   if (given.add !== undefined) {
     const add = known(given.add, null, 'functions.add');
     // Safeguard S57 (docs/safeguards.md): the names of the functions are checked as `createRegistry` checks them.
-    createRegistry(Object.entries(add) as Parameters<typeof createRegistry>[0]);
+    createRegistry(entriesOf(add) as Parameters<typeof createRegistry>[0]);
   }
   if (given.remove !== undefined && (!Array.isArray(given.remove) || given.remove.some((name) => typeof name !== 'string'))) {
     throw new TypeError('functions.remove must be a list of names.');
@@ -103,6 +104,15 @@ function checkModifiers(modifiers: unknown): void {
     extendModifiers(NO_MODIFIERS, Object.entries(add) as [string, DiceModifier][], true);
   }
 }
+
+/** The keys that take a function. `null` is none, as it always was. */
+const CALLBACKS = ['resolve', 'table', 'symbolName'] as const;
+
+/** What to write for who gave an object of names, or of tables, in the place of a function. */
+const HINTS: Partial<Record<(typeof CALLBACKS)[number], string>> = {
+  resolve: ' For an object of names, give (name) => names.get(name), with a Map.',
+  table: ' For an object of tables, give (name) => tables.get(name), with a Map.',
+};
 
 /**
  * Checks one layer. `ofCall` lets the keys that only a call has pass: `mode`, `rollId`, which names one roll, and
@@ -120,6 +130,13 @@ export function validateConfig(config: unknown, ofCall = false): void {
   if (given.detail !== undefined && given.detail !== 'full' && given.detail !== 'dice' && given.detail !== 'none') {
     throw new RangeError(`detail must be "full", "dice" or "none"; it is ${JSON.stringify(given.detail)}.`);
   }
+  if (given.average !== undefined && given.average !== null && typeof given.average !== 'boolean') throw new TypeError(`average must be true or false; it is ${show(given.average)}.`);
+  for (const key of CALLBACKS) {
+    const value = given[key];
+    if (value !== undefined && value !== null && typeof value !== 'function') throw new TypeError(`${key} must be a function; it is ${show(value)}.${typeof value === 'object' ? (HINTS[key] ?? '') : ''}`);
+  }
+  // Safeguard S16 (docs/safeguards.md): a source that is not one is refused here, and not at the first roll.
+  checkSource(given.random, 'random');
   if (given.rollDice !== undefined && typeof given.rollDice !== 'function') throw new TypeError(`rollDice must be a function; it is ${show(given.rollDice)}.`);
   if (given.rollId !== undefined && (typeof given.rollId !== 'string' || given.rollId === '')) throw new TypeError(`rollId must be a text that is not empty; it is ${show(given.rollId)}.`);
   if (given.limits !== undefined) checkLimits(given.limits);

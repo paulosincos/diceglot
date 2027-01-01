@@ -36,6 +36,11 @@
 - Fixed: in RPG Dice Roller, `1.7%0.1` is 0, and not a little less than 0.
 - Fixed: `isName('F')` is `false`. Dice Roller reads `F` as a Fate die, so a formula could never use that name.
 - Fixed: a function that gives more than `limits.results` results fails with `tooManyResults`. Before, it was `functionResult`.
+- Fixed: a wrong `average`, `resolve`, `table`, `symbolName` or `random`, and a function with no `args`, or with no `map` or `evaluate`, is a `TypeError` when the config is made. Before, it was an error in the middle of a roll, or nothing: `average: 'false'` turned the average on. `null` is still taken as none.
+- Fixed: a function that is `undefined` in `functions.add` is not set, as any other key. Before, `{ add: { floor: undefined } }` took `floor` out.
+- Fixed: `random.sequence` and `random.record` refuse a source that is not one when they are called.
+- Fixed: in a list of parts, a first part with two signs, such as `--1d6`, gives the error `part`, as the other ones.
+- Fixed: when a loader aborts the roll in its own call, the other ones of its group are not called.
 - For who writes a notation: `build` refuses explosions, rerolls and unique on dice of digits and of stunts (S68, D99). A die with no faces is always `noFaces`, and before it could roll a 1.
 - Docs: the [average](docs/notations/index.md#average) says what it ignores, and when it is not the average of many rolls. The guide of [extensions](docs/guides/extending.md#functions-and-modifiers-in-an-average) says what a function that throws dice does in one.
 - Docs: [Editing a roll](docs/guides/editing-a-roll.md) says what a die that is `out` does to the rest of its part, that a number of `thrownIds` is of one edit, and what a person can change in a list of parts.

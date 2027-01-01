@@ -80,7 +80,7 @@ function checkNames(modifiers: ModifierRegistry, notations: readonly Notation[])
 export function overlay(below: Settings, layer: DiceConfig): Settings {
   const settings: Settings = { ...below };
   if (layer.notation !== undefined) Object.assign(settings, chooseNotation(below, layer.notation));
-  if (layer.average !== undefined) settings.average = layer.average;
+  if (layer.average !== undefined) settings.average = layer.average ?? false;
   if (layer.detail !== undefined) settings.detail = layer.detail;
   if (layer.random !== undefined && layer.random !== null) settings.random = layer.random;
   if (layer.table !== undefined) settings.table = layer.table;

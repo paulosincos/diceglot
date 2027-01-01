@@ -606,3 +606,13 @@ export interface Settings {
   detail: Detail;
   rollDice: RollDice | undefined;
 }
+
+/**
+ * Refuses what is not a function or a source. `undefined` and `null` are none, so `Math.random` is used.
+ * Safeguard S16 (docs/safeguards.md): it is a TypeError before the roll, even for `1+2`.
+ */
+export function checkSource(input: unknown, where: string): void {
+  if (input === undefined || input === null || typeof input === 'function') return;
+  if (typeof input === 'object' && typeof (input as { next?: unknown }).next === 'function') return;
+  throw new TypeError(`${where} must be a function that returns a number from 0 up to 1, or a source with a next() method (see the random namespace).`);
+}

@@ -193,13 +193,13 @@ Rules:
 ### S16. A random that is not a function or a source throws before the roll
 
 - **Kind:** stability
-- **Rule:** `RollRequest.random` is a function, or an object with a `next` method. `undefined` and `null` mean no source, and `Math.random` is used. Anything else throws a `TypeError` before the roll starts, even in a formula without dice (`1+2`).
+- **Rule:** `RollRequest.random` is a function, or an object with a `next` method. `undefined` and `null` mean no source, and `Math.random` is used. Anything else throws a `TypeError` when the configuration is made, or at the start of the call, even in a formula without dice (`1+2`).
 - **Why:** Without it, a wrong `random` gives an unclear `TypeError` only when a die was drawn, and `functionFailed` inside a function. A mistake of the program must show at once and in the same way.
 - **Evidence:** `random: 5` and `random: {}` throw `TypeError` in `1+2` and in `1d6`; `random: null` rolls with `Math.random` (2026-12-20).
-- **Where:** `src/evaluator/index.ts`, `src/attempts.ts`
-- **Guarded by:** `tests/random.test.ts` "a random that is neither a function nor a source throws a TypeError, even in a formula without dice"; `tests/random.test.ts` "a random of null or undefined is no random: Math.random is used"
+- **Where:** `src/types.ts`, `src/config/validate.ts`, `src/evaluator/index.ts`, `src/attempts.ts`
+- **Guarded by:** `tests/config-shape.test.ts` "a wrong value of a key is a TypeError in the config, in `with` and in a call"; `tests/random.test.ts` "a random that is neither a function nor a source throws a TypeError, even in a formula without dice"; `tests/random.test.ts` "a random of null or undefined is no random: Math.random is used"
 - **Changing it:** Accepting more kinds of source is a minor version. Refusing one that works today is a major version.
-- **Decisions:** none
+- **Decisions:** D100
 - **Status:** active
 
 ### S17. Every limit has a ceiling

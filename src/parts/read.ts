@@ -252,6 +252,16 @@ function readsInSum(text: string, settings: Settings): boolean {
   }
 }
 
+/** The error of the whole formula as the one of the part where its position is. An error with no position stays as it is. */
+function inPart(e: unknown, places: readonly Place[]): unknown {
+  const { pos } = e instanceof DiceError ? (e.detail.vars as { pos?: unknown }) : {};
+  const at = typeof pos === 'number' ? places.findIndex(({ start, end }) => pos > start && pos <= end) : -1;
+  if (at < 0) return e;
+  const { code, vars } = (e as DiceError).detail;
+  const of = (message as (code: string, vars: object) => DiceMessage)(code, { ...vars, pos: (pos as number) - places[at].start });
+  return new DiceError(message('part', { index: at + 1, message: of }));
+}
+
 /**
  * Reads the parts of a sum. When they do not read together, the ones that take no sign beside them are read in parentheses:
  * a person who types `7d10>>8+1` may mean two things, and here the list says where each part ends.
@@ -263,12 +273,13 @@ function readSum(pieces: readonly Piece[], settings: Settings): ReadJoined {
     return { ...plain, tree: readMain(plain.formula, settings.notation, settings) };
   } catch (e) {
     const wraps = e instanceof DiceError && e.code !== 'tooLong' ? pieces.map(({ text }) => text !== '' && !readsInSum(text, settings)) : [];
-    if (!wraps.includes(true)) throw e;
+    // Each part reads alone, so what is wrong is a sign beside one, such as the two of a first `--1d6`.
+    if (!wraps.includes(true)) throw inPart(e, plain.places);
     const joined = joinTexts(pieces, sign, wraps);
     try {
       return { ...joined, tree: readMain(joined.formula, settings.notation, settings) };
     } catch (second) {
-      throw second instanceof DiceError ? e : second;
+      throw second instanceof DiceError ? inPart(e, plain.places) : second;
     }
   }
 }
@@ -283,12 +294,7 @@ function readSideBySide(pieces: readonly Piece[], settings: Settings): ReadJoine
   try {
     return { ...joined, tree: readMain(joined.formula, settings.notation, settings) };
   } catch (e) {
-    const { pos } = e instanceof DiceError ? (e.detail.vars as { pos?: unknown }) : {};
-    const at = typeof pos === 'number' ? joined.places.findIndex(({ start, end }) => pos > start && pos <= end) : -1;
-    if (at < 0) throw e;
-    const { code, vars } = (e as DiceError).detail;
-    const inPart = (message as (code: string, vars: object) => DiceMessage)(code, { ...vars, pos: (pos as number) - joined.places[at].start });
-    throw new DiceError(message('part', { index: at + 1, message: inPart }));
+    throw inPart(e, joined.places);
   }
 }
 

@@ -14,6 +14,16 @@ const NAME = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/;
 /** Names that either notation reads as a die: `d`, `dF`, `d20`, `d6fire`. */
 const DIE_LIKE = /^d(f|\d\w*)?$/i;
 
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
+/** Does it have the shape of a `RollFunction`? */
+function isFunction(fn: unknown): boolean {
+  if (typeof fn !== 'object' || fn === null) return false;
+  const { args, map, evaluate } = fn as { args?: { min?: unknown; max?: unknown } | null; map?: unknown; evaluate?: unknown };
+  if (!args || !isCount(args.min) || !(args.max === null || (typeof args.max === 'number' && args.max >= args.min))) return false;
+  return 'map' in fn ? typeof map === 'function' : typeof evaluate === 'function';
+}
+
 /**
  * Builds a registry. It fails on a repeated name, on a name outside the
  * grammar and on a name that reads as a die, so a function never replaces
@@ -26,6 +36,7 @@ export function createRegistry(entries: Iterable<readonly [string, RollFunction]
     if (!NAME.test(name)) throw new Error(`"${name}" is not a valid function name.`);
     if (DIE_LIKE.test(name)) throw new Error(`"${name}" cannot be a function name: it reads as a die.`);
     if (registry.has(name)) throw new Error(`The function "${name}" is registered twice.`);
+    if (!isFunction(fn)) throw new TypeError(`The function "${name}" is not valid: it needs "args", with "min" and "max", and "map" or "evaluate".`);
     registry.set(name, fn);
   }
   return registry;

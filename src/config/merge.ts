@@ -10,7 +10,7 @@ import { asChoice, chooseNotation } from '../notations.ts';
 import type { Notations } from '../notations.ts';
 import { isThenable } from '../types.ts';
 import type { RandomInput, Resolve } from '../types.ts';
-import { definedOnly } from './keys.ts';
+import { definedOnly, entriesOf } from './keys.ts';
 import type { DiceConfig, FunctionsConfig } from './types.ts';
 
 /**
@@ -40,7 +40,7 @@ export function applyFunctions(below: ReadonlyMap<string, RollFunction>, layer: 
     if (!registry.has(name) && !Object.prototype.hasOwnProperty.call(add, name)) throw new Error(`The function "${name}" cannot be removed: there is no function with that name.`);
     registry.delete(name);
   }
-  for (const [name, fn] of Object.entries(add)) registry.set(name, fn);
+  for (const [name, fn] of entriesOf(add)) registry.set(name, fn);
   return registry;
 }
 
@@ -59,11 +59,13 @@ function mergeFunctions(a: FunctionsConfig | undefined, b: FunctionsConfig): Fun
   const kept = { ...(fresh ? {} : a?.add) };
   for (const name of taken) delete kept[name];
   // No key is set one by one: `__proto__` is a name as any other, and `add[name] = fn` would lose it.
-  const add: Record<string, RollFunction> = { ...kept, ...b.add };
+  const added: Record<string, RollFunction> = { ...b.add };
+  for (const name of Object.keys(added)) if ((added[name] as RollFunction | undefined) === undefined) delete added[name];
+  const add: Record<string, RollFunction> = { ...kept, ...added };
   const remove = new Set(fresh ? [] : (a?.remove ?? []));
   // Only a function of the package goes to `remove`: a name that was only in `add` of the layer below just leaves it.
   if (builtIns !== false) for (const name of taken) if (BUILT_IN.has(name)) remove.add(name);
-  for (const name of Object.keys(b.add ?? {})) remove.delete(name);
+  for (const name of Object.keys(added)) remove.delete(name);
   const merged: FunctionsConfig = { add: Object.freeze(add), remove: Object.freeze([...remove]) };
   if (builtIns !== undefined) merged.builtIns = builtIns;
   return Object.freeze(merged);
