@@ -6,6 +6,7 @@ import { childrenOf } from '../ast.ts';
 import type { Formula, FormulaNode } from '../ast.ts';
 import { DiceError } from '../errors.ts';
 import { message } from '../messages.ts';
+import type { DiceMessage } from '../messages.ts';
 import type { Notation } from '../notation.ts';
 import { detect, notationNamed } from '../notations.ts';
 import { readMain } from '../readers.ts';
@@ -40,6 +41,9 @@ export interface ReadParts {
   /** Is the list joined? Then a function rolls more than one part in one call, and nobody can tell which part it is rolling. */
   readonly joined: boolean;
 }
+
+/** A part that reads in another way in the formula than alone. */
+export class MixedParts extends Error {}
 
 const NOTHING: Written = /* @__PURE__ */ Object.freeze({ terms: [], calls: false, names: [], calculated: false });
 
@@ -136,7 +140,7 @@ function checkParts(parts: readonly unknown[], { limits, notations }: Settings):
 // The formula
 
 /** The sign and the text of a part. A sign written in the text wins over `op`. */
-function signed({ op, text }: RollPart): { op: '+' | '-'; text: string } {
+export function signed({ op, text }: Pick<RollPart, 'op' | 'text'>): { op: '+' | '-'; text: string } {
   const [, sign, rest] = /^\s*([+-]?)([^]*)$/.exec(text) as unknown as [string, string, string];
   return { op: (sign || op || '+') as '+' | '-', text: rest.trim() };
 }
@@ -191,6 +195,87 @@ function isJoined(nodes: readonly FormulaNode[], places: readonly Place[]): bool
   return false;
 }
 
+/** Where a part is in the formula, with the parentheses that the engine put around it. */
+interface PartPlace extends Place {
+  readonly wrapped: boolean;
+}
+
+/** The parts in one formula, and where each one is. */
+interface JoinedParts {
+  readonly formula: string;
+  readonly places: readonly PartPlace[];
+}
+
+interface ReadJoined extends JoinedParts {
+  readonly tree: Formula;
+}
+
+type Piece = ReturnType<typeof signed>;
+
+/** Puts the parts after each other. `before` is what comes before the text of one, and `wraps` says which ones need parentheses. */
+function joinTexts(pieces: readonly Piece[], before: (piece: Piece, isFirst: boolean) => string, wraps: readonly boolean[] = []): JoinedParts {
+  let formula = '';
+  const places = pieces.map((piece, i): PartPlace => {
+    const wrapped = wraps[i] ?? false;
+    if (piece.text !== '') formula += before(piece, formula === '');
+    const start = formula.length;
+    formula += wrapped ? `(${piece.text})` : piece.text;
+    return { start, end: formula.length, wrapped };
+  });
+  return { formula, places };
+}
+
+/** Does the text read beside a sign? Some notations have a text that is a whole formula, and that takes no sign. */
+function readsInSum(text: string, settings: Settings): boolean {
+  try {
+    const sum = `${text}+1`;
+    return readMain(sum, settings.notation, settings).end === sum.length;
+  } catch (e) {
+    if (e instanceof DiceError) return false;
+    throw e;
+  }
+}
+
+/**
+ * Reads the parts of a sum. When they do not read together, the ones that take no sign beside them are read in parentheses:
+ * a person who types `7d10>>8+1` may mean two things, and here the list says where each part ends.
+ */
+function readSum(pieces: readonly Piece[], settings: Settings): ReadJoined {
+  const sign = ({ op }: Piece, isFirst: boolean): string => (isFirst && op === '+' ? '' : op);
+  const plain = joinTexts(pieces, sign);
+  try {
+    return { ...plain, tree: readMain(plain.formula, settings.notation, settings) };
+  } catch (e) {
+    const wraps = e instanceof DiceError && e.code !== 'tooLong' ? pieces.map(({ text }) => text !== '' && !readsInSum(text, settings)) : [];
+    if (!wraps.includes(true)) throw e;
+    const joined = joinTexts(pieces, sign, wraps);
+    try {
+      return { ...joined, tree: readMain(joined.formula, settings.notation, settings) };
+    } catch (second) {
+      throw second instanceof DiceError ? e : second;
+    }
+  }
+}
+
+/**
+ * Reads the parts of dice of symbols, which are only put side by side, with a space: without it, `1s` and `b` would be one
+ * die of another kind. A minus stays, and the parser says that it cannot be there. A part may not be a formula alone, so the
+ * place of an error says which part it is in.
+ */
+function readSideBySide(pieces: readonly Piece[], settings: Settings): ReadJoined {
+  const joined = joinTexts(pieces, ({ op }, isFirst) => (isFirst ? '' : ' ') + (op === '-' ? op : ''));
+  try {
+    return { ...joined, tree: readMain(joined.formula, settings.notation, settings) };
+  } catch (e) {
+    const { pos } = e instanceof DiceError ? (e.detail.vars as { pos?: unknown }) : {};
+    const at = typeof pos === 'number' ? joined.places.findIndex(({ start, end }) => pos > start && pos <= end) : -1;
+    if (at < 0) throw e;
+    const { code, vars } = (e as DiceError).detail;
+    const inPart = (message as (code: string, vars: object) => DiceMessage)(code, { ...vars, pos: (pos as number) - joined.places[at].start });
+    throw new DiceError(message('part', { index: at + 1, message: inPart }));
+  }
+}
+
 /**
  * Reads a list of parts as one formula. `given` says that the call chose the notation. Throws a `TypeError` for a list
  * that is not one, and a `DiceError` for a text that cannot be read.
@@ -200,25 +285,17 @@ export function readParts(given: readonly unknown[], base: Settings, chosen: boo
   const pieces = given.map(signed);
   const settings = notationOf(given, pieces.map((piece) => piece.text), base, chosen);
   const { hasSum = true } = notationNamed(settings.notation, settings.notations);
-  let formula = '';
-  const starts = pieces.map(({ op, text }) => {
-    // Dice of symbols are only put side by side; a minus stays, and the parser says that it cannot be there.
-    if (text !== '' && (op === '-' || (formula !== '' && hasSum))) formula += op;
-    const start = formula.length;
-    formula += text;
-    return start;
-  });
   const alone = pieces.map(({ text }, i) => (text === '' || !hasSum ? null : readAlone(text, i, settings)));
-  const tree = readMain(formula, settings.notation, settings);
+  const { formula, places, tree } = hasSum ? readSum(pieces, settings) : readSideBySide(pieces, settings);
   const { terms, ...rest } = writtenIn(tree.node, formula);
   const nodes = sumOf(tree.node);
-  const joined = isJoined(nodes, starts.map((start, i) => ({ start, end: start + pieces[i].text.length })).filter(({ start, end }) => end > start));
+  const joined = isJoined(nodes, places.filter(({ start, end }) => end > start));
   let term = 0;
   let node = 0;
   const parts = pieces.map((piece, i): ReadPart => {
     const { dice = [], rolled = null } = given[i];
     const one = alone[i];
-    const end = starts[i] + piece.text.length;
+    const { end, wrapped } = places[i];
     const first = term;
     while (term < terms.length && terms[term].node.end <= end) term++;
     const from = node;
@@ -227,7 +304,7 @@ export function readParts(given: readonly unknown[], base: Settings, chosen: boo
     // The terms of the formula may be another way to read the same text, so a part has the ones of its own reading.
     if (joined) return { ...piece, dice, rolled, written: piece.text === '' ? NOTHING : (one?.written ?? { ...rest, terms: own }), alone: one, nodes: [], terms: own };
     // Each part is a whole formula, and a sign comes before the next one: together they read as they do alone.
-    if (one && (own.length !== one.written.terms.length || node - from !== sumOf(one.tree.node).length)) throw new Error('A part reads in another way in the formula than alone. This is a defect of diceglot.');
+    if (one && (own.length !== one.written.terms.length || node - from !== (wrapped ? 1 : sumOf(one.tree.node).length))) throw new MixedParts('A part reads in another way in the formula than alone. This is a defect of diceglot.');
     return { ...piece, dice, rolled, written: piece.text === '' ? NOTHING : { ...(one?.written ?? rest), terms: own }, alone: one, nodes: nodes.slice(from, node), terms: own };
   });
   return { formula, tree, settings, parts, joined };

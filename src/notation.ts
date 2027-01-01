@@ -59,7 +59,7 @@ export interface Notation {
   readonly suggestsOthers?: boolean;
   /** The error of another notation may suggest this one. */
   readonly canBeSuggested?: boolean;
-  /** Is a formula a sum of terms? True when absent. When it is not, the parts of a roll (decision D61) are put side by side, with no sign between them. */
+  /** Is a formula a sum of terms? True when absent. When it is not, the parts of a roll (decision D61) are put side by side, with a space between them and no sign. */
   readonly hasSum?: boolean;
   /** Its dice that show symbols, and how the symbols combine. `build.symbols` names these dice. */
   readonly symbols?: NotationSymbols;

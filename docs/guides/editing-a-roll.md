@@ -31,6 +31,8 @@ roll(parts, { redistribute: 'removed' }).text; // → '3d6+5+1d6 = [3, 5, 6]+5+[
 
 A part is one term of the sum, as a player reads the formula. `(2d6+1)*2-floor(1d8/2)` has two: `(2d6+1)*2` and `- floor(1d8/2)`. What is inside parentheses, a group or a function stays in the text of its part.
 
+Some formulas are one part, whole: the ones of a notation that writes a sum with other signs, or where a term alone is not a formula. `edit` reads the parts again before it gives them, so the parts of a result always roll it again.
+
 | Field of `RollPart` | What it is |
 | --- | --- |
 | `op` | The sign before the part, `'+'` or `'-'`. Without it, `'+'`. |
@@ -44,7 +46,7 @@ A part is one term of the sum, as a player reads the formula. `(2d6+1)*2-floor(1
 - **A part with an empty text is out of the formula**, but its dice stay in the list. To throw them away for good, take the part out of the list.
 - **The list can be in any order.** A new part goes where you put it, and a part that moves takes its dice along, with nothing rolled. Only `'all'`, below, gives the dice again by the new order.
 - **The parts are plain JSON.** They can be saved and sent to another computer, and no function of diceglot changes them.
-- **Dice of symbols are one part**, because they have no signs. A new part, such as `{ text: '1g' }`, is put beside it.
+- **Dice of symbols are one part**, because they have no signs. A new part, such as `{ text: '1g' }`, is put beside it, with a space.
 
 The spaces around the signs and the free text after the formula are not in the parts.
 
@@ -143,7 +145,8 @@ A list of parts goes wherever a formula goes: `roll`, `tryRoll`, `rollTotal`, `r
 - **`reused`**, in each die of `outcome.dice`, is true when the die was made only of old throws, so a table can see that the roll was edited.
 - **An old die keeps its number in `thrownIds`**, and a new one gets a number that no die of the first roll had. When a number of your program changed, [the face says which old die it is](#names-tables-and-calculated-dice).
 - **With [`rollDice`](dice-from-outside.md)**, your program is asked only for the dice that are missing.
-- **The notation** is the one that read the first roll, unless the call has another.
+- **The notation** is the one that read the first roll, unless the call has another. The list says it (`rolled.notation`), so when the list comes from a person you do not trust, give `notation` in the call.
+- **A part that takes no sign beside it gets parentheses**, when the notation needs them: a `7d10>>8` with a new part `1` is rolled as `(7d10>>8)+1`. Two formulas that the notation reads in a sum are only joined, so put the parentheses yourself around a part that has to stay whole, such as a comparison.
 
 ## Names, tables and calculated dice
 
