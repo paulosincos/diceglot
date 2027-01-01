@@ -20,6 +20,8 @@
 - Fixed: `preview` shows the dice that a function throws by itself, such as the ones of `bonus(2)`. Before, it showed none, with `unknown: false`.
 - Fixed: `preview` says `unknown: true` for `repeat(1d2, 1d6)`, where a die says how many dice there are. Before, it tried the part twice, and two tries that agreed by chance were enough.
 - Fixed: when a `repeat(1d4, 2d6)` is edited, each time keeps its dice. Before, only the first one did, and the others were rolled again.
+- Fixed: when a part is twice in a list, its dice are used once (S66, D95). The first one has them, and the other one is rolled. Before, both had the same faces, with `reused: true` in the two.
+- Docs: [Editing a roll](docs/guides/editing-a-roll.md) says what a die that is `out` does to the rest of its part, that a number of `thrownIds` is of one edit, and what a person can change in a list of parts.
 - Docs: the examples of [names and tables](docs/guides/names-and-tables.md) use a `Map`. With a plain object, a formula with the name `constructor` made `tryRoll` throw. **If your `resolve` or your `table` looks a name up in a plain object, change it.**
 
 ## 2.5.2

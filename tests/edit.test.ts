@@ -1004,3 +1004,25 @@ test('a saved formula of signs dice is kept too', () => {
   const outcome = engine.roll('attack', { random: random.seeded(1) });
   assert.deepEqual(engine.roll(engine.edit(outcome), { random: NONE }).value, outcome.value);
 });
+
+test('a part that is twice in a list has its dice once (Safeguard S66)', () => {
+  const engine = createEngine({ notation: 'plain', functions: { add: { handful: { args: { min: 1, max: 1 }, evaluate: ([count], ctx) => ({ items: [{ value: { kind: 'number', value: 0 }, dice: ctx.throwDice(Array.from({ length: count.integer(0, 9) }, () => 6)) }] }) } } } });
+  for (const formula of ['2d6', '3d6!kh2', 'handful(2)', '(1d4)d6']) {
+    const [part] = copy(engine.edit(engine.roll(formula, { random: random.seeded(1) })));
+    for (const redistribute of MODES) {
+      const list = copy([part, part, part]);
+      const said = engine.preview(list, { redistribute });
+      assert.ok(said[0].dice.every((die) => die.state === 'kept'), formula);
+      assert.ok(said.slice(1).every((one) => one.dice.every((die) => die.state === 'new')), formula);
+      const got = engine.roll(list, { redistribute, random: random.seeded(2) });
+      assert.deepEqual(got.dice.filter((die) => die.reused).map((die) => die.rolls), part.dice?.flatMap((die) => [die.rolls, ...die.explosions.map((one) => one.rolls)]), formula);
+      const ids = got.dice.flatMap((die) => die.thrownIds);
+      assert.equal(new Set(ids).size, ids.length);
+    }
+  }
+  // Two rolls with one id are two rolls, and a part with no dice is as many times as it is there.
+  const two = [1, 2].map((seed) => engine.edit(engine.roll('2d6', { rollId: 'mine', random: random.seeded(seed) }))[0]);
+  assert.ok(engine.roll(two, { random: () => assert.fail('a die was rolled') }).dice.every((die) => die.reused));
+  const five = copy(engine.edit(engine.roll('1d6+5', { random: random.seeded(1) })));
+  assert.equal(engine.roll([five[0], five[1], five[1]], { random: () => assert.fail('a die was rolled') }).total, five[0].dice?.[0].rolls[0] as number + 10);
+});
