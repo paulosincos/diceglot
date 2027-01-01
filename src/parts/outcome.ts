@@ -5,6 +5,7 @@
 import { MAX_LIMITS } from '../limits.ts';
 import { traceChildren } from '../trace.ts';
 import type { Outcome, TraceNode } from '../types.ts';
+import { isThrownId } from './read.ts';
 
 type Thing = Record<string, unknown>;
 
@@ -24,7 +25,7 @@ const isDie = (die: unknown, i: number): boolean =>
   (die.faces === undefined || (all(die.faces, Number.isFinite) && (die.faces as unknown[]).length > 0)) &&
   all(die.rolls, Number.isFinite) &&
   (die.rolls as unknown[]).length > 0 &&
-  all(die.thrownIds, isPlace);
+  all(die.thrownIds, isThrownId);
 
 /** Is it a node of the tree? It looks at the node only, and the caller looks at its children. `dice` and `texts` are the lists of the result. */
 function isNode(node: unknown, { dice, texts }: { dice: readonly unknown[]; texts: readonly string[] }): node is TraceNode {

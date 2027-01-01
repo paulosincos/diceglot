@@ -227,6 +227,17 @@ test('functions: a name in add stays even when the same layer removes it, and re
   assert.equal(layer.get('max'), replacement);
 });
 
+test('functions: __proto__ is a name as any other, in one layer and over another', () => {
+  const own = (offset: number): Record<string, RollFunction> => Object.fromEntries([['__proto__', fn(offset)]]);
+  const engine = createEngine({ notation: plain, functions: { add: own(1) } });
+  const total = (one: typeof engine): number | null => one.roll('__proto__(1)').total;
+  assert.equal(total(engine), 2);
+  assert.equal(total(engine.with({ functions: { add: { other: fn(5) } } })), 2);
+  assert.equal(total(engine.with({ functions: { add: own(2) } })), 3);
+  const gone = engine.with({ functions: { remove: ['__proto__'] } }).tryRoll('__proto__(1)');
+  assert.ok(!gone.ok && gone.error.code === 'unknownFunction');
+});
+
 test('functions: remove with a name that is not there throws an Error, and so does the merge of the same layers', () => {
   assert.throws(() => applyFunctions(BUILT_IN, { remove: ['maxx'] }), { name: 'Error', message: /"maxx"/ });
   assert.throws(() => applyFunctions(BUILT_IN, { builtIns: false, remove: ['max'] }), /"max"/);

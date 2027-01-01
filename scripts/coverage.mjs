@@ -53,7 +53,8 @@ for (const name of readdirSync(v8)) {
   if (!/^coverage-\d+-\d+-\d+\.json$/.test(name)) continue;
   const scripts = JSON.parse(readFileSync(join(v8, name), 'utf8')).result ?? [];
   const testFile = scripts.map((script) => script.url).find((url) => /\/tests\/[^/]+\.test\.ts$/.test(url)) ?? '';
-  const own = scripts.filter((script) => srcPath(script.url) !== null).map((script) => ({ url: script.url, functions: script.functions }));
+  // A test may load a file a second time, with a query after its name: it is the same file.
+  const own = scripts.filter((script) => srcPath(script.url) !== null).map((script) => ({ url: script.url.replace(/\?.*/, ''), functions: script.functions }));
   if (own.length > 0) processes.push({ key: `${testFile}\n${JSON.stringify(own)}`, scripts: own });
 }
 processes.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));

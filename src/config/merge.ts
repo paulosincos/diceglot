@@ -61,14 +61,14 @@ function mergeFunctions(a: FunctionsConfig | undefined, b: FunctionsConfig): Fun
   const builtIns = b.builtIns !== undefined ? b.builtIns : a?.builtIns;
   const fresh = b.builtIns !== undefined;
   const taken = new Set(b.remove ?? []);
-  const added = { ...(b.add ?? {}) };
-  const add: Record<string, RollFunction> = {};
-  for (const [name, fn] of Object.entries(fresh ? {} : (a?.add ?? {}))) if (!taken.has(name)) add[name] = fn;
-  Object.assign(add, added);
+  const kept = { ...(fresh ? {} : a?.add) };
+  for (const name of taken) delete kept[name];
+  // No key is set one by one: `__proto__` is a name as any other, and `add[name] = fn` would lose it.
+  const add: Record<string, RollFunction> = { ...kept, ...b.add };
   const remove = new Set(fresh ? [] : (a?.remove ?? []));
   // Only a function of the package goes to `remove`: a name that was only in `add` of the layer below just leaves it.
   if (builtIns !== false) for (const name of taken) if (BUILT_IN.has(name)) remove.add(name);
-  for (const name of Object.keys(added)) remove.delete(name);
+  for (const name of Object.keys(b.add ?? {})) remove.delete(name);
   const merged: FunctionsConfig = { add: Object.freeze(add), remove: Object.freeze([...remove]) };
   if (builtIns !== undefined) merged.builtIns = builtIns;
   return Object.freeze(merged);

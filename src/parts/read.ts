@@ -10,7 +10,7 @@ import type { Notation } from '../notation.ts';
 import { detect, notationNamed } from '../notations.ts';
 import { readMain } from '../readers.ts';
 import type { PartDie, PartExplosion, PartRolled, RollPart, Settings } from '../types.ts';
-import { positionsOf, sumOf, writtenIn } from './terms.ts';
+import { flat, positionsOf, sumOf, writtenIn } from './terms.ts';
 import type { Written, WrittenTerm } from './terms.ts';
 
 /** A part that was checked, with its sign taken out of its text. */
@@ -48,7 +48,10 @@ const NOTHING: Written = /* @__PURE__ */ Object.freeze({ terms: [], calls: false
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const isPlace = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 const all = (value: unknown, test: (item: unknown) => boolean): boolean => Array.isArray(value) && value.every(test);
-const isThrow = (value: unknown): boolean => isObject(value) && typeof value.id === 'number' && value.id >= 0 && all(value.rolls, Number.isInteger) && (value.rolls as unknown[]).length > 0 && all(value.thrownIds, isPlace);
+/** The largest number of a thrown die. Above it, two numbers in a row may be the same one in JavaScript, and two new dice would share it. */
+const LAST_NUMBER = 2 ** 52;
+export const isThrownId = (value: unknown): value is number => isPlace(value) && value < LAST_NUMBER;
+const isThrow = (value: unknown): boolean => isObject(value) && typeof value.id === 'number' && value.id >= 0 && all(value.rolls, Number.isInteger) && (value.rolls as unknown[]).length > 0 && all(value.thrownIds, isThrownId);
 const isPair = (value: unknown): boolean => Array.isArray(value) && value.length === 2 && typeof value[0] === 'string' && (typeof value[1] === 'string' || typeof value[1] === 'number');
 
 const isDie = (value: unknown): boolean =>
@@ -58,7 +61,11 @@ const isDie = (value: unknown): boolean =>
   all(value.explosions, isThrow) &&
   (value.term === null || isPlace(value.term)) &&
   isPlace(value.turn) &&
+  (value.symbols === undefined || all(value.symbols, (symbol) => typeof symbol === 'string')) &&
   (value.out === undefined || typeof value.out === 'boolean');
+
+/** Each thrown die has a number of its own. */
+const areDistinct = (ids: readonly number[]): boolean => new Set(ids).size === ids.length;
 
 const isRolled = (value: unknown): boolean =>
   isObject(value) &&
@@ -70,8 +77,10 @@ const isRolled = (value: unknown): boolean =>
   all(value.terms, (text) => typeof text === 'string') &&
   all(value.draws, (draw) => typeof draw === 'number' && draw >= 0 && draw < 1) &&
   all(value.faces, Number.isInteger) &&
-  all(value.thrown, (ids) => all(ids, isPlace)) &&
+  all(value.thrown, (ids) => all(ids, isThrownId)) &&
+  areDistinct(flat(value.thrown as number[][])) &&
   isPlace(value.free) &&
+  value.free <= LAST_NUMBER &&
   all(value.names, isPair) &&
   all(value.tables, isPair) &&
   typeof value.block === 'boolean';
