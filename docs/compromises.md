@@ -153,3 +153,27 @@ A limit of a notation that is in another package is in the documentation of that
 - **What we did:** `unknownCondition` stays in the list and in [the guide of the errors](guides/errors.md). No notation of the package, and none of the five in packages of their own, gives it.
 - **To change it:** take it out in the next major version.
 - **Status:** open
+
+### C19. Dice in a comment have a note, and are not refused
+
+- **We wanted:** `1d8 slashing + 2d6 fire` to be an error, in a notation that takes any text after the formula. The `2d6` is not rolled, so the total is wrong.
+- **What stopped it:** such a formula rolls today, and a comment may have dice in it on purpose, as in "damage, and then 2d6". To refuse it is a major version.
+- **What we did:** the roll goes on, and `notesOfComment` gives a note in `outcome.notes` (D96). A program has to show it.
+- **To change it:** refuse it in the next major version, if the note is not enough.
+- **Status:** open
+
+### C20. A notation with functions of its own does not take the ones of the program
+
+- **We wanted:** the functions of the program to work in every notation that reads functions.
+- **What stopped it:** a notation that is already out would begin to take functions that it does not know.
+- **What we did:** the notation asks for them with `takesFunctions` (D102). Without it, the functions of the program are not there, as before.
+- **To change it:** make it the default in the next major version.
+- **Status:** open
+
+### C21. `explode` and `reroll` look at all the dice, and `keep` and `drop` only at the kept ones
+
+- **We wanted:** one default for `among` in the four steps, `'kept'`.
+- **What stopped it:** the same seed gives the same dice in a major version (S10), and the other default would throw other dice in a notation that does not say which one it wants.
+- **What we did:** `explode` and `reroll` have `'all'` when `among` is left out (D84).
+- **To change it:** make it `'kept'` in the next major version.
+- **Status:** open

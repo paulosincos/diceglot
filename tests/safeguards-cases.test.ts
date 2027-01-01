@@ -58,6 +58,9 @@ test('the package has no runtime dependencies, no side effects and only the list
   const unknown = names.filter((name) => !DEV_DEPENDENCIES.includes(name));
   assert.equal(unknown.join(', '), '', 'These dev dependencies are not in the closed list of S58: only a decision that names it may add one.');
   assert.deepEqual([...names].sort(), [...DEV_DEPENDENCIES].sort());
+  // The notations of the playground use this engine, also when its version is a pre-release, which no `^2.5.0` takes (D113).
+  assert.equal((pkg.devDependencies as Record<string, string>).diceglot, 'file:.');
+  assert.equal((pkg.overrides as Record<string, unknown>).diceglot, '$diceglot');
 });
 
 /** The only job with permissions of its own (D111): it publishes what another one tested and packed. */

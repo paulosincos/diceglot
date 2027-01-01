@@ -697,13 +697,13 @@ Rules:
 ### S58. The package has no runtime dependencies
 
 - **Kind:** security, performance
-- **Rule:** `dependencies`, `peerDependencies` and `optionalDependencies` are empty or absent, and `sideEffects` is `false`. The `devDependencies` are only the ones of a closed list in the test; a new one enters only by a decision that names it. The CLI adds no dependency. The playground takes only the notations it offers from other packages, each one by the address of a commit, and `diceglot` as a link to this repository, so that they find the one copy of the engine (D69).
+- **Rule:** `dependencies`, `peerDependencies` and `optionalDependencies` are empty or absent, and `sideEffects` is `false`. The `devDependencies` are only the ones of a closed list in the test; a new one enters only by a decision that names it. The CLI adds no dependency. The playground takes only the notations it offers from other packages, each one by the address of a commit, and `diceglot` as a link to this repository, so that they find the one copy of the engine (D69). `overrides` keeps it so for a pre-release too (D113).
 - **Why:** Every dependency is code that runs in the program of every user, and a supply chain risk.
 - **Evidence:** The package has none, and the dev tools are the ones of the closed list (2026-12-20).
 - **Where:** `package.json`
 - **Guarded by:** `tests/safeguards-cases.test.ts` "the package has no runtime dependencies, no side effects and only the listed dev dependencies"
 - **Changing it:** A decision that names S58. A change that installs a new dev dependency adds its name to the list in the test in the same commit.
-- **Decisions:** D25, D69
+- **Decisions:** D25, D69, D113
 - **Status:** active
 
 ### S59. The contract of the extensions is checked
