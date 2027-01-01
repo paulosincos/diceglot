@@ -35,10 +35,11 @@ interface Part {
   readonly owed: Map<number, Owed>;
   /** Did it stop being the same? A saved formula or a table changed in the meantime, so the rest of it is rolled. */
   broken: boolean;
-  /** May it roll other dice, because a number that it reads changed, or because its list is joined? Then the type of each one is compared with `types`. */
-  moved: boolean;
-  /** The type of the die that had each of its numbers; null when nobody can tell them (`typesOfDraws`). */
-  readonly types: readonly (string | null)[] | null;
+  /**
+   * The type of the die that had each of its numbers (`typesOfDraws`), when it may roll other dice: a number that it reads
+   * changed, or its list is joined. Then the type of each die is compared. Null when it rolls the same dice as before.
+   */
+  types: readonly (string | null)[] | null;
   /** The thrown dice it had, when it did not change: the ones of the formula, and the ones that explosions made. */
   readonly old: { readonly thrown: Faces; readonly made: Faces };
 }
@@ -112,9 +113,8 @@ function oldDice({ dice }: Arranged['read'], notations: readonly Notation[]): Pa
 }
 
 /** Can this die take the next number of the part? It has to be of the type of the die that had it. Without one, the number is for no thrown die. */
-function fits({ at, types, moved }: Part, owed: Owed | undefined): boolean {
-  if (!moved || !types) return true;
-  return types[at] === (owed ? owed.type : null);
+function fits({ at, types }: Part, owed: Owed | undefined): boolean {
+  return types === null || types[at] === (owed ? owed.type : null);
 }
 
 export class Known {
@@ -163,7 +163,7 @@ export class Known {
     }
     const parts = arranged.map((one): Part => {
       const { read, turns, whole } = one;
-      const part: Part = { arranged: one, at: 0, owed: new Map(), broken: false, moved: false, types: whole ? typesOfDraws(read, notations) : null, old: whole ? oldDice(read, notations) : NONE };
+      const part: Part = { arranged: one, at: 0, owed: new Map(), broken: false, types: null, old: whole ? oldDice(read, notations) : NONE };
       read.written.terms.forEach(({ node }, i) => this.places.set(node, { part, turns: whole ? [] : turns[i], turn: 0 }));
       for (const node of read.nodes) this.entries.set(firstOf(node), part);
       return part;
@@ -198,7 +198,6 @@ export class Known {
       at: 0,
       owed: new Map(),
       broken: false,
-      moved: true,
       types: flat(reads.map((one) => typesOfDraws(one, this.notations) as NonNullable<Part['types']>)),
       old: oldDice(read, this.notations),
     };
@@ -224,8 +223,9 @@ export class Known {
     if (before.some(([, was]) => was === value) || (part.arranged.joined && before.length === 0)) return;
     // A number that changed may say how many dice there are, or how many faces they have. `number` sees if each die is still of the type of the one that had its number.
     // A saved formula that is now a number had dice of its own, and nobody else can take them.
-    if (typeof value === 'number' && part.types && !before.some(([, was]) => typeof was === 'string')) part.moved = true;
-    else part.broken = true;
+    if (typeof value === 'number' && !before.some(([, was]) => typeof was === 'string')) part.types ??= typesOfDraws(part.arranged.read, this.notations);
+    else part.types = null;
+    if (part.types === null) part.broken = true;
   }
 
   /** The next random number is for this thrown die; null for what is not a thrown die. */
@@ -384,7 +384,7 @@ export class Known {
       const { whole, read, joined } = part.arranged;
       const thrown = read.rolled?.thrown ?? [];
       const isOld = (die: DieTrace): boolean => !die.thrownIds.some((id) => this.fresh.has(id));
-      const same = whole && !part.broken && !part.moved && thrown.length === own.length && own.every(isOld);
+      const same = whole && !part.broken && part.types === null && thrown.length === own.length && own.every(isOld);
       const again = this.kept.get(part);
       // A die with one face is not thrown: it is as old as its part. In a list that is joined, the old ones are the first ones.
       const single = read.dice.filter((die) => die.thrownIds.length === 0).map((die) => die.rolls[0]).reverse();

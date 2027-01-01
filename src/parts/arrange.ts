@@ -367,12 +367,15 @@ export function typesOfDraws({ dice, rolled }: ReadPart, notations: readonly Not
     const types: (string | null)[] = [];
     let right = true;
     for (const { type, face, single } of order(dice)) {
-      const shown = positionsOf(type, face, notations) as number[];
+      // Null only when a person changed the list: then the order is not right.
+      const shown = positionsOf(type, face, notations);
       let at = 0;
       for (const one of thrown.get(type) as ReturnType<typeof thrownOf>) {
         const draw = draws[types.length];
         types.push(one === null || single ? null : one.type);
-        if (one !== null) right &&= Math.floor(draw * one.sides) + 1 === shown[at++];
+        if (one === null) continue;
+        const position = Math.floor(draw * one.sides);
+        right &&= one.list ? one.list[position] === face : position + 1 === shown?.[at++];
       }
     }
     // Other numbers are of tables, or of dice of symbols, which are not in the list.

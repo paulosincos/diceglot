@@ -419,6 +419,11 @@ test('a number that changed keeps the dice of a part with more than one type, ea
   const after = withNumber('(n+3d6r=1+1d4)*1', 1, 2, [...faces(6, 1, 4, 1, 5, 2), ...faces(4, 3)], { notation: 'obsidiandiceroller' });
   assert.deepEqual([after.source, after.asked], [old('d6:1>5', 'd6:4', 'd6:1>2', 'd4:3'), []]);
   stays('(n+1d1+1d6)*1', [0, ...faces(6, 4)], old('d1:1', 'd6:4'));
+  // The same face may be on a die twice. Here each number is on the second 1.
+  for (const list of ['1,1,2', '2,1,1']) {
+    const { source, asked } = withNumber(`(n+1d[${list}]+1d6)*1`, 1, 2, [list === '1,1,2' ? 0.5 : 0.9, ...faces(6, 4)], { notation: 'obsidiandiceroller' });
+    assert.deepEqual([source, asked], [old('d2:1', 'd6:4'), []]);
+  }
   // A function that rolls a term twice throws all the dice of the first time before the second one.
   const late = ALL.find((one) => one.name === 'obsidiandiceroller') as Notation;
   const again = createEngine({ notation: {
@@ -449,6 +454,13 @@ test('a part with dice of more than one type is rolled again when its numbers do
   assert.equal(withNumber(formula, 1, 1, shown, late).source, 'd6:6= d6:1>4= d6:2= d20:17=');
   const changed = withNumber(formula, 1, 2, shown, late);
   assert.ok(!changed.source.includes('=') && !changed.program.includes('='), JSON.stringify(changed));
+  // The dice of a saved formula are not checked with the list. A face that one does not have proves nothing, and no number of before is used.
+  const at = (n: number): RollOptions => ({ resolve: (name) => (name === 'n' ? n : { formula: '2d6+1d20', notation: 'plain' }) });
+  const parts = copy(edit(roll('n*attack', { ...at(1), random: script(faces(6, 6, 2), faces(20, 11)) })));
+  assert.equal(told(roll(parts, { ...at(2), random: NONE })), 'd6:6= d6:2= d20:11=');
+  (parts[0].dice as PartDie[])[0].rolls = [9];
+  (parts[0].rolled as { faces: number[] }).faces[0] = 9;
+  assert.equal(told(roll(parts, { ...at(2), random: () => 0 })), 'd6:1? d6:1? d20:1?');
 });
 
 test('in one part too, a digit of a d36% is not a d3 or a d6 (Safeguard S66)', () => {
