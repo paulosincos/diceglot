@@ -251,7 +251,7 @@ test('signs dice are one part, and more of them can come after it', () => {
   assert.equal(line(preview(list)), 'k4 k4 d5 | n');
   assert.deepEqual(preview(list)[0].dice[1].symbols, ['star']);
   const again = roll(list, { random: script(faces(4, 1)) });
-  assert.equal(again.formula, 'gor');
+  assert.equal(again.formula, 'go r', 'a space keeps the two parts apart');
   assert.deepEqual(again.draws.map((draw, i) => Math.ceil(draw * [6, 4, 4][i])), [4, 4, 1]);
   assert.equal(tryRoll([parts[0], { op: '-', text: 'r' }]).ok, false, 'signs dice have no signs');
 });
@@ -823,7 +823,7 @@ test('dice with no signs between them can be in one call too, and the dice of sy
     name: 'rows',
     hasSum: false,
     symbols: signs.symbols,
-    functions: { row: { args: { min: 1, max: 1 }, evaluate: ([arg], ctx) => ({ items: [{ value: { kind: 'number', value: 1 }, dice: ctx.throwDice(Array.from(arg.text, () => 6)) }] }) } },
+    functions: { row: { args: { min: 1, max: 1 }, evaluate: ([arg], ctx) => ({ items: [{ value: { kind: 'number', value: 1 }, dice: ctx.throwDice(Array.from(arg.text.replace(/ /g, ''), () => 6)) }] }) } },
     read: (text, { build }) => {
       const all = { start: 0, end: text.length };
       return { tree: text.length === 1 ? build.symbols({ dice: [{ name: 'green', count: 1, ...all }], ...all }) : build.call({ name: 'row', args: [{ expr: build.number({ value: 0, ...all }), ...all }], ...all }) };

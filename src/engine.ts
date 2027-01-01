@@ -423,7 +423,13 @@ export class DiceEngine {
    */
   edit(outcome: Outcome): RollPart[] {
     const { settings } = stateOf(this);
-    return partsOf(outcome, settings.notations, ({ formula, notation }) => readOrThrow(formula, { ...settings, notation }), readersOf(settings).read);
+    return partsOf(
+      outcome,
+      settings.notations,
+      ({ formula, notation }) => readOrThrow(formula, { ...settings, notation }),
+      readersOf(settings).read,
+      (parts, notation) => readParts(parts, { ...settings, notation }, true),
+    );
   }
 
   /**

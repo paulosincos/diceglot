@@ -13,6 +13,10 @@
 - Fixed: a notation that uses another copy of diceglot gives a `TypeError` that says so at the first wrong formula. Before, its `DiceError` came out of `tryRoll` with nothing that said why.
 - Fixed: in a list of parts, the symbols of the dice and the numbers of the thrown dice are checked, so two dice never get the same number.
 - Fixed: a function with the name `__proto__` can be added.
+- Fixed: the parts that `edit` gives always roll the first result again, in every notation (D93). Before, the parts of `10 + -7 // 2`, in a notation where `//` rounds down, gave another total, and so did a notation that writes the signs or the notes of a sum in its own way. When a formula cannot be cut, it is one part.
+- Fixed: in a list of parts, one that takes no sign beside it, such as the `7d10>>8` of another package, is read in parentheses. Before, a new part beside it was an error.
+- Fixed: the parts of dice of symbols have a space between them, in the roll and in its `formula`. Before, `1s` and `b` were put together as `1sb`, which is one die of another kind. An error in one of them says its part, with the code `part`. **For who writes a notation with `hasSum: false`:** it has to take a space between two parts.
+- Fixed: the part that `edit` gives for dice of symbols does not have the comment of the formula.
 - Docs: the examples of [names and tables](docs/guides/names-and-tables.md) use a `Map`. With a plain object, a formula with the name `constructor` made `tryRoll` throw. **If your `resolve` or your `table` looks a name up in a plain object, change it.**
 
 ## 2.5.2

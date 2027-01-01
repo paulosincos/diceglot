@@ -78,7 +78,7 @@ A notation is an object. Only the first two fields are needed:
 | `modifierNames` | The names of your modifiers, so that nobody adds another with the same name. |
 | `detects(text)` | Does this text look like yours? `'auto'` asks it. |
 | `suggestsOthers`, `canBeSuggested` | Whether an error of your notation may suggest another one (`otherNotation`), and whether another one may suggest yours. |
-| `hasSum` | `false` when a formula is not a sum of terms. [Editing a roll](editing-a-roll.md) then puts the parts side by side. |
+| `hasSum` | `false` when a formula is not a sum of terms. [Editing a roll](editing-a-roll.md) then puts the parts side by side, with a space between them, so your notation has to take one there. |
 | `symbols` | The dice that show symbols and no numbers, and how the symbols combine. See [Dice of symbols](#dice-of-symbols). |
 
 ## What `read` gets and gives
@@ -188,7 +188,7 @@ What is worth a test:
 - **What each formula gives**, with its breakdown. The breakdown shows a wrong `start` or `end`, and the total does not.
 - **What is wrong**, by the `code` of the error: an empty text, a formula that ends early, a character out of place, and one that is too deep.
 - **Any text.** Join pieces of your notation at random and give them to `tryRoll`. It gives a failure for a wrong formula, and throws for a mistake of the notation, so the test only has to call it.
-- **Editing**, if a program will use it: `edit` reads each part of a roll with your notation again. Read a sum as `build.binary` when you can: each term is then a part with its own dice. When your notation reads the whole sum as one call, [fewer dice are kept](editing-a-roll.md#when-one-call-rolls-the-whole-sum).
+- **Editing**, if a program will use it: `edit` reads each part of a roll with your notation again. Read a sum as `build.binary` when you can: each term is then a part with its own dice. This needs two things: the sum is written with `+` and `-`, and each term is a formula alone. Without them, `edit` gives the whole formula as one part. When your notation reads the whole sum as one call, [fewer dice are kept](editing-a-roll.md#when-one-call-rolls-the-whole-sum).
 
 The [tests of the example](https://github.com/paulosincos/diceglot/blob/main/examples/my-notation/my-notation.test.ts) have the first three. To look at the tree alone, call `read` with `readContext()`, as above.
 
