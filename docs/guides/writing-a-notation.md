@@ -75,6 +75,7 @@ A notation is an object. Only the first two fields are needed:
 | `read(text, context)` | Reads a whole text and gives `{ tree, end?, notes? }`. `notes` is a list of messages for the person, when the formula still rolls: they go to `outcome.notes`. |
 | `rules` | What holds for every formula: when a result is highlighted, what the average does with a count, the sign of `%`, the mark of a comment. What you leave out is what is most common. |
 | `functions` | The functions that a formula can call, when they are always the same. Without it, they are the ones of the configuration. |
+| `takesFunctions` | `true` when a formula can call the functions of the configuration too, and not only the ones in `functions`. Yours win over one of the program with the same name. |
 | `modifierNames` | The names of your modifiers, so that nobody adds another with the same name. |
 | `detects(text)` | Does this text look like yours? `'auto'` asks it. |
 | `suggestsOthers`, `canBeSuggested` | Whether an error of your notation may suggest another one (`otherNotation`), and whether another one may suggest yours. |
@@ -107,7 +108,7 @@ Each node is made with a function of `build`, and never by hand:
 - Every node says where it was written: `start` and `end`, offsets in the text you got. The breakdown is made with them.
 - Only what is special has to be said. `build.dice({ faces: 6, start, end })` is one die of six faces, with nothing done to it.
 - A calculated count, as in `(1d4 - 3)d6`, can have a fraction or be below zero. `rounding` and `negativeCount` say what your notation does with it: when you say nothing, it is rounded, and rolls nothing from zero down.
-- The steps happen in the order of the list: `explode`, `reroll`, `unique`, `keep`, `drop`, `count`, `match`, `clamp`, `sort` and `custom`. The type `StepInput` says what each one takes. In a group, a `count` is always the last.
+- The steps happen in the order of the list: `explode`, `reroll`, `unique`, `keep`, `drop`, `count`, `match`, `clamp`, `sort` and `custom`. The type `StepInput` says what each one takes. A group has pieces and not dice, so it takes only `keep`, `drop`, `custom`, `sort` and one `count`, which is always the last. `build` refuses the others.
 - In a notation where an explosion or a reroll can come after a `keep` or a `drop`, give it `among: 'kept'`. Without it, a die that is already out explodes too, and the new die counts in the total.
 - A step acts on dice that were all thrown. In `draw`, `explode` and `rerolls` act while each die is thrown, before the next one, with the same fields. It changes which random number goes to which die.
 - A node has one place in the tree. To use a piece twice, make it twice.
@@ -191,7 +192,7 @@ What is worth a test:
 - **Any text.** Join pieces of your notation at random and give them to `tryRoll`. It gives a failure for a wrong formula, and throws for a mistake of the notation, so the test only has to call it.
 - **Editing**, if a program will use it: `edit` reads each part of a roll with your notation again. Read a sum as `build.binary` when you can: each term is then a part with its own dice. This needs two things: the sum is written with `+` and `-`, and each term is a formula alone. Without them, `edit` gives the whole formula as one part. When your notation reads the whole sum as one call, [fewer dice are kept](editing-a-roll.md#when-one-call-rolls-the-whole-sum).
 
-The [tests of the example](https://github.com/paulosincos/diceglot/blob/main/examples/my-notation/my-notation.test.ts) have the first three. To look at the tree alone, call `read` with `readContext()`, as above.
+The [tests of the example](https://github.com/paulosincos/diceglot/blob/main/examples/my-notation/my-notation.test.ts) have the first three. To look at the tree alone, call `read` with `readContext()`, as above. It does not know your notation, so when yours has `functions`, give them: `readContext({ functions: { add: functions } })`.
 
 ## Import it into the engine
 
