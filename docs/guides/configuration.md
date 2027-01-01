@@ -39,7 +39,7 @@ Every key is optional.
 | Key | What it does |
 | --- | --- |
 | `notation` | The notations that read the formulas ([below](#notations)). There is none by default. |
-| `average` | Every die counts as the average of its faces (`1d6` is 3.5). |
+| `average` | Every die counts as the average of its faces (`1d6` is 3.5). With keep, drop or explosions, it is not the average of many rolls ([Average](../notations/index.md#average)). |
 | `random` | Where the random numbers come from: a source of the `random` namespace ([Random numbers](random.md)) or a function that gives a number from 0 up to, but not including, 1. `Math.random` when absent (or `null`). A number outside the range throws a `RangeError`, and anything that is not a function or a source throws a `TypeError`, before the roll. |
 | `rollDice` | The faces of the dice, when they come from outside the engine: from 3D dice on the screen, or typed by a person ([Dice from outside](dice-from-outside.md)). |
 | `resolve` | What a name in the formula stands for ([Names and tables](names-and-tables.md)). |

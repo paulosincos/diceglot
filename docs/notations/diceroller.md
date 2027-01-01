@@ -90,6 +90,7 @@ Also different, with no test of their own:
 - A modifier or a condition on `1d66%` or `1dS` is an error here (`1d66%kh1` gives `modifiersRegular`, and `1dSkh1` gives `unknownModifier`). In Dice Roller they are ignored, and also after a number (`5>3`) or after a parenthesis with a calculation.
 - An explosion with a rolled target (`1d6!>1d6`) draws the target at each check. In Dice Roller, the target is checked twice.
 - `u` after `!`, with more dice than faces: here no die is replaced, because there are not different values for all of them. The rule of Dice Roller to give up is another.
+- **An average ignores the conditions**, as in Dice Roller: `5d6>4` gives 17.5, the sum of five dice, and not how many are over 4. The count of the dice is cut: `(1d4)d6` has 2 dice, and not 2.5.
 - `4d6kh3` with `average` uses the `kh3` (10.5 with three dice). In Dice Roller, the average ignores the `kh3`. `1dS` and `1d66%` with `average` give the average (10.5 and 38.5), and in Dice Roller they roll.
 - The highlight: here it comes from the dice that count, and in Dice Roller the total is compared with the maximum and the minimum of the formula.
 

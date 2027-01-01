@@ -694,6 +694,7 @@ export interface ModifierArg {
 
 // @public
 export interface ModifierDice {
+    readonly average: boolean;
     discard(piece: Piece): void;
     fail(message: string | DiceMessage): never;
     readonly kept: readonly Piece[];

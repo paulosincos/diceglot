@@ -217,4 +217,6 @@ export interface DiceState {
   match: { gives: 'sum' | 'matches'; count: number; cond: Cond | null } | null;
   /** The targets of the counts and of `m`/`mt`, rolled together the first time one is needed. */
   late: Map<Target, Cond> | null;
+  /** In an average, the least and the most that a die is worth after the clamps. */
+  clamp: { low: number; high: number } | null;
 }

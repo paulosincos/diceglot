@@ -130,7 +130,7 @@ export interface RolledDie {
  * @category Extending
  */
 export interface FunctionContext {
-  /** The roll asked for the average. */
+  /** The roll asked for the average. `rollDie` and `throwDice` still roll in one, so give the average of the die, or fail with `noAverage`. */
   readonly average: boolean;
   /** The limits of this roll, so a function can respect them as `each` and `repeat` do. */
   readonly limits: Readonly<Limits>;

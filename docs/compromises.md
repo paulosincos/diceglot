@@ -97,3 +97,11 @@ A limit of a notation that is in another package is in the documentation of that
 - **What we did:** `NotedReading` is a `Reading` with `notes`, and `Notation.read` gives one. At run time it is the same object (D96).
 - **To change it:** a major version, with no package that says `Required<Reading>`.
 - **Status:** open
+
+### C12. The count of the dice in an average, in Dice Roller
+
+- **We wanted:** 3 dice for the average of `(1d4)d6`, where 2.5 is rounded as in the other notations.
+- **What stopped it:** Dice Roller cuts the fraction of a count, and the notation reads what it reads (S41).
+- **What we did:** it has 2 dice, and the pages of the notations say so.
+- **To change it:** decide it together with C1, which is about the same average.
+- **Status:** open

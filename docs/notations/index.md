@@ -66,7 +66,11 @@ In a list, the whole result only has a highlight when all the items have the sam
 
 ### Average
 
-With the `average` option, every die is worth the average of its faces: `1d6` is 3.5. Explosion, reroll and `cs`/`cf` are ignored; keep, drop and functions work. A count of successes gives `noAverage`, and a table gives `averageTable`. There is no highlight and no critical failure. Where a whole number is needed, such as the count of the dice, the average is rounded.
+With the `average` option, every die is worth the average of its faces: `1d6` is 3.5. `min` and `max` change the faces first: `1d6min5` is 31/6, the average of 5, 5, 5, 5, 5 and 6. Explosion, reroll, unique and `cs`/`cf` are ignored. A count of successes gives `noAverage`, and a table gives `averageTable`. There is no highlight and no critical failure. Where a whole number is needed, such as the count of the dice, the average is rounded.
+
+**It is not always the average of many rolls.** Keep, drop and functions work with the average of each die. `2d20kh1` is 10.5, as one d20 is, and many rolls of it give about 13.8. `1d6!` is 3.5, and many rolls give 4.2.
+
+[Dice Roller](diceroller.md) is different in two things: it adds the dice of a count of successes, and it cuts the count of the dice and does not round it.
 
 ```ts
 import { configure, rpgdiceroller, rollTotal } from 'diceglot';

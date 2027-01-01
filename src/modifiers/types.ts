@@ -65,6 +65,11 @@ export interface Piece {
 export interface ModifierDice {
   /** The dice (or pieces of a group) still kept, in the order they were rolled. It is a new list each time. */
   readonly kept: readonly Piece[];
+  /**
+   * Is the roll an average? Only a modifier with `average: true` runs in one. The value of each die is then the average of its
+   * faces, so a modifier that counts dice fails with `dice.fail(message('noAverage'))`.
+   */
+  readonly average: boolean;
   /** Takes the piece out of the total. Doing it again for the same piece changes nothing. */
   discard(piece: Piece): void;
   /** Draws the die again, from its own faces, and takes the whole value in place. It counts toward the limit of dice. Only for a die that is still kept. */

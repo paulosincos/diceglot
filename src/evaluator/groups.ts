@@ -211,8 +211,10 @@ function groupNode(node: GroupNode, item: RolledItem, args: readonly Evaluated[]
 
 export function rollGroup(node: GroupNode, scope: Scope, level: number, traced: boolean): Evaluated {
   const { run } = scope;
-  const counted = node.steps.find((s): s is Count => s.type === 'count');
-  if (run.average && counted && scope.rules.averageOfCount === 'error') throw new DiceError(message('noAverage'));
+  const count = node.steps.find((s): s is Count => s.type === 'count');
+  if (run.average && count && scope.rules.averageOfCount === 'error') throw new DiceError(message('noAverage'));
+  // An average of a notation that ignores the count adds the dice, as a term does.
+  const counted = run.average ? undefined : count;
 
   // The modifiers leave the breakdown, like those of a die.
   if (node.stepsStart !== null) addHiddenSnippet(scope, node.stepsStart, node.end);
