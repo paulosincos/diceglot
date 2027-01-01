@@ -34,6 +34,9 @@ const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', `--tes
   env: { ...process.env, NODE_V8_COVERAGE: v8 },
 });
 if (run.status !== 0) {
+  // Each test that failed, with what it says. The rest of the report is in temp/tests.tap.
+  const failed = readFileSync(join(temp, 'tests.tap'), 'utf8').match(/^not ok [^]*?^ {2}\.\.\.$/gm) ?? [];
+  for (const test of failed) console.error(`${test.slice(0, 3000)}\n`);
   console.error('The tests failed.');
   process.exit(run.status ?? 1);
 }

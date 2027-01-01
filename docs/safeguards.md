@@ -553,25 +553,25 @@ Rules:
 ### S46. The package is ESM only, with one entry and one type file
 
 - **Kind:** compatibility
-- **Rule:** `package.json` has `type: "module"`, `exports` with `"."` (`types` and `default`) and `"./package.json"`, `files` with `dist`, `docs` and the example notation (D107), and one `dist/index.d.ts`. No file of `examples/` can be imported by the name of the package. `publint` and `attw --profile esm-only` pass in the CI. Raising the lowest Node (`.nvmrc`, 22.18) is a major version.
+- **Rule:** `package.json` has `type: "module"`, `exports` with `"."` (`types` and `default`) and `"./package.json"`, `files` with `dist`, `docs` and the example notation (D107), and one `dist/index.d.ts`. No file of `examples/` can be imported by the name of the package. `engines` says Node 22 or later. `publint` and `attw --profile esm-only` pass in the CI. Raising the lowest Node is a major version. The one of `.nvmrc`, 22.18, is for the tests.
 - **Why:** Users and bundlers read the package through these keys. A change in them can break an install without any code change.
 - **Evidence:** `npm run lint:package` passes on the package (2026-12-20).
 - **Where:** `package.json`, `build.mjs`
 - **Guarded by:** `tests/safeguards-cases.test.ts` "the package is ESM only with one entry and one type file"
 - **Changing it:** Run `npm run lint:package` again, with the new shape, and write the major version in the CHANGELOG.
-- **Decisions:** D4; D107 adds the example notation
+- **Decisions:** D4; D107 adds the example notation, and D112 adds `engines`
 - **Status:** active
 
 ### S47. Publishing is only through the workflow, with trusted publishing
 
 - **Kind:** security, compatibility
-- **Rule:** The package is published only by `.github/workflows/publish.yml`, with trusted publishing (no npm token) and provenance. The tag has to be `v` plus the version of `package.json`. A pre-release goes to the dist-tag `next`, never to `latest`. Nothing from 2.0.0 on is unpublished.
+- **Rule:** The package is published only by `.github/workflows/publish.yml`, with trusted publishing (no npm token) and provenance. The tag has to be `v` plus the version of `package.json`. A pre-release goes to the dist-tag `next`, never to `latest`. One job tests and packs, and another publishes that file. Nothing from 2.0.0 on is unpublished.
 - **Why:** A token in the repository can be stolen, and a wrong tag or a pre-release on `latest` reaches every user.
 - **Evidence:** The workflow reads the tag and the version before it publishes (2026-12-20).
 - **Where:** `.github/workflows/publish.yml`
 - **Guarded by:** `.github/workflows/publish.yml` "does not match the version"; `.github/workflows/publish.yml` "case "$VERSION" in"
 - **Changing it:** Do not add a token. A change in the workflow has to be tested with a release of a pre-release version. The versions before 2.0.0 were removed once (D72); npm never lets a number be used again.
-- **Decisions:** D4, D5, D72
+- **Decisions:** D4, D5, D72, D111
 - **Status:** active
 
 ### S48. Infinite explosions and rerolls stop at 100 in Dice Roller
@@ -733,13 +733,13 @@ Rules:
 ### S61. The workflows ask for the least permissions
 
 - **Kind:** security
-- **Rule:** `ci.yml` has only `contents: read`. `publish.yml` has only `contents: read` and `id-token: write`. `pages.yml` has only `contents: read`, `pages: write` and `id-token: write`. No workflow uses `pull_request_target`.
+- **Rule:** `ci.yml` has only `contents: read`. `publish.yml` has only `contents: read`, and its job `publish` has `id-token: write` too: it runs no code of a package, only `npm publish` of what another job packed. `pages.yml` has only `contents: read`, `pages: write` and `id-token: write`. No workflow uses `pull_request_target`.
 - **Why:** A workflow with more permissions could be used to change the repository or the package from a pull request.
-- **Evidence:** The permissions are at the top of each file, and none is inside a job (2026-12-20; `pages.yml`, 2026-12-21). Pages needs `pages: write` and `id-token: write` to deploy, and runs only on the main branch, on a release and by hand, never on a pull request.
+- **Evidence:** The permissions are at the top of each file (2026-12-20; `pages.yml`, 2026-12-21), and only the job `publish` has its own (2027-01-01). Before D111, the development dependencies and the tests ran with `id-token: write`, so any of them could publish. Pages needs `pages: write` and `id-token: write` to deploy, and runs only on the main branch, on a release and by hand, never on a pull request.
 - **Where:** `.github/workflows/ci.yml`, `.github/workflows/publish.yml`, `.github/workflows/pages.yml`
 - **Guarded by:** `tests/safeguards-cases.test.ts` "the workflows ask for the least permissions"
 - **Changing it:** A decision that names S61, and a check of what the new permission can do from a pull request of a fork.
-- **Decisions:** D5
+- **Decisions:** D5, D111
 - **Status:** active
 
 ### S62. The output of the playground makes only what is open

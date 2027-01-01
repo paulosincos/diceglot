@@ -46,7 +46,7 @@ Node 22.18 or later, and `npm ci`.
 - A notation of a product that belongs to a company lives in a repository and a package of its own, and uses only what this package exports (D69). Here it is named only in the README and in the playground, with its tests, and in a line of the changelog when one of these two changes: not in the decisions or the safeguards.
 - A notation is written from public documentation, with examples of our own. Do not copy code or examples from a product, and do not record its results without permission.
 - [Writing a notation](docs/guides/writing-a-notation.md) is the guide for everyone, and `examples/my-notation` is its example. Keep both working.
-- A change in what the engine gives to a notation can break the packages: run their tests with the new engine before the merge.
+- A change in what the engine gives to a notation can break the packages: the CI runs their tests with the new engine, in the jobs `notations`. Look at them before the merge.
 
 ## Commits and releases
 

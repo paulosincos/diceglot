@@ -52,9 +52,14 @@ jobs:
           test "$(wc -l < "$RUNNER_TEMP/cli.err")" = 1
 
   # The tests on Node 24 too: the one that publishes (publish.yml) and the newest LTS. The test
-  # with a small stack (S22) depends on how much stack each version of V8 uses.
+  # with a small stack (S22) depends on how much stack each version of V8 uses. And on Windows, where
+  # the paths and the ends of the lines are others.
   node-24:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -64,3 +69,32 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+
+  # The tests of the notations in packages of their own, with this engine. They are what reads a table, an inline
+  # roll or a comparison for a person. When a change is meant to break one, its package changes first or right after.
+  notations:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        notation: [avrae, fvtt, narrative, roll20, rollem]
+    defaults:
+      run:
+        working-directory: diceglot-${{ matrix.notation }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: diceglot
+      - uses: actions/checkout@v6
+        with:
+          repository: paulosincos/diceglot-${{ matrix.notation }}
+          path: diceglot-${{ matrix.notation }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: '*/package-lock.json'
+      - run: npm ci && npm run build
+        working-directory: diceglot
+      - run: npm ci
+      - run: npm run check && npm test
