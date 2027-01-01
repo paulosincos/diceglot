@@ -19,7 +19,7 @@ import { discard } from './steps.ts';
 import { branch, callTrace, deeper, IN_CALL, NOT_IN_TREE, refsOf } from './trace.ts';
 import type { ArgTrace, Branch } from './trace.ts';
 import type { Die, Evaluated, Pool, Run, Scope, Snippet, Unit } from './types.ts';
-import { fixedTotal, numberValue, numeric, spendSteps, uniqueDice } from './values.ts';
+import { addNote, fixedTotal, numberValue, numeric, spendSteps, uniqueDice } from './values.ts';
 
 type CallNode = Extract<FormulaNode, { type: 'call' }>;
 
@@ -355,7 +355,7 @@ export function call(node: CallNode, scope: Scope, level: number, traced: boolea
   const used = new Set<RolledDie>();
   for (const item of returned.items) for (const die of item.dice) used.add(die);
   discard([...rolling.received.keys()].filter((die) => !used.has(die)) as Die[]);
-  for (const note of returned.notes) if (!run.notes.some((known) => known.text === note.text)) run.notes.push(note);
+  for (const note of returned.notes) addNote(run, note);
 
   addCallSnippets(scope, node, rolling.rollings, thrown);
 

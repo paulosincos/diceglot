@@ -81,3 +81,19 @@ A limit of a notation that is in another package is in the documentation of that
 - **What we did:** the `value` and the `kept` of each die are compared after the function (D90). A change in `natural`, `min` or `max` still goes through, and can change the highlight.
 - **To change it:** measure what a copy of each die costs, in the heavy formulas of `scripts/bench.mjs`.
 - **Status:** open
+
+### C10. A space joins two numbers, in Dice Roller
+
+- **We wanted:** an error for `1d20 5`, where a person forgot the `+`.
+- **What stopped it:** Dice Roller takes every space out before it reads, and this notation reads what it reads (S41). A formula that works today would stop.
+- **What we did:** it is still one die of 205 faces, and its page says so. The errors of the other notations do not suggest Dice Roller for a formula like this.
+- **To change it:** a decision that names S41, and a major version.
+- **Status:** open
+
+### C11. The notes of a reading have a type of their own
+
+- **We wanted:** `notes` as one more field of `Reading`, beside `tree` and `end`.
+- **What stopped it:** `diceglot-roll20` 2.1.0 says that it gives a `Required<Reading>`, so a new field there is an error of types in a package that is already out.
+- **What we did:** `NotedReading` is a `Reading` with `notes`, and `Notation.read` gives one. At run time it is the same object (D96).
+- **To change it:** a major version, with no package that says `Required<Reading>`.
+- **Status:** open

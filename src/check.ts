@@ -8,8 +8,8 @@ import { childrenOf } from './ast.ts';
 import type { FormulaNode, Rules } from './ast.ts';
 import type { Builder } from './build.ts';
 import { DiceError } from './errors.ts';
-import { message } from './messages.ts';
-import type { Reading } from './notation.ts';
+import { isMessage, message } from './messages.ts';
+import type { NotedReading } from './notation.ts';
 
 /** Does this node count a level for what is in it, by itself? */
 const opens = ({ type }: FormulaNode): boolean => type === 'paren' || type === 'inline' || type === 'call' || type === 'group';
@@ -34,12 +34,13 @@ function deeper(node: FormulaNode, child: FormulaNode): number {
  * Safeguard S6 (docs/safeguards.md): a tree with more than `depth` levels is a `DiceError`, so the limit holds for a notation that does not
  * look at it. The levels are never more than the ones the notations of the package count while they read.
  */
-export function checkReading(reading: Reading, builder: Builder, length: number, { notation, symbols }: Pick<Rules, 'notation' | 'symbols'>, depth: number): number {
+export function checkReading(reading: NotedReading, builder: Builder, length: number, { notation, symbols }: Pick<Rules, 'notation' | 'symbols'>, depth: number): number {
   const wrong = (what: string): never => {
     throw new TypeError(`The notation "${notation}" gave a wrong tree: ${what}.`);
   };
   const { tree: node, end = length } = reading;
   if (!Number.isInteger(end) || end < 0 || end > length) wrong(`the formula ends at ${end}, and the text has ${length} characters`);
+  if (reading.notes !== undefined && !(Array.isArray(reading.notes) && reading.notes.every(isMessage))) wrong('its `notes` are not a list of messages');
   let count = 0;
   let tooDeep = false;
   // Safeguard S22 (docs/safeguards.md): a list of what is left, so a long chain cannot overflow the stack. The levels are in a list beside it, and not in an object for each node.

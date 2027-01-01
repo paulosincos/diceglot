@@ -20,6 +20,7 @@ You do not need to program to read the first part of this page. The part about [
 ## What this notation does
 
 - **Count and faces left out:** `d6` is one die and `3d` has 100 faces. A program can change them with `notation: obsidiandiceroller.with({ count, faces })`, each a whole number from 1 to 1 000 000 000; anything else throws a `RangeError`, and nothing means 1 die and 100 faces. `%` is always 100, `F` alone uses `count`, and they also count in the target (`3d6>1d`) and in a saved formula.
+- **Spaces are ignored in any place, between two numbers too:** `1d20 5` is `1d205`, one die of 205 faces. If you forgot a `+`, no error says so.
 - **`{` and `}` are ignored** in any place, and they are not a group. The breakdown has the dice in the place of the whole term, from its first character to its last modifier, so a `}` before a modifier leaves with it: `{4d6}kh3` shows `{[3, 5, 1d, 6]`. It is so in the recorded results, which do not change ([S11](../safeguards.md)).
 - **A lone `F`** is `1dF`, when no letter, digit or `_` follows it. `Foo` and `F1` are names.
 - **A rolled target** (`5d6>1d6`) is drawn again for each die that is checked, from left to right, with all the conditions in the written order. In `!` and `r`, it is drawn at each check. With the count written, the target can leave out the faces (`3d6>1d`, with 100 faces) or choose them (`3d6>1d[1,3]`). A target that is a number draws nothing.

@@ -152,7 +152,9 @@ export interface MessageVars {
   // Safeguard S70 (docs/safeguards.md): only for a text of the program. An error of a notation or of the engine has a code of its own.
   /** Free text, from a function or modifier that fails with a string, or from the program. */
   text: { text: string };
-  /** The notes of a roll are messages too. */
+  /** The notes of a roll are messages too. This one is of a notation: `text` looks like a piece of the roll, and it is in the comment. */
+  notRolled: { text: string; pos: number };
+  /** Stunt points. */
   stuntPoints: { points: number };
   /** The note of a roll that fails critically. */
   criticalFailure: Record<string, never>;
@@ -252,6 +254,7 @@ const TEXTS: { [C in MessageCode]: string } = {
   part: 'Part {index}: {message}',
   averageTable: 'The average is not available with a table.',
   text: '{text}',
+  notRolled: '"{text}" at position {pos} is in the comment, and it was not rolled.',
   stuntPoints: '{points} Stunt Points',
   criticalFailure: 'Critical failure',
   criticalSuccess: 'Critical success',

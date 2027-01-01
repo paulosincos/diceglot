@@ -7,6 +7,7 @@
  * text, and only a `FormulaArg` remembers the label that names its results.
  */
 
+import type { DiceMessage } from './messages.ts';
 import type { RollFunction } from './functions/types.ts';
 import type { DiceModifier } from './modifiers/types.ts';
 
@@ -405,4 +406,6 @@ export interface Formula {
   rules: Rules;
   /** How many nodes the tree has, when it was counted. */
   size?: number;
+  /** What the notation says of the reading. */
+  notes?: readonly DiceMessage[];
 }

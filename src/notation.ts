@@ -6,6 +6,7 @@ import type { FormulaNode, NotationRules, NotationSymbols } from './ast.ts';
 import type { Build } from './build.ts';
 import type { RollFunction } from './functions/types.ts';
 import type { Limits } from './limits.ts';
+import type { DiceMessage } from './messages.ts';
 import type { DiceModifier } from './modifiers/types.ts';
 
 /**
@@ -37,6 +38,20 @@ export interface Reading {
 }
 
 /**
+ * A `Reading` with something to say of the formula. It is a type of its own, and not a field of `Reading`, because the packages
+ * that are out have a `Required<Reading>` (compromise C11, docs/compromises.md).
+ *
+ * @category Notations
+ */
+export interface NotedReading extends Reading {
+  /**
+   * What the person should know of the reading, when the formula still rolls. They are in `Outcome.notes`, before the ones of the
+   * roll. `notesOfComment` gives the ones of a free text that has a piece of a roll in it.
+   */
+  notes?: readonly DiceMessage[];
+}
+
+/**
  * A way of writing dice: what `DiceConfig.notation` takes. The package has some (`rpgdiceroller`, `obsidiandiceroller`, `basic`), another
  * package may have more, and a program can write its own; see the guide "Write a notation".
  *
@@ -46,7 +61,7 @@ export interface Notation {
   /** A name of its own. A result says it in `Outcome.notation`, and a saved formula says with it which notation reads it. It cannot be `'auto'`. */
   readonly name: string;
   /** Reads a whole text. Throws a `DiceError` for a formula that is wrong. */
-  read(text: string, context: ReadContext): Reading;
+  read(text: string, context: ReadContext): NotedReading;
   /** What holds for every formula of the notation. */
   readonly rules?: NotationRules;
   /** The functions its formulas can call, when they are always the same. Without it, they are the ones of the configuration. */

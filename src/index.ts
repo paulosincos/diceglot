@@ -18,7 +18,8 @@ export { basic } from './basic/parser.ts';
 export { obsidiandiceroller } from './diceroller/parser.ts';
 export type { DiceRollerNotation, DicerollerDefaults } from './diceroller/parser.ts';
 export { rpgdiceroller } from './rpgdiceroller/parser.ts';
-export type { Notation, NotationChoice } from './notation.ts';
+export { notesOfComment } from './comment.ts';
+export type { Notation, NotationChoice, NotedReading } from './notation.ts';
 // What a notation is written with (D67): the same names as in `kit.ts`. Not a namespace, which no bundler can cut (S64).
 export { MAX_NUMBER, TextReader, calculate, hasDiceOrCall, isDigit, isNameStart, isSpace, isWord, readContext } from './kit.ts';
 export type {

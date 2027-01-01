@@ -25,6 +25,8 @@
 - Fixed: a config that was only `notation: 'auto'` can be put back. Before, it was a `TypeError`.
 - Fixed: a key that an object of the config inherits, as in `Object.create(base)`, counts in `limits` too, and a typo in one is a `TypeError`.
 - Fixed: `with` and `configure` read an `add` object again, so a function that was put in it after the last time is in the new engine. Before, it was in the `config` and not in the formulas.
+- For who writes a notation: `read` can give `notes`, messages for the person about a formula that still rolls, and they are in `outcome.notes`. `notesOfComment(text, end)` makes the one of a free text with a piece of a roll in it, with the new code `notRolled` (D96). The [guide](docs/guides/writing-a-notation.md) has the two.
+- Fixed: the error of `1d20 5` does not suggest Dice Roller any more, which reads it as one die of 205 faces.
 - Docs: [Editing a roll](docs/guides/editing-a-roll.md) says what a die that is `out` does to the rest of its part, that a number of `thrownIds` is of one edit, and what a person can change in a list of parts.
 - Docs: the examples of [names and tables](docs/guides/names-and-tables.md) use a `Map`. With a plain object, a formula with the name `constructor` made `tryRoll` throw. **If your `resolve` or your `table` looks a name up in a plain object, change it.**
 

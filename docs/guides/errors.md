@@ -120,7 +120,7 @@ new DiceError('Give an even number.').code; // → 'text'
 
 Each code, the values it carries, and its English text, in groups. A value written as `<name>` is replaced by the text, and a number by the number.
 
-The codes are the same for every notation, and some of them come only from notations of other packages: `usePower`, `textLooksLikeDice`, `repeatedModifier`, `unknownCondition`, `failureAlone`, `tableShape`, `afterCalculation`, `onlyNumber`, `neverEnds`, `writtenNumber`, `timesRange`, `comparisonLast`, `twoResults`, `onlyDiceBefore`, `diceAtLeast` and `diceExactly`.
+The codes are the same for every notation, and some of them come only from notations of other packages: `usePower`, `textLooksLikeDice`, `repeatedModifier`, `unknownCondition`, `failureAlone`, `tableShape`, `afterCalculation`, `onlyNumber`, `neverEnds`, `writtenNumber`, `timesRange`, `comparisonLast`, `twoResults`, `onlyDiceBefore`, `diceAtLeast`, `diceExactly` and, in the notes, `notRolled`.
 
 Every error of the engine, and of the notations of its author, has a code of its own ([S70](../safeguards.md#s70-every-error-of-the-engine-and-of-a-notation-has-a-code)). The code `text` is only for a text that comes from your program, such as the one that a function of yours gives to `ctx.fail`.
 
@@ -229,6 +229,7 @@ Each one comes from a limit ([Configuration](configuration.md#limits)).
 
 | Code | Values | English text |
 | --- | --- | --- |
+| `notRolled` | `text`, `pos` | "`<text>`" at position `<pos>` is in the comment, and it was not rolled. |
 | `stuntPoints` | `points` | `<points>` Stunt Points |
 | `criticalFailure` | | Critical failure |
 | `criticalSuccess` | | Critical success |
