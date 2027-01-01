@@ -52,6 +52,7 @@
 - Docs: the examples of [names and tables](docs/guides/names-and-tables.md) use a `Map`. With a plain object, a formula with the name `constructor` made `tryRoll` throw. **If your `resolve` or your `table` looks a name up in a plain object, change it.**
 - A modifier of a program can mark a die as a success or a failure, with `dice.mark(piece, 'success')` (D105). The breakdown and `outcome.dice` show it, as they do for a count.
 - New message codes for the notations of other packages: `modifierDice`, for a modifier that is not for these dice, and the note `neverMatches`, for a condition that no face meets (D105).
+- For who writes a notation: `read` can give `closed: true`, for a formula that takes nothing beside it without parentheses, such as a comparison (D106). In a list of parts, the engine puts it in parentheses. Without it, a new `1d4` beside `1d20 + 4 >= 14` went in the target, and the total was wrong with no error.
 
 ## 2.5.2
 

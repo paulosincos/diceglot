@@ -19,6 +19,8 @@ interface Style {
   /** Does `>>` take no sign beside it, and no more than one pair of parentheses? */
   strictCount?: boolean;
   noParentheses?: boolean;
+  /** Is there a `>` between two sums, after everything else? `closed` says that the notation tells the engine so. */
+  compares?: 'closed' | 'silent';
   rules?: NotationRules;
   comment?: boolean;
 }
@@ -29,7 +31,7 @@ interface Style {
  */
 function notationOf(style: Style): Notation {
   const words = Object.keys(style.signs).sort((a, b) => b.length - a.length);
-  const read = (text: string, { build }: ReadContext): { tree: FormulaNode; end: number } => {
+  const read = (text: string, { build }: ReadContext): { tree: FormulaNode; end: number; closed?: boolean } => {
     let at = 0;
     const fail = (): never => {
       throw new DiceError(at >= text.length ? message('endsEarly') : message('unexpected', { char: text[at], pos: at + 1 }));
@@ -68,7 +70,7 @@ function notationOf(style: Style): Notation {
       }
       if (!style.noParentheses && take('(')) {
         const before = [counts, operators];
-        const expr = sum();
+        const expr = comparison();
         skip();
         if (!take(')')) fail();
         [counts, operators] = before;
@@ -117,13 +119,21 @@ function notationOf(style: Style): Notation {
         left = build.binary({ op, left, right: product() });
       }
     };
-    const tree = sum();
+    const comparison = (): FormulaNode => {
+      const left = sum();
+      skip();
+      if (!style.compares || !take('>')) return left;
+      const right = sum();
+      return build.call({ name: 'over', args: [left, right].map((expr) => ({ expr, start: expr.start, end: expr.end })), start: left.start, end: right.end });
+    };
+    const tree = comparison();
+    const closed = style.compares === 'closed' ? tree.type === 'call' && text.includes(' > ') : undefined;
     skip();
     const end = at;
     if (style.strictCount && counts > 0 && operators > 0) throw new DiceError(message('twoResults', { example: '(2d6>>3)+1' } as never));
     if (style.needsDie && !/d/.test(text)) throw new DiceError(message('unexpected', { char: text[0], pos: 1 }));
     if (at < text.length && !(style.comment && text[at] === '#')) fail();
-    return { tree, end };
+    return { tree, end, ...(closed === undefined ? {} : { closed }) };
   };
   return {
     name: style.name,
@@ -238,6 +248,46 @@ test('a part that takes no sign beside it is read in parentheses in a list', () 
   // With no parentheses in the notation, the error is the one of the sum.
   const error = engineOf({ strictCount: true, noParentheses: true }).tryRoll(more);
   assert.equal(!error.ok && error.error.code, 'twoResults');
+});
+
+test('a part that takes nothing beside it is in parentheses in a list, and its dice are not rolled again', () => {
+  const engine = engineOf({ compares: 'closed' });
+  const first = engine.roll('3d6 > 3', { random: random.sequence([0.9, 0.1, 0.9]) });
+  assert.equal(first.total, 2);
+  const parts = copy(engine.edit(first));
+  const roll = (list: RollPart[]): [string, number | null, boolean[]] => {
+    const { formula, total, dice } = engine.roll(list, { random: () => 0.99 });
+    return [formula, total, dice.map((die) => die.reused === true)];
+  };
+  const kept = [true, true, true];
+  // In the target, the 4 would leave no die over it.
+  assert.deepEqual(roll([...parts, { text: '1d4' }]), ['(3d6 > 3)+1d4', 6, [...kept, false]]);
+  assert.deepEqual(roll([{ text: '1d4' }, ...parts]), ['1d4+(3d6 > 3)', 6, [false, ...kept]]);
+  assert.deepEqual(roll([{ text: '5' }, { ...parts[0], op: '-' }, { text: '1d6 > 2' }]), ['5-(3d6 > 3)+(1d6 > 2)', 4, [...kept, false]]);
+  assert.deepEqual(roll([{ ...parts[0], op: '-' }]), ['-(3d6 > 3)', -2, kept]);
+  // With nothing beside it, the text stays as it is.
+  assert.deepEqual(roll(parts), ['3d6 > 3', 2, kept]);
+  assert.deepEqual(roll([...parts, { text: '' }]), ['3d6 > 3', 2, kept]);
+  assert.deepEqual(engine.preview([...parts, { text: '1d4' }]).map((part) => part.dice.map((die) => die.state)), [Array(3).fill('kept'), ['new']]);
+  assert.deepEqual(same(engine, '(3d6 > 3)+1d4'), ['+(3d6 > 3)', '+1d4']);
+  // The engine cannot know it alone: what follows goes in the target, as in a text.
+  assert.equal(engineOf({ compares: 'silent' }).roll([{ text: '3d6 > 3' }, { text: '4' }], { random: () => 0.99 }).formula, '3d6 > 3+4');
+  // With no parentheses in the notation, the list is an error, and never another formula.
+  const error = engineOf({ compares: 'closed', noParentheses: true }).tryRoll([{ text: '3d6 > 3' }, { text: '4' }]);
+  assert.ok(!error.ok && error.error.code === 'part');
+  // The place is the one in the text of the part, with no parentheses of the engine.
+  const last: Notation = {
+    ...notationOf({ name: 'last', signs: PLUS, compares: 'closed' }),
+    read(text, context) {
+      const at = text.indexOf('>');
+      if (at >= 0 && /[()]/.test(text)) throw new DiceError(message('unexpected', { char: '>', pos: at + 1 }));
+      return notationOf({ name: 'last', signs: PLUS, compares: 'closed' }).read(text, context);
+    },
+  };
+  const placed = createEngine({ notation: last }).tryRoll([{ text: '4' }, { text: '3d6 > 3' }]);
+  assert.equal(!placed.ok && placed.error.text, 'Part 2: ">" does not fit at position 5.');
+  // With another part that takes no sign, the two are in parentheses.
+  assert.equal(engineOf({ compares: 'closed', strictCount: true }).roll([{ text: '3d6 > 3' }, { text: '2d6>>3' }], { random: () => 0.99 }).formula, '(3d6 > 3)+(2d6>>3)');
 });
 
 test('a part that is wrong alone is still the error, with its place', () => {

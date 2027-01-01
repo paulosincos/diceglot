@@ -411,4 +411,6 @@ export interface Formula {
   size?: number;
   /** What the notation says of the reading. */
   notes?: readonly DiceMessage[];
+  /** It takes nothing beside it without parentheses. */
+  closed?: boolean;
 }

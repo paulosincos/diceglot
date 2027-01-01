@@ -772,6 +772,7 @@ export interface NotationSymbols {
 
 // @public
 export interface NotedReading extends Reading {
+    closed?: boolean;
     notes?: readonly DiceMessage[];
 }
 
