@@ -787,3 +787,36 @@ test('a saved formula and a name can be the target of a modifier', () => {
   const { value } = roll('4d6lose<(limit)', { resolve, random: script(faces(6, 5, 3, 2, 6)) });
   assert.deepEqual(value, number(6));
 });
+
+test('a modifier marks a die as a success or a failure, and only a die that is kept (Safeguard S59)', () => {
+  const marking = (apply: (dice: ModifierDice) => void, over: Partial<DiceModifier> = {}) => ({ modifiers: mods([['tag', modifier(apply, over)]]) });
+  const evens = marking((dice) => {
+    for (const piece of dice.kept) {
+      dice.mark(piece, piece.value % 2 === 0 ? 'success' : 'failure');
+      // A second time changes nothing.
+      if (piece.value === 4) dice.mark(piece, 'success');
+    }
+  }, { average: true });
+  const outcome = rollFormula('3d6dl1tag', { random: script(faces(6, 1, 4, 5)), ...evens });
+  assert.equal(outcome.breakdown, '[1d, 4*, 5-]');
+  assert.deepEqual(outcome.value, number(9));
+  assert.deepEqual(outcome.dice.map(({ success, failure }) => [success, failure]), [[false, false], [true, false], [false, true]]);
+  // An average has no faces to mark.
+  assert.equal(rollFormula('2d6tag', { average: true, ...evens }).breakdown, '[3.5, 3.5]');
+
+  const fails = (formula: string, apply: (dice: ModifierDice) => void, text: string) =>
+    assert.throws(() => rollFormula(formula, { random: () => 0, ...marking(apply) }), { message: text });
+  fails('2d6tag', (dice) => {
+    const [piece] = dice.kept;
+    dice.discard(piece);
+    dice.mark(piece, 'success');
+  }, english('functionFailed', { name: 'tag', message: 'A piece that is discarded cannot be marked.' }));
+  fails('2d6tag', (dice) => dice.mark({ value: 1, min: 1, max: 6 }, 'success'), english('functionFailed', { name: 'tag', message: 'That piece was not given by the dice of this modifier.' }));
+  fails('2d6tag', (dice) => dice.mark(dice.kept[0], 'good' as 'success'), english('functionFailed', { name: 'tag', message: 'A piece is marked as a success or as a failure.' }));
+  fails('{2d6, 1d4}tag', (dice) => dice.mark(dice.kept[0], 'success'), english('modifierGroup', { name: 'tag' }));
+});
+
+test('the codes for the notations of other packages have their text', () => {
+  assert.equal(message('modifierDice', { name: 'cs', pos: 4, dice: '4df' }).text, '"cs" at position 4 does not work on 4df.');
+  assert.equal(message('neverMatches', { text: 'x10', pos: 4 }).text, '"x10" at position 4 does nothing: these dice have no such face.');
+});

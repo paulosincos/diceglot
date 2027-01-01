@@ -552,6 +552,11 @@ export interface MessageVars {
     missingFaces: {
         pos: number;
     };
+    modifierDice: {
+        name: string;
+        pos: number;
+        dice: string;
+    };
     modifierGroup: {
         name: string;
     };
@@ -567,6 +572,10 @@ export interface MessageVars {
         text: string;
         pos: number;
         once: string;
+    };
+    neverMatches: {
+        text: string;
+        pos: number;
     };
     noAverage: Record<string, never>;
     noFaces: Record<string, never>;
@@ -707,6 +716,7 @@ export interface ModifierDice {
     discard(piece: Piece): void;
     fail(message: string | DiceMessage): never;
     readonly kept: readonly Piece[];
+    mark(piece: Piece, as: 'success' | 'failure'): void;
     reroll(piece: Piece): void;
     score(points: (value: number) => number): void;
 }

@@ -100,9 +100,10 @@ function customize(run: Run, alive: Unit[], { step, arg }: Custom): Unit[] {
     discard: (unit) => {
       live.delete(unit);
     },
-    // Safeguard S59 (docs/safeguards.md): after a group an external modifier may not reroll or score.
+    // Safeguard S59 (docs/safeguards.md): after a group an external modifier may not reroll, score or mark.
     reroll: refuse,
     score: refuse,
+    mark: refuse,
   });
   return left();
 }

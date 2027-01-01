@@ -24,6 +24,7 @@ export interface Host<U> {
   discard(unit: U): void;
   reroll(unit: U): void;
   score(points: (value: number) => number): void;
+  mark(unit: U, as: 'success' | 'failure'): void;
 }
 
 /** What was thrown, as the text of a message. Anything can be thrown, and also what cannot be turned into text. */
@@ -105,6 +106,12 @@ export function runCustom<U>(run: Run, step: CustomStep, arg: ModifierArg, host:
       host.reroll(unit);
     },
     score: (points) => host.score(checkedPoints(run, name, points)),
+    mark: (piece, as) => {
+      const unit = unitOf(piece);
+      if (!host.isKept(unit)) throw new Error('A piece that is discarded cannot be marked.');
+      if (as !== 'success' && as !== 'failure') throw new Error('A piece is marked as a success or as a failure.');
+      host.mark(unit, as);
+    },
     fail: (given) => {
       throw new DiceError(given);
     },

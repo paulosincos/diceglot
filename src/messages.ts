@@ -121,6 +121,8 @@ export interface MessageVars {
   functionResult: { name: string };
   /** A modifier used on a group, where it only works on dice. */
   modifierGroup: { name: string };
+  /** A modifier that exists, and that does not work on these dice, such as `cs` on a Fate die. `dice` is the dice as they are written, and `pos` counts from 1. */
+  modifierDice: { name: string; pos: number; dice: string };
   /** A modifier after a calculation in parentheses, where it works only on dice and on sets, as in `(1d8 + 2)kh1`. `pos` counts from 1. */
   afterCalculation: { name: string; pos: number };
   /** A modifier that takes only a number got something else. `text` is what is written, `name` is the modifier, and `pos` counts from 1. */
@@ -158,6 +160,8 @@ export interface MessageVars {
   text: { text: string };
   /** The notes of a roll are messages too. This one is of a notation: `text` looks like a piece of the roll, and it is in the comment. */
   notRolled: { text: string; pos: number };
+  /** A note: a condition that no face of the dice meets, such as the `x10` of `3d6x10` in a notation where it is an explosion. `text` is what is written, and `pos` counts from 1. */
+  neverMatches: { text: string; pos: number };
   /** Stunt points. */
   stuntPoints: { points: number };
   /** The note of a roll that fails critically. */
@@ -243,6 +247,7 @@ const TEXTS: { [C in MessageCode]: string } = {
   functionFailed: '{name}: {message}',
   functionResult: 'The function {name} returned an invalid result.',
   modifierGroup: '{name} only works on dice, not on a group.',
+  modifierDice: '"{name}" at position {pos} does not work on {dice}.',
   afterCalculation: '"{name}" at position {pos} is after a calculation. It works on dice and on sets: for a set of one, write a comma before the ")".',
   onlyNumber: '"{text}" at position {pos}: "{name}" takes only a number, such as {name}2.',
   neverEnds: '"{text}" at position {pos} would never end: there is always a highest and a lowest die. Use "{once}" to roll it again once.',
@@ -261,6 +266,7 @@ const TEXTS: { [C in MessageCode]: string } = {
   averageTable: 'The average is not available with a table.',
   text: '{text}',
   notRolled: '"{text}" at position {pos} is in the comment, and it was not rolled.',
+  neverMatches: '"{text}" at position {pos} does nothing: these dice have no such face.',
   stuntPoints: '{points} Stunt Points',
   criticalFailure: 'Critical failure',
   criticalSuccess: 'Critical success',
