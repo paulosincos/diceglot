@@ -2,9 +2,11 @@
 
 ## Unreleased
 
-## 2.6.0-beta.1
+## 2.6.0
 
 2027-01-01
+
+The code is the same as in 2.6.0-beta.1.
 
 - Fixed: the limits of dice and of steps count all the work of a roll (S1, S19, D88). Before, the dice of an average, a die of digits that are all 0 (`d0%`), and the dice that each modifier or group goes over were not counted, so a short formula could take seconds and a lot of memory. Now it stops with `tooManyDice` or `tooManySteps`. No limit has another number, and what people write is far from them: 10 000 dice with 20 modifiers still roll. With about 40 modifiers, they do not. Every other formula gives the same result.
 - Fixed: a list of parts and a result that come from JSON take time that grows with their size (S19). Before, a list of 2 MB, made by hand with many explosions, kept `roll` and `preview` busy for seconds, and so did a result made by hand in `edit`. The size of a list now counts its names, tables, terms and numbers of thrown dice too. The parts that `edit` gives cost what they did.
