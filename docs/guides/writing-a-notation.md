@@ -72,7 +72,7 @@ A notation is an object. Only the first two fields are needed:
 | Field | What it says |
 | --- | --- |
 | `name` | A name of its own. A result has it in `notation`, and a saved formula says with it which notation reads it. It cannot be `'auto'`. |
-| `read(text, context)` | Reads a whole text and gives `{ tree, end?, notes? }`. `notes` is a list of messages for the person, when the formula still rolls: they go to `outcome.notes`. |
+| `read(text, context)` | Reads a whole text and gives `{ tree, end?, notes?, closed? }`. `closed: true` says that the formula takes nothing beside it without parentheses, as a comparison such as `1d20 > 3`, where a `+1d4` would go in the target: in a [list of parts](editing-a-roll.md), the engine puts it in parentheses. `notes` is a list of messages for the person, when the formula still rolls: they go to `outcome.notes`. |
 | `rules` | What holds for every formula: when a result is highlighted, what the average does with a count, the sign of `%`, the mark of a comment. What you leave out is what is most common. |
 | `functions` | The functions that a formula can call, when they are always the same. Without it, they are the ones of the configuration. |
 | `takesFunctions` | `true` when a formula can call the functions of the configuration too, and not only the ones in `functions`. Yours win over one of the program with the same name. |

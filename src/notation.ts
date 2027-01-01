@@ -49,6 +49,11 @@ export interface NotedReading extends Reading {
    * roll. `notesOfComment` gives the ones of a free text that has a piece of a roll in it.
    */
   notes?: readonly DiceMessage[];
+  /**
+   * Does the formula take nothing beside it without parentheses? A comparison of a whole formula, such as `1d20 > 3`, is one: with
+   * `+1d4` after it, the 1d4 goes in the target. In a list of parts (`edit`), the engine puts a part like this in parentheses.
+   */
+  closed?: boolean;
 }
 
 /**

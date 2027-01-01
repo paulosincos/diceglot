@@ -253,28 +253,34 @@ function readsInSum(text: string, settings: Settings): boolean {
 }
 
 /** The error of the whole formula as the one of the part where its position is. An error with no position stays as it is. */
-function inPart(e: unknown, places: readonly Place[]): unknown {
+function inPart(e: unknown, places: readonly PartPlace[]): unknown {
   const { pos } = e instanceof DiceError ? (e.detail.vars as { pos?: unknown }) : {};
   const at = typeof pos === 'number' ? places.findIndex(({ start, end }) => pos > start && pos <= end) : -1;
   if (at < 0) return e;
   const { code, vars } = (e as DiceError).detail;
-  const of = (message as (code: string, vars: object) => DiceMessage)(code, { ...vars, pos: (pos as number) - places[at].start });
+  // The person did not write the parentheses of the engine, so they do not count.
+  const { start, wrapped } = places[at];
+  const own = Math.max(1, (pos as number) - start - (wrapped ? 1 : 0));
+  const of = (message as (code: string, vars: object) => DiceMessage)(code, { ...vars, pos: own });
   return new DiceError(message('part', { index: at + 1, message: of }));
 }
 
 /**
  * Reads the parts of a sum. When they do not read together, the ones that take no sign beside them are read in parentheses:
- * a person who types `7d10>>8+1` may mean two things, and here the list says where each part ends.
+ * a person who types `7d10>>8+1` may mean two things, and here the list says where each part ends. The ones of `closed` are always
+ * in parentheses: what comes after them would read as more of them, with no error (decision D106).
  */
-function readSum(pieces: readonly Piece[], settings: Settings): ReadJoined {
+function readSum(pieces: readonly Piece[], closed: readonly boolean[], settings: Settings): ReadJoined {
   const sign = ({ op }: Piece, isFirst: boolean): string => (isFirst && op === '+' ? '' : op);
-  const plain = joinTexts(pieces, sign);
+  const isBeside = pieces.filter(({ text }) => text !== '').length > 1;
+  const shut = pieces.map(({ op }, i) => closed[i] && (isBeside || op === '-'));
+  const plain = joinTexts(pieces, sign, shut);
   try {
     return { ...plain, tree: readMain(plain.formula, settings.notation, settings) };
   } catch (e) {
-    const wraps = e instanceof DiceError && e.code !== 'tooLong' ? pieces.map(({ text }) => text !== '' && !readsInSum(text, settings)) : [];
+    const wraps = e instanceof DiceError && e.code !== 'tooLong' ? pieces.map(({ text }, i) => shut[i] || (text !== '' && !readsInSum(text, settings))) : [];
     // Each part reads alone, so what is wrong is a sign beside one, such as the two of a first `--1d6`.
-    if (!wraps.includes(true)) throw inPart(e, plain.places);
+    if (!wraps.some((wrapped, i) => wrapped && !shut[i])) throw inPart(e, plain.places);
     const joined = joinTexts(pieces, sign, wraps);
     try {
       return { ...joined, tree: readMain(joined.formula, settings.notation, settings) };
@@ -308,7 +314,7 @@ export function readParts(given: readonly unknown[], base: Settings, chosen: boo
   const settings = notationOf(given, pieces.map((piece) => piece.text), base, chosen);
   const { hasSum = true } = notationNamed(settings.notation, settings.notations);
   const alone = pieces.map(({ text }, i) => (text === '' || !hasSum ? null : readAlone(text, i, settings)));
-  const { formula, places, tree } = hasSum ? readSum(pieces, settings) : readSideBySide(pieces, settings);
+  const { formula, places, tree } = hasSum ? readSum(pieces, alone.map((one) => one?.tree.closed === true), settings) : readSideBySide(pieces, settings);
   const { terms, ...rest } = writtenIn(tree.node, formula);
   const nodes = sumOf(tree.node);
   const joined = isJoined(nodes, places.filter(({ start, end }) => end > start));

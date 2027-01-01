@@ -90,8 +90,8 @@ export function readWith(definition: Notation, formula: string, settings: Pick<S
   const context = contextOf({ limits, functions: rules.functions ?? functions, modifiers });
   const reading = parsed(definition, formula, context);
   const size = checkReading(reading, context.build, formula.length, rules, limits.depth);
-  const { tree: node, end = formula.length, notes } = reading;
-  return { node, end, rules, size, ...(notes && { notes }) };
+  const { tree: node, end = formula.length, notes, closed } = reading;
+  return { node, end, rules, size, ...(notes && { notes }), ...(closed && { closed }) };
 }
 
 /** Reads `formula` with the parser of `notation`, within the limits. Throws a `DiceError`. */

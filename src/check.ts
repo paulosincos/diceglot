@@ -56,6 +56,7 @@ export function checkReading(reading: NotedReading, builder: Builder, length: nu
   const { tree: node, end = length } = reading;
   if (!Number.isInteger(end) || end < 0 || end > length) wrong(`the formula ends at ${end}, and the text has ${length} characters`);
   if (reading.notes !== undefined && !(Array.isArray(reading.notes) && reading.notes.every(isMessage))) wrong('its `notes` are not a list of messages');
+  if (reading.closed !== undefined && typeof reading.closed !== 'boolean') wrong('its `closed` is not true or false');
   let count = 0;
   let tooDeep = false;
   // Safeguard S22 (docs/safeguards.md): a list of what is left, so a long chain cannot overflow the stack. The levels are in a list beside it, and not in an object for each node.

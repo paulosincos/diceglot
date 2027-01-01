@@ -85,6 +85,11 @@ test('the notes of a reading are in the result, before the ones of the roll', ()
   assert.deepEqual(notes(engine.roll('1d8', { random: random.seeded(1) })), []);
 });
 
+test('the `closed` of a reading is true or false, or the notation is wrong (Safeguard S68)', () => {
+  const engine = createEngine({ notation: { ...free, read: (text, context) => ({ ...rpgdiceroller.read(text, context), closed: 'yes' as never }) } });
+  assert.throws(() => engine.roll('1d6'), /^TypeError: The notation "free" gave a wrong tree: its `closed` is not true or false\.$/);
+});
+
 test('the notes of a reading are messages, or the notation is wrong (Safeguard S68)', () => {
   for (const notes of ['a', ['a'], [null], {}]) {
     const engine = createEngine({ notation: { ...free, read: (text, context) => ({ ...rpgdiceroller.read(text, context), notes: notes as never }) } });
