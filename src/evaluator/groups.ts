@@ -17,7 +17,7 @@ import { branch, deeper, groupTrace, IN_LIST, newSide, NOT_IN_TREE } from './tra
 import type { Side } from './trace.ts';
 import { nodeValue } from './result.ts';
 import type { Cond, Die, Evaluated, Pool, Run, Scope, Unit } from './types.ts';
-import { matches, numberOf, numberValue, numeric, rollTargets, rolledTarget, scoreOf, some, uniqueDice } from './values.ts';
+import { matches, numberOf, numberValue, numeric, rollTargets, rolledTarget, scoreOf, some, spendPass, uniqueDice } from './values.ts';
 
 type GroupNode = Extract<FormulaNode, { type: 'group' }>;
 type KeepOrDrop = Extract<Step, { type: 'keep' | 'drop' }>;
@@ -111,7 +111,9 @@ function customize(run: Run, alive: Unit[], { step, arg }: Custom): Unit[] {
 function keepAndDrop(run: Run, units: Unit[], rules: GroupRules): void {
   const before = units.filter((unit) => unit.kept);
   let alive = before;
-  for (const choice of rules.choices) {
+  for (const [i, choice] of rules.choices.entries()) {
+    // Safeguard S19 (docs/safeguards.md): the group already paid for the first one, with its dice.
+    if (i > 0) spendPass(run, units.length);
     if (choice.type === 'custom') {
       alive = customize(run, alive, choice);
     } else {
@@ -223,6 +225,8 @@ export function rollGroup(node: GroupNode, scope: Scope, level: number, traced: 
   const side = run.tracing && level !== NOT_IN_TREE ? newSide(traced) : null;
   const rules = groupRules(node, counted, scope, level, side);
 
+  // Safeguard S19 (docs/safeguards.md): a group goes over all its dice, even with no steps, and so does each group around it.
+  for (const { ev } of args) for (const item of ev.items) spendPass(run, item.dice.length);
   const { total, dice, elements, highlight, parts, units } = only && pool ? groupOfPool(run, only, pool, rules) : groupOfElements(run, args, rules);
 
   if (!Number.isFinite(total)) throw new DiceError(message('notFinite'));

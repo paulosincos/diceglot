@@ -22,6 +22,14 @@ export function spendSteps(run: Run, amount = 1): void {
   if (run.steps > run.limits.steps) throw outOfSteps(run);
 }
 
+/**
+ * The work of a step that goes over `count` dice, or over the pieces of a group: half a step for each, rounded up, because
+ * to look at a die costs less than to make one (Safeguard S19, docs/safeguards.md).
+ */
+export function spendPass(run: Run, count: number): void {
+  spendSteps(run, Math.ceil(count / 2));
+}
+
 /** Counts the nodes of a tree that was read, the first time this roll sees it: a tree that comes again from the memo costs nothing more. */
 export function chargeRead(run: Run, formula: Formula): void {
   if (run.charged.has(formula)) return;

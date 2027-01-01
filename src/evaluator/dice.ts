@@ -43,7 +43,7 @@ type FaceOf = (natural: number) => number;
 // Safeguard S1 (docs/safeguards.md): every die drawn counts toward the dice of a roll (10 000 by default).
 const tooMany = (run: Run): DiceError => new DiceError(message('tooManyDice', { max: run.limits.dice }));
 
-/** One more draw: it counts toward the limit of dice, and it is one step of work (Safeguard S19, docs/safeguards.md). */
+/** One more die, or one more draw of a die: it counts toward the limit of dice, and it is one step of work (Safeguard S19, docs/safeguards.md). */
 function spend(run: Run): void {
   if (++run.rolled > run.limits.dice) throw tooMany(run);
   spendSteps(run);
@@ -155,13 +155,17 @@ function drawDigits(ctx: DiceContext, digits: readonly number[], quantity: numbe
   const { run } = ctx.scope;
   const throws = throwsOf(ctx.scope, ctx.node, quantity);
   const dice: Die[] = [];
+  // Nothing is drawn for a 0. Safeguards S1 and S19 (docs/safeguards.md): a die with no other digit still counts.
+  const undrawn = digits.every((sides) => sides === 0);
   /** Adds one die, and gives how it is shown. */
   const throwOne = (): string => {
     if (ctx.average) {
+      spendSteps(run);
       const value = averageOfDigits(digits);
       dice.push(ctx.newDie(null, value));
       return formatNumber(value);
     }
+    if (undrawn) spend(run);
     const thrownIds: (number | null)[] = [];
     const drawn = digits.map((sides) => {
       if (sides === 0) return 0;
@@ -312,6 +316,8 @@ function drawPlain(ctx: DiceContext, drawing: Drawing, quantity: number): Drawn 
   for (let i = 0; i < quantity; i++) {
     if (ctx.average) {
       if (rules.countsSavedFormulas) run.rolled++;
+      // Safeguard S19 (docs/safeguards.md): nothing is drawn, and the die is made all the same.
+      spendSteps(run);
       dice.push(ctx.newDie(null, faces.type === 'list' ? faces.values.reduce((a, b) => a + b, 0) / faces.values.length : (min + max) / 2));
     } else if (explode?.merge) {
       dice.push(drawMerged(ctx, nextTest(drawing, face), explode.penetrate));
