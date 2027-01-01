@@ -408,6 +408,70 @@ test('the digits of a d36% keep their places when a number changes (Safeguard S6
   assert.deepEqual(roll(ones, { ...at(2), random: script([0], faces(6, 4)) }).dice.map((die) => [die.rolls, die.reused]), [[[15], true], [[14], false]]);
 });
 
+test('a number that changed keeps the dice of a part with more than one type, each on its type (Safeguard S66)', () => {
+  const old = (...dice: string[]): string => dice.map((die) => `${die}=`).join(' ');
+  const stays = (formula: string, shown: number[], dice: string): void => assert.deepEqual(withNumber(formula, 1, 2, shown), { source: dice, program: dice, asked: [] });
+  // The number is read before the dice.
+  stays('(n+1d20+1d6)*1', [...faces(20, 17), ...faces(6, 5)], old('d20:17', 'd6:5'));
+  stays('(n+2d6!+1d4)*1', [...faces(6, 6, 2, 3), ...faces(4, 1)], old('d6:6', 'd6:2', 'd6:3', 'd4:1'));
+  // A notation may throw a die again at once, or after all the dice of the term.
+  stays('(n+3d6ro1+1d4)*1', [...faces(6, 1, 5, 4, 1, 2), ...faces(4, 3)], old('d6:1>5', 'd6:4', 'd6:1>2', 'd4:3'));
+  const after = withNumber('(n+3d6r=1+1d4)*1', 1, 2, [...faces(6, 1, 4, 1, 5, 2), ...faces(4, 3)], { notation: 'obsidiandiceroller' });
+  assert.deepEqual([after.source, after.asked], [old('d6:1>5', 'd6:4', 'd6:1>2', 'd4:3'), []]);
+  stays('(n+1d1+1d6)*1', [0, ...faces(6, 4)], old('d1:1', 'd6:4'));
+  // The same face may be on a die twice. Here each number is on the second 1.
+  for (const list of ['1,1,2', '2,1,1']) {
+    const { source, asked } = withNumber(`(n+1d[${list}]+1d6)*1`, 1, 2, [list === '1,1,2' ? 0.5 : 0.9, ...faces(6, 4)], { notation: 'obsidiandiceroller' });
+    assert.deepEqual([source, asked], [old('d2:1', 'd6:4'), []]);
+  }
+  // A function that rolls a term twice throws all the dice of the first time before the second one.
+  const late = ALL.find((one) => one.name === 'obsidiandiceroller') as Notation;
+  const again = createEngine({ notation: {
+    ...late,
+    name: 'again',
+    functions: { again: { args: { min: 3, max: 3 }, evaluate: ([n, arg, other]) => ({ items: [{ value: { kind: 'number', value: 1 }, dice: [n, arg, arg, other].flatMap((one) => one.roll().items).flatMap((item) => item.dice) }] }) } },
+    read(source, context) {
+      const args = [...source.matchAll(/[^;]+/g)].map(({ index: start, 0: one }) => ({ start, end: start + one.length, expr: late.read(' '.repeat(start) + one, context).tree }));
+      return { tree: context.build.call({ name: 'again', args, start: 0, end: source.length }) };
+    },
+  } });
+  const at = (n: number): RollOptions => ({ resolve: () => n });
+  const twice = again.roll('n;2d6r=1;1d4', { ...at(1), random: script(faces(6, 1, 2, 3, 1, 4, 5), faces(4, 3)) });
+  assert.equal(told(twice), 'd6:1>3? d6:2? d6:1>5? d6:4? d4:3?');
+  assert.equal(told(again.roll(copy(again.edit(twice)), { ...at(2), random: NONE })), old('d6:1>3', 'd6:2', 'd6:1>5', 'd6:4', 'd4:3'));
+  // `preview` said so.
+  const parts = choosing.edit(choosing.roll('(n+1d20+1d6)*1', { resolve: () => 1, random: script(faces(20, 17), faces(6, 5)) }));
+  assert.equal(line(choosing.preview(parts)), 'k17 k5');
+  // At the first die of another type, what is left is rolled: the d4 is now a d8, and the d6 after it is thrown again too.
+  assert.deepEqual(withNumber('1d20*1d(n)*1d6', 4, 8, [...faces(20, 17), ...faces(4, 3), ...faces(6, 5)]), { source: 'd20:17= d8:1? d6:1?', program: 'd20:17= d8:2? d6:2?', asked: [[6, 8]] });
+});
+
+test('a part with dice of more than one type is rolled again when its numbers do not say whose they are (Safeguard S66)', () => {
+  // Here the explosion comes before the second throw of the die that showed 1. Nothing in the result says so.
+  const formula = '(n+2d6!r=1+1d20)*1';
+  const shown = [...faces(6, 6, 1, 2, 4), ...faces(20, 17)];
+  const late: RollOptions = { notation: 'obsidiandiceroller' };
+  assert.equal(withNumber(formula, 1, 1, shown, late).source, 'd6:6= d6:1>4= d6:2= d20:17=');
+  const changed = withNumber(formula, 1, 2, shown, late);
+  assert.ok(!changed.source.includes('=') && !changed.program.includes('='), JSON.stringify(changed));
+  // The dice of a saved formula are not checked with the list. A face that one does not have proves nothing, and no number of before is used.
+  const at = (n: number): RollOptions => ({ resolve: (name) => (name === 'n' ? n : { formula: '2d6+1d20', notation: 'plain' }) });
+  const parts = copy(edit(roll('n*attack', { ...at(1), random: script(faces(6, 6, 2), faces(20, 11)) })));
+  assert.equal(told(roll(parts, { ...at(2), random: NONE })), 'd6:6= d6:2= d20:11=');
+  (parts[0].dice as PartDie[])[0].rolls = [9];
+  (parts[0].rolled as { faces: number[] }).faces[0] = 9;
+  assert.equal(told(roll(parts, { ...at(2), random: () => 0 })), 'd6:1? d6:1? d20:1?');
+});
+
+test('in one part too, a digit of a d36% is not a d3 or a d6 (Safeguard S66)', () => {
+  const resolve: RollOptions['resolve'] = (name) => (name === 'tens' ? { formula: '1d36%', notation: 'obsidiandiceroller' } : name === 'sixes' ? { formula: '1d66%', notation: 'obsidiandiceroller' } : undefined);
+  assert.equal(withNumber('either(n, 2d6, sixes)', 0, 1, faces(6, 5, 4), { resolve }).source, 'd66:11?');
+  assert.equal(withNumber('either(n, sixes, 2d6)', 0, 1, faces(6, 5, 4), { resolve }).source, 'd6:1? d6:1?');
+  assert.equal(withNumber('either(n, 1d3*1d6, tens)', 0, 1, [...faces(3, 2), ...faces(6, 4)], { resolve }).source, 'd36:11?');
+  // The one that is still asked for keeps its two digits, with a die of another type after it.
+  assert.equal(withNumber('n*tens*1d8', 1, 2, [...faces(3, 2), ...faces(6, 4), ...faces(8, 7)], { resolve }).source, 'd36:24= d8:7=');
+});
+
 test('when a part stops being the same, the dice that waited for its numbers are thrown now, by the program too (Safeguard S66)', () => {
   // The `1d6` is written in the part, so it is asked for before the name is read.
   const parts = edit(roll('attack*1d6', { ...saved('1d6'), random: script(faces(6, 6, 5)) }));
@@ -468,8 +532,8 @@ test('when a number changed, an old die keeps its number, with rollDice and with
   const obsidian: RollOptions = { notation: 'obsidiandiceroller' };
   assert.equal(both('3d6r=1*n', n(1), n(2), faces(6, 1, 5, 2, 5), obsidian)[0], '1>5:0 5:1 2:2');
   assert.equal(both('(n)d66%', n(2), n(3), faces(6, 5, 2, 2, 5), obsidian)[0], '52:0+1 25:2+3 ?:4+5');
-  // Dice of two types: what was taken before the number changed stays.
-  assert.equal(both('1d8*2d6*(n)d6', n(1), n(2), [0.9, ...faces(6, 1, 2, 3)])[0], '8:0 1:1 2:2 ?:4 ?:5');
+  // Dice of two types are like dice of one.
+  assert.equal(both('1d8*2d6*(n)d6', n(1), n(2), [0.9, ...faces(6, 1, 2, 3)])[0], '8:0 1:1 2:2 3:3 ?:4');
 });
 
 test('a table gives the same row, and is picked again when its cell changed or its part did', () => {
@@ -642,8 +706,8 @@ test('a part whose numbers may be of any die is rolled again in a list that is o
   assert.deepEqual(go('tens', [...faces(3, 2), ...faces(6, 5)]), ['k25 | ', 'd36:25= d6:1?']);
   assert.deepEqual(go('single', [0, ...faces(6, 4)]), ['k1 k4 | ', 'd1:1= d6:4= d6:1?']);
   // Dice of two types, with an explosion, a die thrown again or a table.
-  assert.deepEqual(go('mixed', [...faces(6, 6, 2), ...faces(4, 3)]), ['d6!2 d3 | ', 'd6:1? d4:1? d6:1?']);
-  assert.deepEqual(go('again', [...faces(6, 1, 2), ...faces(4, 3)])[0], 'd1>2 d3 | ');
+  assert.deepEqual(go('mixed', [...faces(6, 6, 2), ...faces(4, 3)]), ['k6!2 k3 | ', 'd6:6= d6:2= d4:3= d6:1?']);
+  assert.deepEqual(go('again', [...faces(6, 1, 2), ...faces(4, 3)]), ['k1>2 k3 | ', 'd6:1>2= d4:3= d6:1?']);
   // The row of a table is a number too, and it is chosen again with the die.
   assert.deepEqual(go('[[loot]]', [0.1]), [' | ', 'd6:1?']);
   assert.deepEqual(go('[[loot]]', [0.9, ...faces(6, 4)])[0], 'd4 | ');

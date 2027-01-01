@@ -13,11 +13,12 @@
 import { DiceError } from '../errors.ts';
 import { evalCounts, evaluateFormula } from '../evaluator/index.ts';
 import { message } from '../messages.ts';
+import type { Notation } from '../notation.ts';
 import { readersOf } from '../readers.ts';
 import type { PartDie, PartPreview, PreviewDie, Redistribute, Settings } from '../types.ts';
 import { facesOf, fallenIn } from './edit.ts';
 import type { ReadPart, ReadParts } from './read.ts';
-import { digitsOf, flat, thrownTypes } from './terms.ts';
+import { flat, positionsOf, thrownOf } from './terms.ts';
 import type { WrittenTerm } from './terms.ts';
 
 /** A die that fell and may take a place: one that was thrown first, or one that an explosion made. */
@@ -317,34 +318,71 @@ function atHome({ read, seats }: Arranged, part: number): boolean {
 
 // Whose each random number is
 
-/**
- * The types of the dice that had the random numbers of a part, when it has dice of one type only, in an order that repeats:
- * a `d36%` is two of them (`thrownTypes`). Null in the list is a number that no thrown die had: the row of a table, or a die
- * of one face. The whole list is null when nobody can tell whose each number is.
- */
-export function typesOf({ dice, rolled }: ReadPart, apart = false): readonly (string | null)[] | null {
-  const { draws, faces, tables } = rolled as NonNullable<typeof rolled>;
-  if (dice.length === 0) return draws.length === tables.length ? [null] : null;
-  const type = dice[0].die;
-  if (dice.some((die) => die.die !== type)) return null;
-  const digits = digitsOf(type) && thrownTypes(type, apart);
-  // Other numbers are of tables, or of dice of symbols, which are not in the list.
-  if (draws.length !== (digits ? digits.length * dice.length : faces.length)) return null;
-  if (digits) return digits;
-  return [dice.every((die) => die.thrownIds.length === 0) ? null : type];
+/** A face that fell in a part. `single`: on a die of one face, which is not thrown. */
+interface Fallen {
+  readonly type: string;
+  readonly face: number;
+  readonly single: boolean;
 }
 
-/** The same for a part of a list that is joined: one type for each number. It has the dice of many types too, when each one took one number. */
-export function typesOfDraws(part: ReadPart): readonly (string | null)[] | null {
-  const { dice, rolled } = part;
-  const { draws } = rolled as NonNullable<typeof rolled>;
+/** The faces of the dice of a part, in the two orders in which they are often thrown. */
+const ORDERS: readonly ((dice: readonly PartDie[]) => Fallen[])[] = [
+  // One die after the other, each with all its throws. An explosion is a die too.
+  (dice) => {
+    const all = flat(dice.map((die) => [die, ...die.explosions].map(({ id, rolls }) => ({ id, faces: fallen(die, rolls) }))));
+    return flat(all.sort((a, b) => a.id - b.id).map(({ faces }) => faces));
+  },
+  // The first throw of every die of a term, and then the dice that are thrown again, and the explosions.
+  (dice) => {
+    const all: Fallen[] = [];
+    for (let from = 0, to = 0; from < dice.length; from = to) {
+      const { die, term, turn } = dice[from];
+      while (to < dice.length && dice[to].die === die && dice[to].term === term && dice[to].turn === turn) to++;
+      const own = dice.slice(from, to);
+      for (const one of own) for (const face of fallen(one, one.rolls.slice(0, 1))) all.push(face);
+      for (const one of own) for (const face of fallen(one, one.rolls.slice(1))) all.push(face);
+      for (const one of own) for (const { rolls } of one.explosions) for (const face of fallen(one, rolls)) all.push(face);
+    }
+    return all;
+  },
+];
+
+const fallen = ({ die, thrownIds }: PartDie, rolls: readonly number[]): Fallen[] => rolls.map((face) => ({ type: die, face, single: thrownIds.length === 0 }));
+
+/**
+ * The type of the thrown die that had each random number of a part that did not change. Null in the list is a number that no
+ * thrown die had: the row of a table, or a die of one face. The whole list is null when nobody can tell whose each number is.
+ *
+ * With dice of one type, the order of the dice says nothing. With more types, an order is right only when each number gives
+ * the face that it has there. Then no number gives a face to a type that did not show it, even if the dice were thrown in
+ * another order (Safeguard S66, docs/safeguards.md).
+ */
+export function typesOfDraws({ dice, rolled }: ReadPart, notations: readonly Notation[]): readonly (string | null)[] | null {
+  const { draws, tables } = rolled as NonNullable<typeof rolled>;
+  if (dice.length === 0) return draws.length === tables.length ? draws.map(() => null) : null;
   // The type of a die of symbols is its name, and the roll asks for a die by its faces.
   if (dice.some((die) => die.symbols !== undefined)) return null;
-  const types = typesOf(part, true);
-  if (types) return draws.map((_, i) => types[i % types.length]);
-  // Every die took one number or more, so here each one took one, in the order of the dice: no explosion, no reroll and no table.
-  if (draws.length !== dice.length || dice.some((die) => die.rolls.length !== 1 || die.explosions.length > 0 || digitsOf(die.die) !== null)) return null;
-  return dice.map((die) => (die.thrownIds.length === 0 ? null : die.die));
+  const thrown = new Map(dice.map(({ die }) => [die, thrownOf(die)]));
+  for (const order of ORDERS) {
+    const types: (string | null)[] = [];
+    let right = true;
+    for (const { type, face, single } of order(dice)) {
+      // Null only when a person changed the list: then the order is not right.
+      const shown = positionsOf(type, face, notations);
+      let at = 0;
+      for (const one of thrown.get(type) as ReturnType<typeof thrownOf>) {
+        const draw = draws[types.length];
+        types.push(one === null || single ? null : one.type);
+        if (one === null) continue;
+        const position = Math.floor(draw * one.sides);
+        right &&= one.list ? one.list[position] === face : position + 1 === shown?.[at++];
+      }
+    }
+    // Other numbers are of tables, or of dice of symbols, which are not in the list.
+    if (types.length !== draws.length) return null;
+    if (right || thrown.size === 1) return types;
+  }
+  return null;
 }
 
 /** Did the part read another saved formula in a name that a part before it read? A name is one thing in a roll, so one of the two changed: the parts come from two results. */
@@ -377,7 +415,7 @@ function arrangeJoined({ parts, settings }: ReadParts): Arranged[] {
   return parts.map((read, i): Arranged => {
     // A part that is out of the formula changes nothing for the others.
     const out = read.text === '';
-    start &&= out || (unchanged(read, settings) && typesOfDraws(read) !== null && !contradicts(read, names));
+    start &&= out || (unchanged(read, settings) && typesOfDraws(read, settings.notations) !== null && !contradicts(read, names));
     if (start && !out) {
       for (const [name, value] of (read.rolled as NonNullable<typeof read.rolled>).names) names.set(name, value);
       return { read, whole: true, seats: [], turns: [], varies: false, joined: true, discarded: [] };

@@ -7,6 +7,7 @@
  * - `rollAsync`, a `rollDice` that answers null and a replay of `draws` give the same roll;
  * - the result of an edited roll can be edited again;
  * - when a number of the program changed, an old die shows a face that fell on a die of its type, and keeps its number;
+ * - when that number says nothing about the dice, they all stay, in a part with dice of many types too;
  * - the same rules hold for a notation that reads a whole sum as one call, where only the first parts can keep their dice.
  *
  * `FUZZ_COUNT` and `FUZZ_SEED` in the environment make a bigger run, with other formulas.
@@ -265,7 +266,7 @@ const CHOOSING: DiceConfig = {
     },
   },
 };
-const PIECES = ['1d6', '2d6!', '2d4r1', '3d6!!', '(n)d6', '(n)d6!', '1d(n)', '(m)d(n)', '2d(m)!', 'thrown(n, 6)', 'thrown(2, m)', 'either(n, 2d6, 1d4)', 'either(m, [[t]], 1d6)', '[[t]]', 'six', 'odd', 'n', '4d6>(m)', '3d6!>(n)', '(1d6)d6', '3d6r<(n)', '(n)d6!!r1', 'late', '(n)d6*late'];
+const PIECES = ['1d6', '2d6!', '2d4r1', '3d6!!', '(n)d6', '(n)d6!', '1d(n)', '(m)d(n)', '2d(m)!', 'thrown(n, 6)', 'thrown(2, m)', 'either(n, 2d6, 1d4)', 'either(m, [[t]], 1d6)', '[[t]]', 'six', 'odd', 'n', '4d6>(m)', '3d6!>(n)', '(1d6)d6', '3d6r<(n)', '(n)d6!!r1', 'late', '(n)d6*late', 'tens', '(n)d6*tens', 'either(n, tens, 1d3*1d6)'];
 
 /** The thrown dice of a part, each with its number and the faces it showed. The die of a `!!` is told apart from its explosions. */
 const thrownIn = ({ dice = [] }: RollPart): { id: number; type: string; rolls: number[] }[] => dice.flatMap((die) => [die, ...die.explosions].flatMap(({ rolls, thrownIds }) => thrownIds.map((id) => ({ id, type: die.die, rolls }))));
@@ -296,7 +297,7 @@ test('when a number changed, an old die shows a face that fell on a die of its t
   for (let i = Number(process.env.FUZZ_COUNT ?? 3000); i > 0; i--) {
     const formula = Array.from({ length: 1 + Math.floor(next() * 4) }, () => pick(PIECES)).reduce((text, piece) => text + pick(['*', '*', '+']) + piece);
     const at = (n: number, m: number): DiceConfig => ({
-      resolve: (name) => (name === 'n' ? n : name === 'm' ? m : name === 'six' ? { formula: '2d6', notation: 'plain' } : name === 'odd' ? { formula: '2d[1,3,5]', notation: 'obsidiandiceroller' } : name === 'late' ? { formula: '3d6r=1', notation: 'obsidiandiceroller' } : undefined),
+      resolve: (name) => (name === 'n' ? n : name === 'm' ? m : name === 'six' ? { formula: '2d6', notation: 'plain' } : name === 'odd' ? { formula: '2d[1,3,5]', notation: 'obsidiandiceroller' } : name === 'late' ? { formula: '3d6r=1', notation: 'obsidiandiceroller' } : name === 'tens' ? { formula: '1d36%', notation: 'obsidiandiceroller' } : undefined),
     });
     const seed = Math.floor(next() * 1e9);
     const [before, after] = [at(1 + Math.floor(next() * 7), 2 + Math.floor(next() * 6)), at(1 + Math.floor(next() * 7), 2 + Math.floor(next() * 6))];
@@ -328,12 +329,13 @@ test('when a number changed, an old die shows a face that fell on a die of its t
         const place = fell.indexOf(`${die.min} ${die.max} ${face}`);
         assert.ok(place >= 0, `a d${die.max} that shows ${face} did not fall: ${why}`);
         fell.splice(place, 1);
-        old++;
+        // A `d36%` is two thrown dice.
+        old += die.thrownIds.length;
       }
     }
     seen.kept += old;
     seen.made += asked.length;
-    const faces = got.dice.reduce((sum, die) => sum + (die.thrownIds.length > 0 ? die.rolls.length : 0), 0);
+    const faces = got.dice.reduce((sum, die) => sum + die.thrownIds.length * die.rolls.length, 0);
     assert.ok(asked.length <= faces && old + asked.length <= faces, `it asks for a die that it has: ${why}`);
     assert.ok(taken >= asked.length, `each new die has a number of now: ${why}`);
     const replay = engine.roll(got.formula, { ...after, random: random.sequence(got.draws) });
@@ -341,6 +343,42 @@ test('when a number changed, an old die shows a face that fell on a die of its t
   }
   // Only the second throw of an old die may be an old die with a new number.
   assert.ok(seen.rolled > 1000 && seen.kept > 3000 && seen.made > 3000 && seen.left < seen.numbers / 20, JSON.stringify(seen));
+});
+
+test('when a number changed that says nothing about the dice, they all stay (Safeguard S66)', (t) => {
+  const seen = { rolled: 0, types: 0, again: 0 };
+  generate(Number(process.env.FUZZ_COUNT ?? 3000), Number(process.env.FUZZ_SEED ?? 20261222) + 2).forEach(({ notation, formula, defaults, average }, i) => {
+    if (average) return;
+    const engine = createEngine({ notation: withDefaults(notation, defaults), table });
+    const at = (n: number): DiceConfig => ({ resolve: (name, context) => (name === 'n' ? n : resolve(name, context)) });
+    // The number is read first, so every die comes after it.
+    const first = engine.tryRoll(`(n+(${formula}))*1`, { ...at(1), random: numbers(i + 1) });
+    if (!first.ok || first.dice.length === 0) return;
+    const parts = copy(engine.edit(first));
+    const { dice = [], rolled } = parts[0];
+    if (rolled?.tables.length) return;
+    let taken = 0;
+    const source = numbers(i + 2);
+    const got = engine.tryRoll(parts, { ...at(2), random: () => (taken++, source()) });
+    const why = `${notation} ${formula}, seed ${i + 1}`;
+    const types = new Set(dice.map((die) => die.die)).size;
+    seen.rolled++;
+    if (types > 1) seen.types++;
+    if (taken > 0) {
+      // Only when the types cannot be told, which takes a die that was thrown again.
+      assert.ok(types > 1 && dice.some((die) => die.rolls.length > 1 || die.explosions.length > 0), why);
+      if (got.ok) assert.ok(!got.dice.some((die) => die.reused && die.thrownIds.length > 0), why);
+      seen.again++;
+      return;
+    }
+    assert.ok(got.ok, why);
+    // Two dice that show the same face may change numbers, because the face says which old die each one is.
+    const faces = ({ dice }: Outcome): unknown => [dice.map((die) => [die.min, die.max, die.rolls]), dice.flatMap((die) => die.thrownIds).sort((a, b) => a - b)];
+    assert.deepEqual(faces(got), faces(first), why);
+    assert.ok(got.dice.every((die) => die.reused), why);
+  });
+  t.diagnostic(JSON.stringify(seen));
+  assert.ok(seen.rolled > 700 && seen.types > 250 && seen.again < seen.types / 20, JSON.stringify(seen));
 });
 
 // A sum that is one call
