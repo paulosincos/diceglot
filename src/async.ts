@@ -19,6 +19,7 @@ import { childrenOf } from './ast.ts';
 import type { Formula, FormulaNode } from './ast.ts';
 import { Attempt, Attempts } from './attempts.ts';
 import type { RollInput } from './attempts.ts';
+import { fromProgram } from './evaluator/host.ts';
 import { isThenable, NOT_LOADED } from './types.ts';
 import type { AbortSignalLike, DieRequest, LoadContext, Outcome, Settings } from './types.ts';
 
@@ -179,7 +180,7 @@ class Call {
         signal.removeEventListener('abort', onAbort);
         // The reason of an abort is whatever the program gave `abort()`: it is the rejection as it is.
         // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
-        reject(signal.reason);
+        reject(fromProgram(signal.reason));
       };
       if (signal.aborted) {
         onAbort();
@@ -211,29 +212,29 @@ export async function rollLoading(input: RollInput, signal: AbortSignalLike | un
   call.discoverTree(tree.node);
   await call.guard(call.preload());
   for (let number = 1; ; number++) {
-    if (signal?.aborted) throw signal.reason;
+    if (signal?.aborted) throw fromProgram(signal.reason);
     const attempt = new LoadingAttempt();
     const names = settings.resolve ? wrap(call, attempt, number, 'name') : undefined;
     const tables = settings.table ? wrap(call, attempt, number, 'table') : undefined;
     const outcome = attempts.run(attempt, names as Settings['resolve'], tables as Settings['table']);
     if (outcome) return outcome;
     if (attempt.dice) {
-      await throwDice(input, attempts, call, attempt.dice);
+      await throwDice(attempts, call, attempt.dice);
       continue;
     }
     // Safeguard S34 (docs/safeguards.md): a stop that has nothing new to load would run for ever.
     if (attempt.pending.length === 0) throw new Error('rollAsync stopped for a name or a table that is already loaded. This is a defect of diceglot.');
     await call.guard(Promise.all(attempt.pending.map((slot) => slot.done)));
     // The roll reached this load, so its failure is the failure of the roll.
-    for (const slot of attempt.pending) if (slot.state === 'failed') throw slot.error;
+    for (const slot of attempt.pending) if (slot.state === 'failed') throw fromProgram(slot.error);
     await call.guard(call.preload());
   }
 }
 
 /** Asks `rollDice` for the dice an attempt stopped for, and waits for them. */
-async function throwDice(input: RollInput, attempts: Attempts, call: Call, wants: readonly DieRequest[]): Promise<void> {
+async function throwDice(attempts: Attempts, call: Call, wants: readonly DieRequest[]): Promise<void> {
   // The program may abort inside the attempt, in a function of its own.
-  if (call.signal?.aborted) throw call.signal.reason;
+  if (call.signal?.aborted) throw fromProgram(call.signal.reason);
   let answers = attempts.call(wants, call.context);
   if (isThenable(answers)) {
     // The wait gets a Promise that never rejects, so a rejection that comes after an abort is not left alone (Safeguard S35, docs/safeguards.md).
@@ -243,10 +244,7 @@ async function throwDice(input: RollInput, attempts: Attempts, call: Call, wants
         (error: unknown) => ({ error }),
       ),
     );
-    if ('error' in settled) {
-      input.threw = true;
-      throw settled.error;
-    }
+    if ('error' in settled) throw fromProgram(settled.error);
     answers = settled.value;
   }
   attempts.keep(wants, answers);

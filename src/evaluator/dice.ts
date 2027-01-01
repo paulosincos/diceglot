@@ -19,7 +19,7 @@ import { addId, giveThrow } from './thrown.ts';
 import { deeper, diceTrace, IN_LIST, newSide, NOT_IN_TREE, refsOf } from './trace.ts';
 import type { Side } from './trace.ts';
 import type { Cond, DiceContext, DiceState, Die, Evaluated, Run, Scope, Unit } from './types.ts';
-import { matches, numberOf, numberValue, rollTargets, rolledTarget, spendSteps } from './values.ts';
+import { matches, numberOf, numberValue, rollTargets, rolledTarget, some, spendSteps } from './values.ts';
 
 /** The conditions of the draw, rolled before the dice. */
 interface Drawing {
@@ -135,9 +135,10 @@ function contextOf(node: DiceNode, scope: Scope, quantity: number, min: number, 
 }
 
 /** The errors of the quantity, before any die is drawn. */
-function checkLimits(node: DiceNode, run: Run, quantity: number, max: number): void {
+function checkLimits(node: DiceNode, run: Run, quantity: number, min: number, max: number): void {
   const rounds = node.rounding === 'round';
-  if (rounds && quantity > 0 && node.faces.type === 'expr' && max < 1) throw new DiceError(message('noFaces'));
+  // No dice with no faces, as in `0d0`, is 0.
+  if (quantity > 0 && max < min) throw new DiceError(message('noFaces'));
   if (rounds ? run.rolled + quantity > run.limits.dice : quantity > run.limits.dice) throw tooMany(run);
 }
 
@@ -201,8 +202,6 @@ function drawStunt(ctx: DiceContext): Drawn {
   if (doubles) ctx.scope.run.notes.push(message('stuntPoints', { points: v[2] }));
   return { dice, shownText: `[${v[0]}, ${v[1]}], ${v[2]}${doubles ? 'S' : ''}` };
 }
-
-const some = (conds: readonly Cond[], value: number): boolean => conds.some((cond) => matches(cond, value));
 
 /**
  * What a face of a die asks for: one more throw because it explodes, the die thrown again, or nothing. A number of times
@@ -355,7 +354,7 @@ export function rollDice(node: DiceNode, scope: Scope, level: number, traced: bo
   const { quantity, negative } = quantityOf(node, scope, level, side);
   const { min, max } = rangeOf(node.faces, scope, level, side);
   const drawing = drawingOf(node, scope, min, max, level, side);
-  checkLimits(node, run, quantity, max);
+  checkLimits(node, run, quantity, min, max);
   const ctx = contextOf(node, scope, quantity, min, max, level, side);
 
   const { dice, shownText } = drawDice(ctx, drawing, quantity);

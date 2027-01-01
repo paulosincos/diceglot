@@ -48,7 +48,7 @@ const result = roll('strike', { resolve: (name) => saved.get(name), random: rand
 result.total; // → 7
 ```
 
-A saved formula keeps **its own notation**, by its name: `weapon` above is read as Dice Roller even though `strike` is not. The notation has to be one that you gave to the engine; if it is not, the roll throws a `TypeError` that names it. A name can be any word that is not a die. `isName(word)` says whether a word can be a name: it is false for `d6`, `dF`, `d20x` and `dS`, which the notations read as dice, and for anything that does not start with a letter or `_`, or has a character other than a letter, digit or `_`.
+A saved formula keeps **its own notation**, by its name: `weapon` above is read as Dice Roller even though `strike` is not. The notation has to be one that you gave to the engine; if it is not, the roll throws a `TypeError` that names it. A name can be any word that is not a die. `isName(word)` says whether a word can be a name: it is false for `d6`, `dF`, `d20x`, `dS` and `F`, which the notations read as dice, and for anything that does not start with a letter or `_`, or has a character other than a letter, digit or `_`.
 
 ```ts
 import { isName } from 'diceglot';
@@ -144,7 +144,7 @@ How it works:
 - It then rolls like `roll`, with the same random numbers in the same order, so the same source gives the same result as `roll` (S34 and S35 in [safeguards](../safeguards.md) say how it stays safe).
 - A loader that rejects rejects the call, but **only when the roll reaches that name**: a table in a branch that the formula never takes is never an error.
 - `signal` (an `AbortSignal`) stops the wait. The call rejects with `signal.reason`, and the loaders get the signal in `context.signal`, so they can stop their own work. A `signal` only works with the async functions: `roll` and `tryRoll` throw a `TypeError` when they get one (S32 in [safeguards](../safeguards.md)).
-- `tryRollAsync` gives a `Failure` for a formula that fails, instead of rejecting with a `DiceError`. A loader that throws still rejects.
+- `tryRollAsync` gives a `Failure` for a formula that fails, instead of rejecting with a `DiceError`. A loader that throws still rejects, with a `DiceError` too: to make the formula fail, give `{ error }`.
 
 ## Loading by hand
 

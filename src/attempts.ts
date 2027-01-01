@@ -8,7 +8,7 @@ import type { Formula } from './ast.ts';
 import { DiceError } from './errors.ts';
 import { evalCounts, evaluateFormula, sourceOf } from './evaluator/index.ts';
 import type { Outside, Work } from './evaluator/index.ts';
-import { NO_CONTEXT, show } from './evaluator/host.ts';
+import { fromProgram, isFromProgram, NO_CONTEXT, show } from './evaluator/host.ts';
 import { message } from './messages.ts';
 import type { FormulaNode } from './ast.ts';
 import type { Known } from './parts/known.ts';
@@ -285,8 +285,6 @@ export interface RollInput {
   rollId: string;
   /** The dice that fell before, when the formula comes from a list of parts. */
   known?: Known;
-  /** Set when `rollDice` threw: its exception is the program's, and never a failure of the formula, even when it is a `DiceError`. */
-  threw?: boolean;
 }
 
 /** The attempts of one call. */
@@ -340,7 +338,7 @@ export class Attempts {
       return outcome as Outcome;
     }
     // The attempt ran out of the steps that were left to the call, and not of the ones of one roll. It fails with this error even when a function caught it (`outOfSteps`).
-    if (cut && failure instanceof DiceError && failure.detail.code === 'tooManySteps') throw new DiceError(message('tooManySteps', { max: cap }));
+    if (cut && failure instanceof DiceError && !isFromProgram(failure) && failure.detail.code === 'tooManySteps') throw new DiceError(message('tooManySteps', { max: cap }));
     throw failure;
   }
 
@@ -350,8 +348,7 @@ export class Attempts {
     try {
       return (input.settings.rollDice as NonNullable<Settings['rollDice']>)((this.table as Table).requests(wants), { ...context, rollId: input.rollId });
     } catch (e) {
-      input.threw = true;
-      throw e;
+      throw fromProgram(e);
     }
   }
 

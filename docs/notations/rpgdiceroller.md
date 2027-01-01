@@ -80,7 +80,9 @@ Each one has a test in `differences`, in the same file:
 | `1000d6` | error: at most 999 dice | the [limit](index.md#limits) of the configuration |
 | `1d1!` | error: a die of one face cannot explode | explodes 1000 times |
 
-Also different, with no test of their own: the breakdown is the one of diceglot, where the expressions of `{2d6, 1d8}s` stay as they were written and only their dice are sorted, and huge numbers and remainders of fractions can differ in the last digits.
+Also different, with no test of their own: the breakdown is the one of diceglot, where the expressions of `{2d6, 1d8}s` stay as they were written and only their dice are sorted, and huge numbers and remainders of fractions can differ in the last digits. A calculation in a group that is not valid with all the dice is an error, even when the dice that stay would make it valid: with the dice 6, 4, 2 and 2, `{sqrt(10-4d6)}kh1` gives `notFinite`, and the library gives 2. Write the choice beside the dice: `sqrt(10-4d6kh1)`.
+
+A remainder is exact only while the division has at most 16 digits, as in the library: `1000000000*1000000000%7` is 0 in both, and the real one is 1.
 
 ### Extensions
 

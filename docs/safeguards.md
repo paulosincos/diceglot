@@ -169,13 +169,13 @@ Rules:
 ### S14. The error of the source or of a callback reaches the caller unchanged
 
 - **Kind:** stability
-- **Rule:** An exception thrown by the random source, `resolve`, `table`, `pick` or `symbolName` reaches the caller of `roll` as it is, also through functions and modifiers, with or without a `try` in them. It never becomes `functionFailed`, and a function or a modifier that catches it cannot give a result: the roll stops at the end with the first such error. A `DiceError` thrown by a callback passes unchanged too.
+- **Rule:** An exception thrown by the random source, `resolve`, `table`, `pick` or `symbolName` reaches the caller of `roll` as it is, also through functions and modifiers, with or without a `try` in them. It never becomes `functionFailed`, and a function or a modifier that catches it cannot give a result: the roll stops at the end with the first such error. A `DiceError` thrown by a callback, by a loader or by an abort passes unchanged too: `tryRoll` throws it, and does not give it as a failure of the formula.
 - **Why:** An exception of the program is a mistake of the program. Hiding it in `functionFailed`, or swallowing it, shows the user a wrong result or a message that blames the formula.
 - **Evidence:** Before, the engine gave `functionFailed` inside `repeat(2, x)` and in a modifier without a `try`, and swallowed the error where there was a `try` (measured 2026-12-20).
-- **Where:** `src/evaluator/host.ts`, `src/evaluator/calls.ts`, `src/evaluator/custom.ts`, `src/evaluator/tables.ts`, `src/evaluator/index.ts`
-- **Guarded by:** `tests/host-errors.test.ts` "an exhausted sequence reaches the caller through every function and modifier"; `tests/host-errors.test.ts` "resolve, table and pick that throw give the same error on top and inside repeat"
+- **Where:** `src/evaluator/host.ts`, `src/evaluator/calls.ts`, `src/evaluator/custom.ts`, `src/evaluator/tables.ts`, `src/evaluator/index.ts`, `src/engine.ts`
+- **Guarded by:** `tests/host-errors.test.ts` "a DiceError of the program is thrown, and is never a failure of the formula (Safeguard S14)"; `tests/host-errors.test.ts` "an exhausted sequence reaches the caller through every function and modifier"; `tests/host-errors.test.ts` "resolve, table and pick that throw give the same error on top and inside repeat"
 - **Changing it:** Letting an exception become a result or a `functionFailed` again is a major version.
-- **Decisions:** D35
+- **Decisions:** D35, D98
 - **Status:** active
 
 ### S15. A callback that returns the wrong shape throws a TypeError that names it
@@ -821,7 +821,7 @@ Rules:
 - **Why:** A notation can be code of another author. A node in two places is walked twice at each level above it, so a tree of 30 nodes could cost a thousand million steps with no limit seeing it; and the evaluator does not check what it is given.
 - **Evidence:** The tests try each wrong use, and a tree that doubles 30 times is refused at once. The check takes the place of the count of the nodes that the limit of steps (S19) already made, so a roll walks the tree as many times as before. A first version kept every node in one `WeakSet` and made a common roll 45 % slower and a sum of 300 terms 3.4 times slower; with a `Set` for each reading, in Node 22, a common roll takes 0.4 to 1.3 µs more, 10 to 17 % (2026-12-22).
 - **Where:** `src/build.ts`, `src/check.ts`, `src/readers.ts`
-- **Guarded by:** `tests/notes.test.ts` "the notes of a reading are messages, or the notation is wrong (Safeguard S68)"; `tests/build.test.ts` "build refuses what the engine could not roll, with a TypeError that says what it is (Safeguard S68)"; `tests/build.test.ts` "the tree of a notation is checked before it is rolled: made by build, each node once, inside the text (Safeguard S68)"; `tests/boundary.test.ts` "every file of the package imports only what its group may import"
+- **Guarded by:** `tests/maths-and-dice.test.ts` "build refuses a new throw of digits and stunts (Safeguard S68)"; `tests/notes.test.ts` "the notes of a reading are messages, or the notation is wrong (Safeguard S68)"; `tests/build.test.ts` "build refuses what the engine could not roll, with a TypeError that says what it is (Safeguard S68)"; `tests/build.test.ts` "the tree of a notation is checked before it is rolled: made by build, each node once, inside the text (Safeguard S68)"; `tests/boundary.test.ts` "every file of the package imports only what its group may import"
 - **Changing it:** A new node, step or kind of faces needs its check in `src/build.ts` and its children in `childrenOf` (`src/ast.ts`). A looser check lets a notation of another author break the limits.
 - **Decisions:** D67
 - **Status:** active

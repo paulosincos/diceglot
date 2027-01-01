@@ -35,7 +35,7 @@ A `ValueFunction` has one argument and a `map(value)`. diceglot rolls the argume
 
 ### A function that rolls: `evaluate`
 
-A `RollingFunction` gets its arguments **as they are written** and rolls them itself. That is what `max`, `repeat` and `wild` do. `args` says how many it takes (`max: null` means no limit), and `evaluate(args, ctx)` returns a number, or `{ items, notes }` for a list of results with extra notes.
+A `RollingFunction` gets its arguments **as they are written** and rolls them itself. That is what `max`, `repeat` and `wild` do. `args` says how many it takes (`max: null` means no limit), and `evaluate(args, ctx)` returns a number, or `{ items, notes }` for a list of results with extra notes. The notes are of everything that was rolled: they stay in the result when another function, or a group, leaves the items out.
 
 ```ts
 import { configure, roll, tryRoll } from 'diceglot';

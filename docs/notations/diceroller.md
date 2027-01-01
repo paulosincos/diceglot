@@ -32,7 +32,7 @@ You do not need to program to read the first part of this page. The part about [
 - **The Fate die** accepts modifiers with a letter: `4dFkh2`, `4dFr`, `4dFs`, `4dFu`, `4dFdl1`. Without a count, `dF` followed by a letter is a name.
 - **A tie when keeping or dropping:** among equal dice, the first written one always stays. `2d20kh1` and `2d20dl1` with 7 and 7 give `[7, 7d]`.
 - **A result that is not finite** (`2^1024`, `(-8)^(1/3)`) is `notFinite`.
-- **Highlight:** it only counts if all the dice that count are critical, and one is not enough.
+- **Highlight:** it only counts if all the dice that count are critical, and one is not enough. The dice of a saved formula do not count, and a formula that is only its name has no highlight.
 
 Calculations here use `+`, `-`, `*`, `/` and `^` for the power (`2^3` is 8), and have no remainder.
 

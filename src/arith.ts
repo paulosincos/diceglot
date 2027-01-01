@@ -5,12 +5,21 @@ import { message } from './messages.ts';
 
 type Calculation = (a: number, b: number, remainderSign: 'dividend' | 'divisor') => number;
 
+/**
+ * The remainder with the sign of `b`. It is worked out as RPG Dice Roller does (compromise C13, docs/compromises.md), and the
+ * rounding of a fraction may leave it a little past 0, on the side of the other sign: then it is 0.
+ */
+function floored(a: number, b: number): number {
+  const rest = a - b * Math.floor(a / b);
+  return rest < 0 === b < 0 ? rest : 0;
+}
+
 const CALCULATIONS: Readonly<Record<Operator, Calculation>> = {
   '+': (a, b) => a + b,
   '-': (a, b) => a - b,
   '*': (a, b) => a * b,
   '/': (a, b) => a / b,
-  '%': (a, b, remainderSign) => (remainderSign === 'divisor' ? a - b * Math.floor(a / b) : a % b),
+  '%': (a, b, remainderSign) => (remainderSign === 'divisor' ? floored(a, b) : a % b),
   '**': (a, b) => Math.pow(a, b),
 };
 
