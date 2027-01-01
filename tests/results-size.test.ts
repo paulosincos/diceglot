@@ -72,6 +72,17 @@ test('the heaviest results that pass the limits have at most 10 MB of JSON with 
   }
 });
 
+test('the heaviest results with many dice have at most 10 MB of JSON with the default limits', () => {
+  // The limit of steps lets 37 groups around the dice, and each one lists them again.
+  const grouped = (depth: number): string => `${'{'.repeat(depth)}9999d6${'}'.repeat(depth)}`;
+  for (const formula of ['9999d6', grouped(37)]) {
+    const size = JSON.stringify(worked(formula, { detail: 'full' })).length;
+    assert.ok(size <= 10 * MB, `${formula.length} characters of formula, ${size} of JSON`);
+  }
+  const more = tryRoll(grouped(38));
+  assert.ok(!more.ok && more.error.code === 'tooManySteps');
+});
+
 test('the heaviest formulas keep at most 200 MB alive with detail full, and 20 MB with detail none', () => {
   for (const [formula, options] of [[heavy(AT_DEFAULTS), {}], [heavy(AT_CEILINGS), { limits: CEILINGS }]] as const) {
     const full = liveHeap(formula, { ...options, detail: 'full' });
