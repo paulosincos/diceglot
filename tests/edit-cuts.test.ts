@@ -274,3 +274,55 @@ test('parts of dice of symbols stay apart, and an error says the part it is in',
   const digits = engine.tryRoll([{ text: '2g1' }, { text: '2y' }]);
   assert.equal(digits.ok, false, 'a number with no die does not take the number of the next part');
 });
+
+test('a mistake of the notation is not taken for a part that does not read', () => {
+  const inner = notationOf({ name: 'small', signs: PLUS, strictCount: true });
+  let wrong: RegExp | null = null;
+  const engine = createEngine({
+    notation: {
+      ...inner,
+      read(text, context) {
+        if (wrong?.test(text)) throw new RangeError('a mistake');
+        return inner.read(text, context);
+      },
+    },
+  });
+  const [count] = engine.edit(engine.roll('3d6>>2', { random: random.seeded(1) }));
+  const sum = engine.roll('1d6+2', { random: random.seeded(1) });
+  const list = [count, { text: '2d4' }];
+  for (const [text, go] of [
+    [/^2$/, () => engine.edit(sum)],
+    [/^3d6>>2\+1$/, () => engine.preview(list)],
+    [/^\(/, () => engine.preview(list)],
+  ] as const) {
+    wrong = null;
+    go();
+    wrong = text;
+    assert.throws(go, /^RangeError: a mistake$/, String(text));
+  }
+  const side = createEngine({
+    notation: {
+      ...signs,
+      read: () => {
+        throw new RangeError('a mistake');
+      },
+    },
+  });
+  assert.throws(() => side.preview([{ text: 'g' }, { text: 'y' }]), /^RangeError: a mistake$/);
+});
+
+test('a notation where a space changes a number keeps the formula in one part', () => {
+  const spaced: Notation = {
+    name: 'spaced',
+    read(text, { build }) {
+      const [, count, faces, plus, number] = /^(\d)d(\d)(?:( ?)\+ ?(\d))?$/.exec(text) ?? [];
+      if (count === undefined) return { tree: build.number({ value: Number(text), start: 0, end: text.length }) };
+      const dice = build.dice({ count: build.number({ value: Number(count), start: 0, end: 1 }), faces: Number(faces), start: 0, end: 3 });
+      if (number === undefined) return { tree: dice };
+      return { tree: build.binary({ op: '+', left: dice, right: build.number({ value: Number(number) * (plus === ' ' ? 10 : 1), start: text.length - 1, end: text.length }) }) };
+    },
+  };
+  const engine = createEngine({ notation: spaced });
+  assert.deepEqual(same(engine, '1d6 + 2'), ['+1d6 + 2']);
+  assert.deepEqual(same(engine, '1d6+2'), ['+1d6', '+2']);
+});
