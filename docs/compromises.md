@@ -183,10 +183,26 @@ A limit of a notation that is in another package is in the documentation of that
 - **We wanted:** an edit that always sees when only the notation of a saved formula, or the formula of a cell, changed, as now (D117).
 - **What stopped it:** a program may have parts of 2.6.0 saved as JSON, and they have only the text. To roll their dice again when nothing changed would break what works, and to refuse them would too.
 - **What we did:** the same text is taken as the same formula, and the type of each die is compared when it can be told (S66). What is left, as in 2.6.0, is a part with a table, a part with dice of more than one type whose numbers do not say whose they are, and dice of symbols. A result of 2.6.0 has all of it in its `trace`, so it has no limit.
-- **To change it:** refuse, in the next major version, a formula with no notation and a cell with only its text.
+- **To change it:** in the next major version, roll the dice of such a part again when their types cannot be proved. To refuse the part would stop the ones that the engine can check too.
 - **Status:** open
 
-### C23. An `{ error }` that is not a text is taken in a name of the formula
+### C23. An edit does not know what was read in an argument that failed
+
+- **We wanted:** dice that are rolled again always, and only, when a name or a table that a function asked for changed, also when the function caught an error (S66).
+- **What stopped it:** the `trace` has only the arguments that gave a result. When one fails, the part does not say which names were read in it, so an error there may be the same as before or a new one. To drop the numbers in both cases would roll again parts where nothing changed, which is what a part never does.
+- **What we did:** when the types of the dice are known, they are compared, so no face goes to a die of another type. When they are not, as with a table in the part, an error leaves the part as it is, and a number, a formula or a row drops the rest. So an old number can go to a die of another type: in `(own(inverse(x))+[[T]])*1`, where `inverse` gives 8 for an error and fails for a number, a 12 of a d12 becomes an 8 of a d8 when nobody knows `x` any more. And a saved formula that cannot be read, in a part with a table, is rolled again when nothing changed.
+- **To change it:** keep in the `trace` what was read in an argument that failed.
+- **Status:** open
+
+### C24. A function that reads one table in two arguments out of order is rolled again
+
+- **We wanted:** a part that did not change to keep all its dice, whatever its functions do.
+- **What stopped it:** the rows of a table have to be compared in the order they were picked (S66), and the `trace` has them in the order of the arguments in the formula. They are the same in every formula and every function of this package. They are not when a function of a program rolls its last argument first, or one argument after the other more than once, and the same table is in two of them.
+- **What we did:** the order of the `trace` counts, so the dice of such a part are rolled again from the first cell that is another one, and `reused` says so. No face goes to another die. Before, the order did not count, and two rows that changed places gave a face of a d6 to a d8.
+- **To change it:** say in the `trace` of a table which random number picked its row.
+- **Status:** open
+
+### C25. An `{ error }` that is not a text is taken in a name of the formula
 
 - **We wanted:** the `TypeError` of S15 for `{ error: 5 }`, which says what `resolve` has to return.
 - **What stopped it:** it works today: the formula fails with `savedFormula`. To refuse a shape that works is a major version (S15).

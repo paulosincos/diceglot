@@ -182,11 +182,8 @@ export type Read = readonly [key: string, value: number | string, formula?: stri
  */
 export const nothingRead = (name: string, error: string | null): [name: string, value: string, formula: null] => [name, JSON.stringify({ error }), null];
 
-/**
- * What a table was when it gave an error: nothing that a cell can be. An error of the row is another thing (`'row'`): picking it took
- * a number.
- */
-export const noCell = (target: string, error: '' | 'row'): Read => [target, '', null, error];
+/** What a table was when it, or its row, gave an error: nothing that a cell can be. */
+export const noCell = (target: string): Read => [target, '', null, ''];
 
 /** The evaluations of one argument of a call: the ones that are part of the tree, and how many were left out. */
 export interface ArgTrace {

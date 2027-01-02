@@ -389,13 +389,113 @@ test('a table that is now an error, which a function caught, gives its die to no
   // A table that was an error has a row now, which takes a number. With another table, nobody can tell whose the old ones were.
   const two = (first: RollOptions): RollOptions => ({ table: (target, context) => (target === 'T' ? first : six).table?.(target, context) });
   const mixed = engine.edit(engine.roll('(own([[T]])+[[U]]+1d20)*1', { ...two(noTable), random: script(faces(12, 9), [0.5], faces(20, 20)) }));
-  const row = engine.roll(mixed, { ...two(six), random: script(faces(6, 1), [0.5], faces(20, 2)) });
+  const row = engine.roll(mixed, { ...two(six), random: script([0.5], faces(6, 1), [0.5], faces(20, 2)) });
   assert.deepEqual(row.dice.map(({ value, reused }) => [value, reused]), [[1, false], [2, false]]);
-  const wrong = engine.roll(mixed, { ...two(noRow), random: script(faces(12, 1), [0.5], faces(20, 2)) });
+  const wrong = engine.roll(mixed, { ...two(noRow), random: script([0.5], faces(12, 1), [0.5], faces(20, 2)) });
   assert.deepEqual(wrong.dice.map(({ value, reused }) => [value, reused]), [[1, false], [2, false]]);
   // The same error in the two rolls: nothing changed.
   const caught = engine.edit(engine.roll('own([[T]])', { ...noTable, random: script(faces(12, 9)) }));
   assert.equal(engine.roll(caught, { ...noTable, random: NONE }).total, 9);
+});
+
+/** A table where the random number of the row picks one of these cells. */
+const rows = (...cells: string[]): RollOptions => ({ table: () => ({ pick: (next) => ({ text: cells[Math.floor(next() * cells.length)] }) }) });
+const diceOf = (outcome: Outcome): [number, number, boolean][] => outcome.dice.map(({ max, value, reused }) => [max, value, reused === true]);
+
+test('when the rows of a table that is read twice change places, no face goes to a die of another type (Safeguard S66)', async () => {
+  const parts = copy(edit(roll('([[T]]+[[T]])*1', { ...rows('1d6', '1d8'), random: script([0], faces(6, 6), [0.9], faces(8, 8)) })));
+  assert.deepEqual(diceOf(roll(parts, { ...rows('1d6', '1d8'), random: NONE })), [[6, 6, true], [8, 8, true]]);
+  const now = rows('1d8', '1d6');
+  const source = (): RollOptions['random'] => script(faces(8, 1), [0.9], faces(6, 2));
+  assert.deepEqual(diceOf(roll(parts, { ...now, random: source() })), [[8, 1, false], [6, 2, false]]);
+  // Each attempt of a roll that waits reads the tables from the first row again.
+  for (const [table, random, dice] of [[rows('1d6', '1d8').table, NONE, [[6, 6, true], [8, 8, true]]], [now.table, source(), [[8, 1, false], [6, 2, false]]]] as const) {
+    assert.deepEqual(diceOf(await rollAsync(parts, { random, table: (target, context) => Promise.resolve(table?.(target, context)) })), dice);
+  }
+});
+
+test('a function that reads one table in two arguments, the last one first, is rolled again when nothing changed (C24)', () => {
+  const last: RollFunction = {
+    args: { min: 2, max: 2 },
+    evaluate: ([a, b]) => {
+      const second = b.number();
+      const first = a.number();
+      return { items: [{ value: { kind: 'number', value: 10 * first.value + second.value }, dice: [...first.item.dice, ...second.item.dice] }] };
+    },
+  };
+  const engine = createEngine({ notation: plain, functions: { add: { last } } });
+  const first = script([0], faces(6, 6), [0.9], faces(8, 8));
+  const world = rows('1d6', '1d8');
+  const one = engine.edit(engine.roll('last([[T]], [[T]])', { ...world, random: first }));
+  assert.ok(engine.roll(one, { ...world, random: script(faces(6, 1), [0.9], faces(8, 2)) }).dice.every(({ reused }) => !reused));
+  // With two tables, each one has its own order.
+  const two = engine.edit(engine.roll('last([[T]], [[U]])', { ...world, random: script([0], faces(6, 6), [0.9], faces(8, 8)) }));
+  assert.equal(engine.roll(two, { ...world, random: NONE }).total, 86);
+});
+
+test('the dice of an argument that failed take no number of the dice after them (Safeguard S66)', async () => {
+  const second: RollFunction = {
+    args: { min: 2, max: 2 },
+    evaluate: ([a, b]) => {
+      try {
+        a.number();
+      } catch {
+        // Only the second argument is used.
+      }
+      const { value, item } = b.number();
+      return { items: [{ value: { kind: 'number', value }, dice: item.dice }] };
+    },
+  };
+  const engine = createEngine({ notation: plain, functions: { add: { own: SAFE, second } } });
+  const same = async (formula: string, draws: number[], dice: unknown[], table?: RollOptions['table']): Promise<void> => {
+    const world: RollOptions = { resolve: () => undefined, table };
+    const parts = copy(engine.edit(engine.roll(formula, { ...world, random: script(draws) })));
+    assert.deepEqual(diceOf(engine.roll(parts, { ...world, random: NONE })), dice, formula);
+    const late = await engine.rollAsync(parts, { random: NONE, resolve: () => Promise.resolve(undefined), table: table && ((target, context) => Promise.resolve(table(target, context))) });
+    assert.deepEqual(diceOf(late), dice, `rollAsync: ${formula}`);
+  };
+  await same('(own(x+1d20)+1d20)*1', [...faces(12, 10), ...faces(20, 8)], [[12, 10, true], [20, 8, true]]);
+  await same('([[T]]+own(x+1d20)+1d20)*1', [0.5, ...faces(12, 10), ...faces(20, 8)], [[12, 10, true], [20, 8, true]], rows('5').table);
+  // The roll stops to wait for U after it asked for the last d20, and then the first argument fails again: the d20 still waits for its number.
+  const inside: RollOptions['table'] = (target) => ({ pick: (next) => (next(), target === 'T' ? { text: 'go', formula: { formula: '[[U]]', notation: 'plain' } } : { text: '5' }) });
+  await same('second(x+1d20, ([[T]]+1d20)*1)', [0.5, 0.5, ...faces(20, 8)], [[20, 8, true]], inside);
+});
+
+test('a table that was an error and has a row now: the number of a die does not pick the row (Safeguard S66)', () => {
+  const engine = createEngine({ notation: plain, functions: { add: { own: SAFE } } });
+  const parts = copy(engine.edit(engine.roll('own([[T]])', { table: () => ({ error: 'No access.' }), random: script(faces(12, 12)) })));
+  // The 12 of the d12 picks the last row: the one that falls now picks the first one.
+  assert.deepEqual(diceOf(engine.roll(parts, { ...rows('6', '4'), random: script([0], faces(6, 1)) })), [[6, 1, false]]);
+});
+
+test('a name that was an error, which a function caught, and is a die now takes the die of the function, when it is of the same type', () => {
+  const engine = createEngine({ notation: plain, functions: { add: { own: SAFE } } });
+  const parts = engine.edit(engine.roll('own(attack)', { resolve: () => undefined, random: script(faces(12, 9)) }));
+  assert.deepEqual(diceOf(engine.roll(parts, { ...saved('1d12'), random: script(faces(9, 2)) })), [[12, 9, true], [9, 2, false]]);
+  assert.deepEqual(diceOf(engine.roll(parts, { ...saved('1d8'), random: script(faces(8, 3), faces(3, 2)) })), [[8, 3, false], [3, 2, false]]);
+});
+
+test('a name that is an error now, in a part that says nothing of it, leaves the part as it is (C23)', () => {
+  const inverse: RollFunction = {
+    args: { min: 1, max: 1 },
+    evaluate: ([arg], ctx) => {
+      try {
+        arg.number();
+      } catch {
+        return { items: [{ value: { kind: 'number', value: 8 }, dice: [] }] };
+      }
+      return ctx.fail('Only for an error.');
+    },
+  };
+  const engine = createEngine({ notation: plain, functions: { add: { own: SAFE, inverse } } });
+  const at = (x: number | undefined): RollOptions => ({ resolve: () => x, ...rows('5') });
+  const edited = (formula: string, draws: number[]): RollPart[] => engine.edit(engine.roll(formula, { ...at(6), random: script(draws) }));
+  // The function of the name failed, so the trace does not have the 6. With a table, the types of the dice are not known either: the 12 of the d12 is the 8 of a d8.
+  const unknown = edited('(own(inverse(x))+[[T]])*1', [...faces(12, 12), 0.5]);
+  assert.deepEqual(unknown[0].rolled?.names, []);
+  assert.deepEqual(diceOf(engine.roll(unknown, { ...at(undefined), random: NONE })), [[8, 8, true]]);
+  // Without the table they are known, and compared.
+  assert.deepEqual(diceOf(engine.roll(edited('own(inverse(x))', faces(12, 12)), { ...at(undefined), random: script(faces(8, 1)) })), [[8, 1, false]]);
 });
 
 test('a saved formula that cannot be read, in the two rolls, keeps the die of the function that caught its error', () => {

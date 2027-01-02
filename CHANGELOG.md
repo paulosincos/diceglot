@@ -9,6 +9,9 @@
 - Fixed: when a roll is edited and the formula of a table cell changed, but not its text, its dice are rolled again (S66, D117). Before, a cell `Goblin` that went from `1d6` to `1d8` kept the face of the d6.
 - Fixed: when a roll is edited and a name or a table now has an error, a function that catches it does not get the old die for another one (S66). Before, a d6 could become a d12 with the same number.
 - Fixed: when a function catches the error of a saved formula that cannot be read, and nothing changed, an edit keeps the dice. Before, they were rolled again.
+- Fixed: when a roll is edited and the rows of a table that is read more than once changed places, no die takes the face of another one (S66). Before, with the rows `1d6` and `1d8`, a 6 of a d6 could become an 8 of a d8. A function of a program that reads the same table in two arguments, out of order, has its dice rolled again now, even when nothing changed (C24).
+- Fixed: when a function catches the error of an argument with dice, as in `own(x+1d20)` with an unknown `x`, an edit gives every old number to its own die (S66). Before, the dice after it could show a face that never fell.
+- Fixed: when a table was an error in the first roll and has rows in the edit, the number of an old die does not pick the row (S66).
 - Results and parts saved with 2.6.0 can still be edited. Their parts do not say the notation of a saved formula, nor the formula of a cell, so the first two corrections do not reach all of them (C22). 2.6.0 does not take the new parts that have a saved formula or a table.
 
 ## 2.6.0

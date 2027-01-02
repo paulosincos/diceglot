@@ -201,7 +201,15 @@ function functionArgs(node: CallNode, scope: Scope, rolling: Rolling, level: num
     // Safeguard S52 (docs/safeguards.md): only the first `limits.results` evaluations of an argument are part of the tree; the others are only counted.
     const trace = rolling.traces?.[index];
     const inTree = trace !== undefined && trace.seen < run.limits.results;
-    const evaluated = run.evaluate(node.args[index].expr, withPlan({ ...scope, snippets }, node.args[index].expr), true, inTree ? deeper(level, IN_CALL) : NOT_IN_TREE);
+    const first = run.nextThrown;
+    let evaluated: Evaluated;
+    try {
+      evaluated = run.evaluate(node.args[index].expr, withPlan({ ...scope, snippets }, node.args[index].expr), true, inTree ? deeper(level, IN_CALL) : NOT_IN_TREE);
+    } catch (e) {
+      // Safeguard S66 (docs/safeguards.md): the dice that were asked for ahead and are not rolled keep no number of another one.
+      run.outside?.failed(first, run.nextThrown);
+      throw e;
+    }
     if (trace) {
       if (!inTree) {
         trace.omitted++;
