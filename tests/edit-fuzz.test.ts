@@ -15,8 +15,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { ALL, createEngine, random, withDefaults } from './all.ts';
-import type { DiceConfig, DiceEngine, DieRequest, Outcome, PartDie, PreviewDie, Redistribute, Resolved, RollPart, TableSource } from './all.ts';
+import { ALL, createEngine, plain, random, withDefaults } from './all.ts';
+import type { DiceConfig, DiceEngine, DieRequest, Notation, Outcome, PartDie, PreviewDie, Redistribute, Resolved, RollFunction, RollPart, TableSource } from './all.ts';
 import { DiceError } from './all.ts';
 import { EXTENDED, functions, generate, modifiers, numbers, resolve, table } from './formulas.ts';
 import { unnamed } from './helpers.ts';
@@ -338,6 +338,104 @@ test('when a number changed, an old die shows a face that fell on a die of its t
   }
   // Only the second throw of an old die may be an old die with a new number.
   assert.ok(seen.rolled > 1000 && seen.kept > 3000 && seen.made > 3000 && seen.left < seen.numbers / 20, JSON.stringify(seen));
+});
+
+// A name or a table that changed
+
+/** What the program knows in one roll: the names, and the cells of each table, or the error of it. */
+interface Known {
+  readonly names: Readonly<Record<string, Resolved | undefined>>;
+  readonly tables: Readonly<Record<string, readonly Cell[] | null>>;
+}
+type Cell = ReturnType<TableSource['pick']>;
+/** Throws two dice, and the faces of the first one are its argument, or 12 when the argument gives an error. */
+const own: RollFunction = {
+  args: { min: 1, max: 1 },
+  evaluate: ([arg], ctx) => {
+    let sides = 12;
+    try {
+      sides = Math.min(20, Math.max(1, Math.abs(arg.number().value)));
+    } catch {
+      // The argument cannot be used, so the die is another one.
+    }
+    const dice = ctx.throwDice([sides, 6]);
+    return { items: [{ value: { kind: 'number', value: dice[0].value + dice[1].value }, dice }] };
+  },
+};
+/** In this notation, the same text throws other dice. */
+const eights: Notation = { ...plain, name: 'eights', read: (text, context) => plain.read(text.replaceAll('d6', 'd8'), context) };
+const WITH_NAMES = ['1d6', '2d20', '2d6!', 'x', 'y', '[[T]]', '[[U]]', '([[T]]+[[T]])', '([[T]]+[[U]]+1d20)', 'own(x)', 'own([[T]])', 'own([[T]]+x)', 'own(x+1d20)', 'own(x+2d6+y)', 'own(own(y+1d6)+1d8)'];
+
+test('when a name or a table changed, and functions catch the errors, an old die shows a face that fell on its type (Safeguard S66, D117)', async () => {
+  const next = numbers(Number(process.env.FUZZ_SEED ?? 20261222) + 3);
+  const int = (below: number): number => Math.floor(next() * below);
+  const pick = <T>(list: readonly T[]): T => list[int(list.length)];
+  const formula = (): { formula: string; notation: string } => ({ formula: pick(['1d6', '2d6', '1d4', '3', '1+']), notation: pick(['plain', 'eights']) });
+  const name = (): Resolved | undefined => pick<() => Resolved | undefined>([() => 1 + int(12), formula, formula, () => undefined, () => ({ error: pick(['a', 'b']) })])();
+  const cell = (): Cell => pick<() => Cell>([() => ({ text: pick(['6', '4', 'G', '1d6', '1d8', '1d6+x']) }), () => ({ text: pick(['G', '6']), formula: formula() }), () => ({ text: pick(['G', '6']), formula: formula() }), () => (int(4) === 0 ? { error: 'No row.' } : { text: '5' })])();
+  const table = (): Cell[] | null => (int(8) === 0 ? null : Array.from({ length: 1 + int(3) }, cell));
+  const other = ({ names, tables }: Known): Known => {
+    const t = tables.T;
+    return pick<() => Known>([
+      () => ({ names: { ...names, x: name() }, tables }),
+      () => ({ names: { ...names, x: typeof names.x === 'object' && 'formula' in names.x ? { ...names.x, notation: pick(['plain', 'eights']) } : name() }, tables }),
+      () => ({ names, tables: { ...tables, T: t && [...t].reverse() } }),
+      () => ({ names, tables: { ...tables, T: t && t.map((one) => ('text' in one && int(2) === 0 ? { text: one.text, formula: formula() } : one)) } }),
+      () => ({ names: { ...names, y: name() }, tables: { ...tables, T: table() } }),
+    ])();
+  };
+  const inside = ({ names, tables }: Known): { resolve: (name: string) => Resolved | undefined; table: (target: string) => TableSource | { error: string } } => ({
+    resolve: (key) => names[key],
+    table: (key) => {
+      const cells = tables[key];
+      return cells ? { pick: (random) => cells[Math.floor(random() * cells.length)] } : { error: 'No table.' };
+    },
+  });
+  const engine = createEngine({ notation: [plain, eights], functions: { add: { own } } });
+  const seen = { rolled: 0, kept: 0, made: 0, same: 0 };
+  for (let i = Number(process.env.FUZZ_COUNT ?? 3000); i > 0; i--) {
+    const text = Array.from({ length: 1 + int(3) }, () => pick(WITH_NAMES)).join('+');
+    const before: Known = { names: { x: name(), y: name() }, tables: { T: table(), U: table() } };
+    const now = int(4) === 0 ? before : other(before);
+    const seed = int(1e9);
+    const first = engine.tryRoll(int(2) === 0 ? text : `(${text})*1`, { ...inside(before), random: numbers(seed) });
+    if (!first.ok) continue;
+    let parts: RollPart[];
+    try {
+      parts = copy(engine.edit(first));
+    } catch (error) {
+      // A function caught an error after a random number was taken.
+      assert.match((error as Error).message, /do not account for its random numbers/);
+      continue;
+    }
+    const why = `${first.formula}, seed ${seed}, ${JSON.stringify([before, now])}`;
+    const world = inside(now);
+    const got = engine.tryRoll(parts, { ...world, random: numbers(seed + 1) });
+    assert.deepEqual(unnamed(engine.tryRoll(parts, { ...world, random: numbers(seed + 1), rollDice: (dice) => dice.map(() => null) })), unnamed(got), `with rollDice: ${why}`);
+    assert.deepEqual(unnamed(await engine.tryRollAsync(parts, { random: numbers(seed + 1), resolve: (key) => Promise.resolve(world.resolve(key)), table: (key) => Promise.resolve(world.table(key)) })), unnamed(got), `rollAsync: ${why}`);
+    if (!got.ok) continue;
+    seen.rolled++;
+    const ids = got.dice.flatMap((die) => die.thrownIds);
+    assert.equal(new Set(ids).size, ids.length, `no die is used twice: ${why}`);
+    const fell = first.dice.flatMap((die) => die.rolls.map((face) => `${die.min} ${die.max} ${face}`));
+    for (const die of got.dice) {
+      seen[die.reused ? 'kept' : 'made']++;
+      if (!die.reused || die.thrownIds.length === 0) continue;
+      for (const face of die.rolls) {
+        const place = fell.indexOf(`${die.min} ${die.max} ${face}`);
+        assert.ok(place >= 0, `a d${die.max} that shows ${face} did not fall: ${why}`);
+        fell.splice(place, 1);
+      }
+    }
+    // Only a formula that failed is rolled again when nothing changed: the parts do not have it (C23).
+    if (now !== before || why.includes('"1+"')) continue;
+    seen.same++;
+    assert.deepEqual(got.dice.map(({ rolls, thrownIds }) => [rolls, thrownIds]), first.dice.map(({ rolls, thrownIds }) => [rolls, thrownIds]), `nothing changed: ${why}`);
+    assert.ok(got.dice.every((die) => die.reused), `nothing changed: ${why}`);
+    assert.ok(engine.preview(parts).every((part) => part.dice.every((die) => die.state === 'kept')), `preview: ${why}`);
+  }
+  const count = Number(process.env.FUZZ_COUNT ?? 3000);
+  assert.ok(seen.rolled > count / 2 && seen.kept > count && seen.made > count / 4 && seen.same > count / 50, JSON.stringify(seen));
 });
 
 test('when a number changed that says nothing about the dice, they all stay (Safeguard S66)', (t) => {

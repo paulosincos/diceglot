@@ -135,15 +135,17 @@ export function rollTable(node: TableNode, scope: Scope, alone: boolean, level: 
   }
   if ('error' in source) {
     // Safeguard S66 (docs/safeguards.md): a function may catch this error, and an edit has to know that the table changed.
-    run.outside?.saw('table', noCell(node.name, ''));
+    run.outside?.saw('table', noCell(node.name));
     throw new DiceError(textMessage(source.error));
   }
   // Picking the row is one die.
   // Safeguard S1 (docs/safeguards.md): a table drawn counts as a die.
   if (++run.rolled > run.limits.dice) throw new DiceError(message('tooManyDice', { max: run.limits.dice }));
+  // Safeguard S66 (docs/safeguards.md): the number of a die does not pick a row.
+  run.outside?.picks(node.name);
   const cell = pickCell(run, source, node.name, node.column, () => drawOther(run));
   if ('error' in cell) {
-    run.outside?.saw('table', noCell(node.name, 'row'));
+    run.outside?.saw('table', noCell(node.name));
     throw new DiceError(textMessage(cell.error));
   }
   // The text of the cell is read first, then the one of the formula in it.

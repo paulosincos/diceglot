@@ -151,9 +151,15 @@ A list of parts goes wherever a formula goes: `roll`, `tryRoll`, `rollTotal`, `r
 
 ## Names, tables and calculated dice
 
-A part that did not change gives exactly the same again, with its saved formulas, its tables, its `(1d4)d6` and what your own functions rolled. If a saved formula or a table is not what it was, its dice are rolled again. A saved formula is its text and its notation, so the same text in another notation is another one, and a cell of a table is its text and the formula that it is rolled as. If a number is not what it was, the new one is used, and the dice stay while they are of the same type: with another `n`, `(n)d6` keeps its dice, and `1d(n)` is rolled again. The dice of `(n+1d20+1d6)*1` stay too.
+A part that did not change gives exactly the same again, with its saved formulas, its tables, its `(1d4)d6` and what your own functions rolled. If a saved formula or a table is not what it was, its dice are rolled again. A saved formula is its text and its notation, so the same text in another notation is another one, and a cell of a table is its text and the formula that it is rolled as. When a table is read more than once, its cells are compared in their order. If a number is not what it was, the new one is used, and the dice stay while they are of the same type: with another `n`, `(n)d6` keeps its dice, and `1d(n)` is rolled again. The dice of `(n+1d20+1d6)*1` stay too.
 
-There is one rare case. In a part with dice of more than one type, some of them thrown again or exploded, or with a table, the engine may not be able to tell which die had each random number. Then the dice that come after the number that changed are rolled again, while `preview`, which does not ask for the number, shows them as `kept`.
+There are some rare cases with a function of your own that catches an error:
+
+- **A name that was an error and is a saved formula now** may take the die that the function threw, when it is of the same type: if the function threw a d12 for an unknown `x`, and `x` is now `1d12`, the old face is the one of `x`, and the d12 of the function, if it throws one, is new.
+- **What was read in an argument that failed is not in the result.** When the types of the dice cannot be told either, as with a table in the part, a change there may not be seen ([C23](../compromises.md)).
+- **A function that reads the same table in two arguments, and not in the order they are written**, has its dice rolled again, even when nothing changed ([C24](../compromises.md)).
+
+There is one more rare case. In a part with dice of more than one type, some of them thrown again or exploded, or with a table, the engine may not be able to tell which die had each random number. Then the dice that come after the number that changed are rolled again, while `preview`, which does not ask for the number, shows them as `kept`.
 
 A number that changed may also change which dice explode or are thrown again, so the faces of before may be on other dice. Then each die takes, in `thrownIds`, the number of the first old die of its part that has the same type, showed the same face, and still has its number free. When there is none, it takes a new number, and `reused` is still true: when a die that showed 1 and then 5 is not thrown again any more, the 5 may be the next die, and one number cannot be of two dice.
 
@@ -177,7 +183,8 @@ The result is one part again.
 
 - with no `trace`: roll with `detail: 'full'`, which is the default;
 - made with `average`, because no die was rolled;
-- so big that its trace left nodes out ([limits](configuration.md#limits)).
+- so big that its trace left nodes out ([limits](configuration.md#limits));
+- where a function caught an error that came after a random number was taken, as in `own(1d6+x)` when nobody knows `x`, or in `own([[T]])` when the row is an error or its formula cannot be read. That number is in no die of the result.
 
 Results and parts that you saved with an older version can still be edited. The parts of 2.6.0 or before do not say the notation of a saved formula, nor the formula of a cell. When only that changed, the dice of a name are rolled again if they are of another type, as far as the engine can tell, and the dice of a table stay. A saved result says both, so `edit` of it does not have this limit. The other way does not work: 2.6.0 refuses parts of a newer version that have a saved formula or a table.
 

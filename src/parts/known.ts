@@ -143,6 +143,8 @@ export class Known {
   private readonly shown = new Map<number, Shown>();
   /** What each list of names, or of tables, had for a name. */
   private readonly values = new Map<object, Map<string, Read[]>>();
+  /** How many times this attempt read each table of a part, by what the part had for it. */
+  private readonly turns = new Map<object, number>();
   /** The numbers of `kept` that a die got by its face. */
   private readonly given = new Set<number>();
   private next = 0;
@@ -211,6 +213,11 @@ export class Known {
     return part;
   }
 
+  /** An attempt starts: it reads the tables from the first row again (Safeguard S65, docs/safeguards.md). */
+  begin(): void {
+    this.turns.clear();
+  }
+
   /** The roll is going to work out `node`. The parts are rolled one after the other, so this says which one is being rolled. */
   enter(node: FormulaNode, nextDie: number): void {
     const part = this.entries.get(node);
@@ -234,12 +241,36 @@ export class Known {
     return found;
   }
 
+  /** The cells that a part had for a table, in order, and how many times this attempt read it. */
+  private rowOf(part: Part, target: string): { rows: readonly Read[]; turn: number } {
+    const rows = this.valuesOf((part.arranged.read.rolled as NonNullable<Arranged['read']['rolled']>).tables).get(target) ?? [];
+    return { rows, turn: this.turns.get(rows) ?? 0 };
+  }
+
+  /**
+   * The roll is going to pick a row of a table, which takes a number. A part that had no row there has no number for it: the
+   * table was an error that a function caught, or something before it changed.
+   */
+  picks(target: string): void {
+    const part = this.current;
+    if (!part?.arranged.whole || part.arranged.joined) return;
+    const { rows, turn } = this.rowOf(part, target);
+    if (turn >= rows.length) part.broken = true;
+  }
+
+  /** What the part had for a name or for a table. A name is one thing in a roll, and a table gives another row each time, so only the cell of this time counts. */
+  private before(part: Part, kind: 'name' | 'table', key: string): readonly Read[] {
+    if (kind === 'name') return this.valuesOf((part.arranged.read.rolled as NonNullable<Arranged['read']['rolled']>).names).get(key) ?? [];
+    const { rows, turn } = this.rowOf(part, key);
+    if (rows.length > 0) this.turns.set(rows, turn + 1);
+    return rows.slice(turn, turn + 1);
+  }
+
   /** The roll read a name or a table. When a part that did not change finds another thing there, its numbers are for other dice. */
   saw(kind: 'name' | 'table', read: Read): void {
     const part = this.current;
     if (!part?.arranged.whole) return;
-    const { names, tables } = part.arranged.read.rolled as NonNullable<Arranged['read']['rolled']>;
-    const before = this.valuesOf(kind === 'name' ? names : tables).get(read[0]) ?? [];
+    const before = this.before(part, kind, read[0]);
     // In a list that is joined, only a part that is new reads what nobody read before.
     if (part.arranged.joined && before.length === 0) return;
     const was = before.find((one) => compareReads(one, read) !== 'other');
@@ -249,9 +280,8 @@ export class Known {
     // unless it reads now what it did not read before.
     if (was || before.length === 0) {
       part.types ??= typesOfDraws(part.arranged.read, this.notations);
-      // A result with an error of a row cannot be edited, so that one is always new.
-      const isError = kind === 'name' ? read[2] === null : read[3] === '';
-      if (part.types === null && !was && !isError) part.broken = true;
+      // An error says nothing new: the part may have had it (C23).
+      if (part.types === null && !was && read[2] !== null) part.broken = true;
       return;
     }
     part.changed = true;
@@ -260,6 +290,15 @@ export class Known {
     if (typeof read[1] === 'number' && !before.some((one) => typeof one[1] === 'string')) part.types ??= typesOfDraws(part.arranged.read, this.notations);
     else part.types = null;
     if (part.types === null) part.broken = true;
+  }
+
+  /**
+   * An argument of a function failed, and the function may catch the error. The dice from `first` up to `end` that were asked for
+   * and took no number never will: the numbers that are left are for the dice after them.
+   */
+  failed(first: number, end: number): void {
+    const owed = this.current?.owed;
+    for (let id = first; owed && id < end; id++) owed.delete(id);
   }
 
   /** The next random number is for this thrown die; null for what is not a thrown die. */

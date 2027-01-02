@@ -67,6 +67,10 @@ export interface Outside {
   takes(thrownId: number | null): void;
   /** The roll read a name (its number, its formula, or that it has none) or the cell of a table. */
   saw(kind: 'name' | 'table', read: Read): void;
+  /** The roll is going to pick a row of a table. */
+  picks(target: string): void;
+  /** What was being rolled failed, and a function may catch the error: the thrown dice from `first` up to `end` that took no number never will. */
+  failed(first: number, end: number): void;
   /**
    * The next piece of work of this attempt. When it has a state, the groups and the random numbers it took are skipped:
    * the attempt goes on from there. `key` says what the work is; it is the same in every attempt.

@@ -139,6 +139,7 @@ class Table implements Outside {
     this.worksAt = 0;
     this.given = 0;
     this.attempt = attempt;
+    this.known?.begin();
   }
 
   recall(key: readonly unknown[]): Work {
@@ -191,6 +192,15 @@ class Table implements Outside {
 
   saw(kind: 'name' | 'table', read: Read): void {
     this.known?.saw(kind, read);
+  }
+
+  picks(target: string): void {
+    this.known?.picks(target);
+  }
+
+  /** An attempt that only stopped goes on in the next one, and its dice still wait for their numbers. */
+  failed(first: number, end: number): void {
+    if (!this.attempt.stopped) this.known?.failed(first, end);
   }
 
   takes(thrownId: number | null): void {
