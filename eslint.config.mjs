@@ -31,7 +31,7 @@ export default defineConfig(
     },
   },
   {
-    // No tsconfig.json has them, so here ESLint does not know the types. The test of an example is a test too.
+    // `npm run check` looks at the types of the tests. The rules of ESLint that need the types stay out of them. The test of an example is a test too.
     files: ['tests/**/*.ts', 'examples/**/*.test.ts'],
     extends: [tseslint.configs.disableTypeChecked],
   },

@@ -88,6 +88,23 @@ rollTotal('2d6+3', { random: random.seeded(7) }); // → 12
 
 `text` is for showing a roll to people: the formula, how it was rolled and the result. Its wording can change in a minor version, so a program that needs a number reads `total` or `value`, and a program that wants its own words builds them from the fields below.
 
+## Show a text with care
+
+The texts of a result are **as the person typed them**. A label, a comment or the name of a table can have HTML, Markdown, a mention such as `@everyone` or a control character in it, and it goes to `formula`, `breakdown`, `text`, `comment`, and to the messages of [errors](errors.md) and notes. The engine does not change them, because only your program knows where they go:
+
+- **On a page**, use `textContent`, or what your framework does with a text. Never `innerHTML`.
+- **In a chat**, escape the marks of its format, and turn off the mentions of the message.
+- **In a terminal or a log**, take the control characters out.
+
+```ts
+import { configure, roll, rpgdiceroller } from 'diceglot';
+
+configure({ notation: rpgdiceroller });
+
+const { breakdown } = roll('1d1[<img src=x>]');
+breakdown; // → '[1][<img src=x>]'
+```
+
 ## Value, breakdown, highlight and notes
 
 `value` is a union, told apart by `kind`:
@@ -109,7 +126,7 @@ engine.roll('repeat(2, 1d6)').value; // → { kind: 'list', items: [{ value: { k
 
 Show a symbol in your own words with `symbolName` in the [configuration](configuration.md). Write a `switch` on `kind` with a `default` branch: a new `kind` can come in a minor version (see below).
 
-`highlight` says whether a natural die was at its largest face (`'max'`), at its smallest (`'min'`), or both in one result (`'mixed'`). A function can give a highlight of its own, and then a note says what it means: a messy critical of [`hunger`](what-the-engine-does.md#vampire-with-hunger) is `'mixed'` with no die at its smallest face. A program can use it to color the total.
+`highlight` says whether a die counted for its largest face (`'max'`), for its smallest (`'min'`), or both in one result (`'mixed'`). It looks at `value`, and not at `natural`: a 6 and a 4 that `!!` puts together are 10, and not `'max'`. A function can give a highlight of its own, and then a note says what it means: a messy critical of [`hunger`](what-the-engine-does.md#vampire-with-hunger) is `'mixed'` with no die at its smallest face. A program can use it to color the total.
 
 ## Dice
 

@@ -1,6 +1,6 @@
 /**
  * What the formulas of the Dice Roller notation are worth: totals, breakdowns, highlights, averages and errors, with dice
- * that are chosen here. The number in each name is the rule of `specs/engines.md` that the test is about. How a formula is
+ * that are chosen here. The number in each name is only to find the test. How a formula is
  * read is in `notation.test.ts`.
  */
 import assert from 'node:assert/strict';

@@ -20,5 +20,5 @@
       "diceglot-narrative": ["../node_modules/diceglot-narrative/src/index.ts"]
     }
   },
-  "include": ["src/**/*.ts", "weight.ts"]
+  "include": ["src/**/*.ts", "try.ts", "weight.ts"]
 }

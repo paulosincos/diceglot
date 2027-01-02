@@ -43,19 +43,11 @@ function late(config: DiceConfig): DiceConfig {
   return out;
 }
 
-/** What a roll gave, or the exception it threw. */
-type Got = TryRollResult | { threw: string };
-const caught = (e: unknown): Got => ({ threw: String(e) });
-function now(formula: string, config: DiceConfig): Got {
-  try {
-    return createEngine(config).tryRoll(formula);
-  } catch (e) {
-    return caught(e);
-  }
-}
-const waiting = (formula: string, config: DiceConfig): Promise<Got> => createEngine(late(config)).tryRollAsync(formula).catch(caught);
+// Nothing is caught: `tryRoll` does not throw for a formula, so an exception here is a crash of the engine, and two equal crashes are not two equal rolls.
+const now = (formula: string, config: DiceConfig): TryRollResult => createEngine(config).tryRoll(formula);
+const waiting = (formula: string, config: DiceConfig): Promise<TryRollResult> => createEngine(late(config)).tryRollAsync(formula);
 
-const succeeded = (got: Got): got is Extract<TryRollResult, { ok: true }> => 'ok' in got && got.ok;
+const succeeded = (got: TryRollResult): got is Extract<TryRollResult, { ok: true }> => got.ok;
 
 test('a rollDice that always answers null gives the roll with no rollDice, in both modes, in thousands of formulas', async () => {
   let rolled = 0;

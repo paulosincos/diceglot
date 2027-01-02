@@ -19,7 +19,7 @@ import { formatNumber } from '../format.ts';
 import type { TableCell } from '../types.ts';
 import { lookupTable, pickCell, resolveName } from './host.ts';
 import { drawOther } from './outside.ts';
-import { rollSaved } from './saved.ts';
+import { insideKey, rollSaved, tooDeepIn } from './saved.ts';
 import { nodeValue } from './result.ts';
 import { branch, formulaTrace, tableTrace, textIndex } from './trace.ts';
 import type { Evaluated, Scope } from './types.ts';
@@ -66,7 +66,7 @@ function rollCell(read: () => Formula, source: string, node: TableNode, scope: S
     const parsed = read();
     // Safeguard S19 (docs/safeguards.md): reading a cell is work too.
     chargeRead(scope.run, parsed);
-    return rollSaved(parsed, source, node, scope, alone, level);
+    return rollSaved(parsed, source, node, scope, alone, level, insideKey('table', node.name));
   } catch (e) {
     throw inCell(e, node.name, scope);
   }
@@ -119,7 +119,7 @@ export function rollTable(node: TableNode, scope: Scope, alone: boolean, level: 
   if (!lookup) throw new DiceError(message('noTables'));
   // A table in a cell of a table counts as one more name inside a name.
   // Safeguard S4 (docs/safeguards.md): a table inside a cell counts toward the depth of names.
-  if (run.nameDepth >= run.limits.nameDepth) throw new DiceError(message('selfRef', { name: node.name }));
+  if (run.inside.length >= run.limits.nameDepth) throw tooDeepIn(run, 'table', node.name);
   const source = lookupTable(run, lookup, node.name);
   if (source === undefined) {
     // Safeguard S49 (docs/safeguards.md): remember the table that is not loaded: the roll stops with it.

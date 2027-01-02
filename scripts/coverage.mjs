@@ -2,6 +2,7 @@
 // the coverage of `src/` as a whole and file by file, and the number of tests.
 // Safeguard S43 (docs/safeguards.md): no floor goes down. A change
 // that raises the coverage or adds tests may raise a floor.
+// The tests of the parity files are not in the number (D110): S11 freezes those files.
 //
 //   node scripts/coverage.mjs           run and check
 //   node scripts/coverage.mjs --measure write the measured values to temp/measure.json, to write a floor
@@ -26,13 +27,16 @@ mkdirSync(temp, { recursive: true });
 rmSync(v8, { recursive: true, force: true });
 mkdirSync(v8, { recursive: true });
 
-const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', `--test-reporter-destination=${join(temp, 'tests.tap')}`, 'tests/*.test.ts'], {
+const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', `--test-reporter-destination=${join(temp, 'tests.tap')}`, '--test-reporter=./scripts/count-tests.mjs', `--test-reporter-destination=${join(temp, 'tests.json')}`, 'tests/*.test.ts'], {
   cwd: root,
   stdio: ['ignore', 'inherit', 'inherit'],
   shell: false,
   env: { ...process.env, NODE_V8_COVERAGE: v8 },
 });
 if (run.status !== 0) {
+  // Each test that failed, with what it says. The rest of the report is in temp/tests.tap.
+  const failed = readFileSync(join(temp, 'tests.tap'), 'utf8').match(/^not ok [^]*?^ {2}\.\.\.$/gm) ?? [];
+  for (const test of failed) console.error(`${test.slice(0, 3000)}\n`);
   console.error('The tests failed.');
   process.exit(run.status ?? 1);
 }
@@ -53,7 +57,8 @@ for (const name of readdirSync(v8)) {
   if (!/^coverage-\d+-\d+-\d+\.json$/.test(name)) continue;
   const scripts = JSON.parse(readFileSync(join(v8, name), 'utf8')).result ?? [];
   const testFile = scripts.map((script) => script.url).find((url) => /\/tests\/[^/]+\.test\.ts$/.test(url)) ?? '';
-  const own = scripts.filter((script) => srcPath(script.url) !== null).map((script) => ({ url: script.url, functions: script.functions }));
+  // A test may load a file a second time, with a query after its name: it is the same file.
+  const own = scripts.filter((script) => srcPath(script.url) !== null).map((script) => ({ url: script.url.replace(/\?.*/, ''), functions: script.functions }));
   if (own.length > 0) processes.push({ key: `${testFile}\n${JSON.stringify(own)}`, scripts: own });
 }
 processes.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
@@ -174,8 +179,13 @@ const summary = (f) => ({ lines: percent(f.LH, f.LF), branches: percent(f.BRH, f
 
 const tap = readFileSync(join(temp, 'tests.tap'), 'utf8');
 const count = (name) => Number(new RegExp(`^# ${name} (\\d+)`, 'm').exec(tap)?.[1] ?? NaN);
-const tests = count('tests');
 const failed = count('fail');
+const perTestFile = JSON.parse(readFileSync(join(temp, 'tests.json'), 'utf8'));
+const sum = (names) => names.reduce((n, name) => n + perTestFile[name], 0);
+const isParity = (name) => name.startsWith('parity-');
+const testFiles = Object.keys(perTestFile);
+const tests = sum(testFiles.filter((name) => !isParity(name)));
+const parity = sum(testFiles.filter(isParity));
 
 if (process.argv.includes('--measure')) {
   const perFile = {};
@@ -190,6 +200,7 @@ if (process.argv.includes('--measure')) {
 
 const floors = JSON.parse(readFileSync(join(root, 'tests', 'floors.json'), 'utf8'));
 const problems = [];
+if (count('tests') !== tests + parity) problems.push(`Node ran ${count('tests')} tests, and the files have ${tests + parity}.`);
 if (failed !== 0) problems.push(`${failed} tests failed.`);
 if (!(tests >= floors.tests)) problems.push(`Only ${tests} tests ran; the floor is ${floors.tests}.`);
 const all = summary(total);
@@ -209,7 +220,7 @@ for (const [name, floor] of Object.entries(floors.files)) {
 }
 for (const name of Object.keys(files)) if (!(name in floors.files)) problems.push(`${name} has no floor in tests/floors.json: add the one it measures.`);
 
-console.log(`tests ${tests} (floor ${floors.tests}); lines ${all.lines.toFixed(2)} %, branches ${all.branches.toFixed(2)} %, functions ${all.functions.toFixed(2)} %`);
+console.log(`tests ${tests} (floor ${floors.tests}), and ${parity} of parity; lines ${all.lines.toFixed(2)} %, branches ${all.branches.toFixed(2)} %, functions ${all.functions.toFixed(2)} %`);
 if (problems.length > 0) {
   console.error(problems.join('\n'));
   process.exit(1);

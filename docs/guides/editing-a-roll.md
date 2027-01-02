@@ -31,6 +31,8 @@ roll(parts, { redistribute: 'removed' }).text; // → '3d6+5+1d6 = [3, 5, 6]+5+[
 
 A part is one term of the sum, as a player reads the formula. `(2d6+1)*2-floor(1d8/2)` has two: `(2d6+1)*2` and `- floor(1d8/2)`. What is inside parentheses, a group or a function stays in the text of its part.
 
+Some formulas are one part, whole: the ones of a notation that writes a sum with other signs, or where a term alone is not a formula. `edit` reads the parts again before it gives them, so the parts of a result always roll it again.
+
 | Field of `RollPart` | What it is |
 | --- | --- |
 | `op` | The sign before the part, `'+'` or `'-'`. Without it, `'+'`. |
@@ -43,8 +45,9 @@ A part is one term of the sum, as a player reads the formula. `(2d6+1)*2-floor(1
 - **`dice` is what fell, and editing does not change it.** So nothing is lost while a person types: write the old text again, and the old roll is back.
 - **A part with an empty text is out of the formula**, but its dice stay in the list. To throw them away for good, take the part out of the list.
 - **The list can be in any order.** A new part goes where you put it, and a part that moves takes its dice along, with nothing rolled. Only `'all'`, below, gives the dice again by the new order.
+- **A part that is in the list twice has its dice once**, in the first place. The other one is rolled, as a new part. So a button that duplicates a line gives new dice.
 - **The parts are plain JSON.** They can be saved and sent to another computer, and no function of diceglot changes them.
-- **Dice of symbols are one part**, because they have no signs. A new part, such as `{ text: '1g' }`, is put beside it.
+- **Dice of symbols are one part**, because they have no signs. A new part, such as `{ text: '1g' }`, is put beside it, with a space.
 
 The spaces around the signs and the free text after the formula are not in the parts.
 
@@ -79,7 +82,7 @@ In these examples, `?` marks a die that was rolled now:
 4. **A die that moves takes its explosions along** when the new term explodes. If it does not, they are given again as any other die.
 5. **An explosion that is born now is always rolled**, even when an old die is left: nobody knows about it before the roll.
 6. **When a part has many terms of dice**, they are matched in order: first the ones with the same text, and then the ones that keep more dice.
-7. **When a function rolls many times**, each time keeps its dice: from `repeat(3, 2d6)` to `repeat(4, 2d6)`, only the fourth is rolled.
+7. **When a function rolls many times**, each time keeps its dice: from `repeat(3, 2d6)` to `repeat(4, 2d6)`, only the fourth is rolled. In a `repeat(1d4, 2d6)` too, the die that says how many times it is stays, and so do the others.
 
 ## Before the roll: `preview`
 
@@ -116,13 +119,13 @@ error?.code; // → 'part'
 error?.text; // → 'Part 2: The die at position 2 needs its faces, such as d6.'
 ```
 
-`preview` does not call `resolve`, `table` or `rollDice`. To count the dice of a function, such as `repeat`, it runs the function with random numbers of its own, and there a name is the number it was, or 1.
+`preview` does not call `resolve`, `table` or `rollDice`. To count the dice of a function, such as `repeat`, it runs the function a few times, with random numbers of its own, and `unknown` is true when they do not give the same dice. The dice that a function throws by itself, as `bonus` does, are in the preview too. There, a name that the function asks for with [`ctx.resolve`](extending.md#functions) is the number it was, or 1.
 
-It cannot know if a die will explode or be rolled again. And when `unknown` is true, the part has something else that only the roll tells, such as a saved formula, a table or `(1d4)d6`.
+It cannot know if a die will explode or be rolled again. And when `unknown` is true, the part has something else that only the roll tells, such as a saved formula, a table or `(1d4)d6`, or a function that lets a die say how many dice there are, as in `repeat(1d4, 2d6)`, or [one call rolls the whole sum](#when-one-call-rolls-the-whole-sum).
 
 ### Choosing the die that leaves
 
-From `3d6` to `2d6`, the last die leaves. To choose another one, give it `out: true`, and it is not used anywhere. With the same text, a die that is `out` is rolled again:
+From `3d6` to `2d6`, the last die leaves. To choose another one, give it `out: true`, and it is not used anywhere. With the same text, a die that is `out` is rolled again. The part is then one that changed, so what is [only kept with the same text](#names-tables-and-calculated-dice), such as the dice of a saved formula in it, is rolled again too:
 
 ```ts
 import { configure, edit, random, roll, rpgdiceroller } from 'diceglot';
@@ -141,17 +144,32 @@ roll(parts).breakdown; // → '[3, 6]'
 A list of parts goes wherever a formula goes: `roll`, `tryRoll`, `rollTotal`, `rollAsync`, `tryRollAsync` and `check`. The result is an `Outcome` like any other. It can be [replayed](random.md#recording-and-replaying) with `draws`, and edited again.
 
 - **`reused`**, in each die of `outcome.dice`, is true when the die was made only of old throws, so a table can see that the roll was edited.
-- **An old die keeps its number in `thrownIds`**, and a new one gets a number that no die of the first roll had. When a number of your program changed, [the face says which old die it is](#names-tables-and-calculated-dice).
+- **An old die keeps its number in `thrownIds`**, and a new one gets a number that no die of the first roll had. This is from one result to the next: when you edit the new result, a new die may take the number of one that left before. To know a die in a chain of edits, keep the `rollId` of its result too. When a number of your program changed, [the face says which old die it is](#names-tables-and-calculated-dice).
 - **With [`rollDice`](dice-from-outside.md)**, your program is asked only for the dice that are missing.
-- **The notation** is the one that read the first roll, unless the call has another.
+- **The notation** is the one that read the first roll, unless the call has another. The list says it (`rolled.notation`), so when the list comes from a person you do not trust, give `notation` in the call.
+- **A part that takes no sign beside it gets parentheses**, when the notation needs them: a `7d10>>8` with a new part `1` is rolled as `(7d10>>8)+1`. Two formulas that the notation reads in a sum are only joined, so put the parentheses yourself around a part that has to stay whole, such as a comparison.
 
 ## Names, tables and calculated dice
 
-A part that did not change gives exactly the same again, with its saved formulas, its tables, its `(1d4)d6` and what your own functions rolled. If a saved formula or a table is not what it was, its dice are rolled again. If a number is not what it was, the new one is used, and the dice stay while they are of the same type: with another `n`, `(n)d6` keeps its dice, and `1d(n)` is rolled again.
+A part that did not change gives exactly the same again, with its saved formulas, its tables, its `(1d4)d6` and what your own functions rolled. If a saved formula or a table is not what it was, its dice are rolled again. If a number is not what it was, the new one is used, and the dice stay while they are of the same type: with another `n`, `(n)d6` keeps its dice, and `1d(n)` is rolled again. The dice of `(n+1d20+1d6)*1` stay too.
+
+There is one rare case. In a part with dice of more than one type, some of them thrown again or exploded, or with a table, the engine may not be able to tell which die had each random number. Then the dice that come after the number that changed are rolled again, while `preview`, which does not ask for the number, shows them as `kept`.
 
 A number that changed may also change which dice explode or are thrown again, so the faces of before may be on other dice. Then each die takes, in `thrownIds`, the number of the first old die of its part that has the same type, showed the same face, and still has its number free. When there is none, it takes a new number, and `reused` is still true: when a die that showed 1 and then 5 is not thrown again any more, the 5 may be the next die, and one number cannot be of two dice.
 
 When the text of that part changes, those dice are rolled again, and they do not go to another place. The dice that are written in the text are kept as usual.
+
+## When one call rolls the whole sum
+
+Some notations read a sum as one call of a function of their own, and that function throws all the dice. The notations of this package do not. Then `edit` gives the whole sum as one part. You can still put more parts beside it, but the engine cannot see which part asks for a die. So there are other rules for a list where one call rolls more than one part:
+
+- **The first parts that did not change keep their dice.** With `{ text: '1d4' }` after an old `1d6`, only the d4 is rolled.
+- **From the first part that is new or changed, every die is rolled**, the ones of old parts too: one of their faces could go to another part. So put a new part at the end. A part with an empty text does not count.
+- **A part is rolled again, and the ones after it, when nobody can tell which die had each random number:** it has dice and a table, or, in a rare case, dice of more than one type with some of them thrown again.
+- **No die takes another place**, so the four values of `redistribute` do the same.
+- **`unknown` is true in every part of `preview`**: only the roll tells which dice the function throws. `preview` shows the dice that wait for the function as `kept`. They are used in the order they were thrown, while the function asks for dice of the same types. When it asks for another type, what is left is rolled.
+
+The result is one part again.
 
 ## What cannot be edited
 
@@ -163,4 +181,4 @@ When the text of that part changes, those dice are rolled again, and they do not
 
 `edit` reads the formula with the functions, the modifiers and the limits of the engine. When they are not in the global configuration, use the methods of the engine that rolled: `engine.edit(outcome)`.
 
-A list with something that `edit` did not give is a `TypeError` too: a part with no `text`, or a face that the die does not have. But diceglot cannot tell if someone changed a face for another one of the same die. In a game with people you do not trust, keep the parts on the server.
+A list with something that `edit` did not give is a `TypeError` too: a part with no `text`, or a face that the die does not have. But diceglot cannot tell if someone changed a face for another one of the same die. The numbers in `rolled.draws` also say which row of a table and which symbols fell, and `reused` says nothing of those: it is only about dice with numbers. When the faces and these numbers do not agree, `preview` shows the faces, and the roll of a part that did not change follows the numbers. In a game with people you do not trust, keep the parts on the server.

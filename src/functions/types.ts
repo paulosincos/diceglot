@@ -51,7 +51,7 @@ export interface FunctionArg {
   label?: string;
   /** Every call is a new roll. */
   roll(): Rolled;
-  /** Rolls and requires a whole number in the range, like the n of repeat(n, x). Its dice stay out of the result. */
+  /** Rolls and requires a whole number in the range, like the n of repeat(n, x). Its dice are in `outcome.dice`, and in no result of the function. */
   integer(min: number, max: number): number;
   /** Rolls and requires one result that is a number. A list of results or a text fails the formula. Its dice are in `item`, for the result of the function. */
   number(): RolledNumber;
@@ -130,7 +130,7 @@ export interface RolledDie {
  * @category Extending
  */
 export interface FunctionContext {
-  /** The roll asked for the average. */
+  /** The roll asked for the average. `rollDie` and `throwDice` still roll in one, so give the average of the die, or fail with `noAverage`. */
   readonly average: boolean;
   /** The limits of this roll, so a function can respect them as `each` and `repeat` do. */
   readonly limits: Readonly<Limits>;

@@ -11,11 +11,11 @@
 import { hasDiceOrCall } from './ast.ts';
 import type { Formula, NotationSymbols, Rules, SymbolId, Symbols } from './ast.ts';
 import { checkReading } from './check.ts';
-import { DiceError } from './errors.ts';
+import { DiceError, isOfAnotherCopy } from './errors.ts';
 import type { ReadCell, ReadFormula } from './evaluator/index.ts';
 import { createRegistry } from './functions/registry.ts';
 import { message } from './messages.ts';
-import type { Notation } from './notation.ts';
+import type { Notation, NotedReading } from './notation.ts';
 import { notationNamed } from './notations.ts';
 import { contextOf } from './context.ts';
 import type { Settings } from './types.ts';
@@ -50,6 +50,35 @@ export function rulesOf(definition: Notation): Rules {
   return rules;
 }
 
+/** The rules of a notation that takes the functions of the program beside its own, by the registry of the program. */
+const joined = /* @__PURE__ */ new WeakMap<Settings['functions'], WeakMap<Rules, Rules>>();
+
+/** The rules of `definition` for these functions of the program. What was put together is kept, so a roll does not do it again. */
+function rulesWith(definition: Notation, functions: Settings['functions']): Rules {
+  const rules = rulesOf(definition);
+  if (!rules.functions || !definition.takesFunctions) return rules;
+  let of = joined.get(functions);
+  if (!of) joined.set(functions, (of = new WeakMap()));
+  let both = of.get(rules);
+  if (!both) of.set(rules, (both = { ...rules, functions: new Map([...functions, ...rules.functions]) }));
+  return both;
+}
+
+/**
+ * Runs the parser of a notation. One that uses another copy of the package reads the good formulas, and its errors are not ours:
+ * this is a mistake of the program, and it says so.
+ */
+function parsed(definition: Notation, formula: string, context: Parameters<Notation['read']>[1]): NotedReading {
+  try {
+    return definition.read(formula, context);
+  } catch (e) {
+    // The error of the other copy says nothing of this one, and the `cause` of an error is not in the JavaScript that the package is for.
+    // eslint-disable-next-line preserve-caught-error
+    if (isOfAnotherCopy(e)) throw new TypeError(`The notation "${definition.name}" uses another copy of diceglot, and a program must have only one. \`npm ls diceglot\` shows them.`);
+    throw e;
+  }
+}
+
 /**
  * Reads `formula` with `definition`, within the limits. Throws a `DiceError`.
  * Safeguard S68 (docs/safeguards.md): the tree is checked before anything uses it. Safeguard S21: and the length, before anything is read.
@@ -57,11 +86,12 @@ export function rulesOf(definition: Notation): Rules {
 export function readWith(definition: Notation, formula: string, settings: Pick<Settings, 'limits' | 'functions' | 'modifiers'>): Formula {
   const { limits, functions, modifiers } = settings;
   if (formula.length > limits.length) throw new DiceError(message('tooLong', { max: limits.length }));
-  const rules = rulesOf(definition);
+  const rules = rulesWith(definition, functions);
   const context = contextOf({ limits, functions: rules.functions ?? functions, modifiers });
-  const reading = definition.read(formula, context);
+  const reading = parsed(definition, formula, context);
   const size = checkReading(reading, context.build, formula.length, rules, limits.depth);
-  return { node: reading.tree, end: reading.end ?? formula.length, rules, size };
+  const { tree: node, end = formula.length, notes, closed } = reading;
+  return { node, end, rules, size, ...(notes && { notes }), ...(closed && { closed }) };
 }
 
 /** Reads `formula` with the parser of `notation`, within the limits. Throws a `DiceError`. */
@@ -69,10 +99,58 @@ export function readFormula(formula: string, notation: string, settings: Setting
   return readWith(notationNamed(notation, settings.notations), formula, settings);
 }
 
-/** Reads the formula of the roll. It is not memoized: it is read once for the roll, and once more with the other notation when that is asked. */
-export function readMain(formula: string, notation: string, settings: Settings): Formula {
+/** What people write for a character that the notations do not know. A capital letter is tried as a small one. A comma in a number is left out (compromise C17, docs/compromises.md). */
+const INSTEAD: Readonly<Record<string, string>> = { '\u2013': '-', '\u2014': '-', '\u2212': '-', '\u00d7': '*', '\u00f7': '/', x: '*', '=': '==', w: 'd' };
+
+/** A formula with more of these than this has no hint, so what a wrong formula costs has an end (Safeguard S71, docs/safeguards.md). */
+const HINTS = 8;
+
+/** The character of an error that says "this does not fit", and its place from 0. */
+function misfit(e: unknown): { char: string; at: number } | null {
+  return e instanceof DiceError && e.detail.code === 'unexpected' ? { char: e.detail.vars.char, at: e.detail.vars.pos - 1 } : null;
+}
+
+/**
+ * The error of a formula, with what to write in the place of the character that does not fit. The hint is only given when the notation
+ * reads the formula with it (D104), so it is never a guess.
+ */
+function withHint(error: unknown, formula: string, read: (text: string) => Formula): unknown {
+  const first = misfit(error);
+  if (!first) return error;
+  let text = formula;
+  let wrong = first;
+  let hint = '';
+  for (let tries = 0; tries < HINTS; tries++) {
+    const { char, at } = wrong;
+    const small = char.toLowerCase();
+    const instead = Object.prototype.hasOwnProperty.call(INSTEAD, char) ? INSTEAD[char] : small !== char ? small : null;
+    if (instead === null || !text.startsWith(char, at)) return error;
+    text = text.slice(0, at) + instead + text.slice(at + char.length);
+    hint = hint || instead;
+    try {
+      // What was written in its place has to be in the formula, and not in a comment after it.
+      return read(text).end > at ? new DiceError(message('useInstead', { char: first.char, pos: first.at + 1, instead: hint })) : error;
+    } catch (e) {
+      const next = misfit(e);
+      // It has to go forward: the same place is wrong with the other character too.
+      if (!next || next.at <= at) return error;
+      wrong = next;
+    }
+  }
+  return error;
+}
+
+/**
+ * Reads the formula of the roll. It is not memoized: it is read once for the roll, and once more with the other notation when that is asked.
+ * `hints` is false for who only asks if the notation reads it.
+ */
+export function readMain(formula: string, notation: string, settings: Settings, hints = true): Formula {
   readCounts.main++;
-  return readFormula(formula, notation, settings);
+  try {
+    return readFormula(formula, notation, settings);
+  } catch (e) {
+    throw hints ? withHint(e, formula, (text) => readFormula(text, notation, settings)) : e;
+  }
 }
 
 /** What was read with `notation`, by text. */
@@ -97,7 +175,12 @@ export function readersOf(settings: Settings): { read: ReadFormula; readCell: Re
     const found = known.get(text);
     if (found) return found;
     readCounts.formula++;
-    const formula = readFormula(text, notation, settings);
+    let formula: Formula;
+    try {
+      formula = readFormula(text, notation, settings);
+    } catch (e) {
+      throw withHint(e, text, (other) => readFormula(other, notation, settings));
+    }
     known.set(text, formula);
     return formula;
   };

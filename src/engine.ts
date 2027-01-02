@@ -23,6 +23,7 @@ import { DEFAULT_SETTINGS, overlay } from './config/resolve.ts';
 import type { AsyncRollOptions, MergeOptions, DiceConfig, RollOptions } from './config/types.ts';
 import { validateConfig } from './config/validate.ts';
 import { DiceError, isStackOverflow } from './errors.ts';
+import { isFromProgram } from './evaluator/host.ts';
 import { evaluateFormula } from './evaluator/index.ts';
 import { message } from './messages.ts';
 import { arrange, previewOf } from './parts/arrange.ts';
@@ -78,6 +79,7 @@ function stateOf(engine: DiceEngine): State {
 
 function checkOptions(options: MergeOptions | undefined): void {
   if (options === undefined) return;
+  if (typeof options !== 'object' || options === null) throw new TypeError('The options must be an object.');
   validateConfig({ mode: options.mode }, true);
   for (const key of Object.keys(options)) if (key !== 'mode') throw new TypeError(`The options have an unknown key "${key}". The only key is: mode.`);
 }
@@ -126,7 +128,9 @@ function failure(error: DiceError, formula: string, settings: Settings): Failure
   for (const other of settings.notations) {
     if (!other.canBeSuggested || other.name === notation) continue;
     try {
-      const read = readMain(formula, other.name, settings);
+      const read = readMain(formula, other.name, settings, false);
+      // Dice Roller reads `1d20 5` as `1d205`, and nobody who wrote a space there wants that die.
+      if (/\d\s+\d/.test(formula.slice(0, read.end))) continue;
       if (hasDiceOrCall(read.node)) return { ok: false, error: error.detail, notation, otherNotation: other.name };
     } catch (e) {
       if (!(e instanceof DiceError) && !isStackOverflow(e)) throw e;
@@ -169,7 +173,7 @@ function prepare(formula: Given, given: Settings, options: RollOptions | undefin
   if (typeof formula === 'string') return { formula, tree: readOrThrow(formula, given), settings: given, readers: readersOf(given), rollId: id };
   const read = readParts(formula, given, options?.notation !== undefined);
   const { settings } = read;
-  return { formula: read.formula, tree: read.tree, settings, readers: readersOf(settings), rollId: id, known: new Known(arrange(read, options?.redistribute ?? 'samePart'), settings.notations) };
+  return { formula: read.formula, tree: read.tree, settings, readers: readersOf(settings), rollId: id, known: new Known(arrange(read, options?.redistribute ?? 'samePart'), settings.notations, read.joined) };
 }
 
 /** The same for a call that does not throw. */
@@ -218,9 +222,9 @@ function rollNow(input: RollInput): Outcome {
   return evaluateFormula(tree, formula, settings, readers.read, readers.readCell, null, rollId);
 }
 
-/** The failure of a roll that does not throw: a `DiceError` of the formula is a `Failure`, and anything else, what `rollDice` threw included, is a mistake of the program. */
+/** The failure of a roll that does not throw: a `DiceError` of the formula is a `Failure`, and anything else, a `DiceError` that the program threw included, is a mistake of the program (Safeguard S14, docs/safeguards.md). */
 function failureOf(e: unknown, input: RollInput): Failure {
-  if (e instanceof DiceError && !input.threw) return { ok: false, error: e.detail, notation: input.settings.notation };
+  if (e instanceof DiceError && !isFromProgram(e)) return { ok: false, error: e.detail, notation: input.settings.notation };
   throw e;
 }
 
@@ -272,10 +276,8 @@ export class DiceEngine {
     validateConfig(config);
     checkOptions(options);
     if (options?.mode === 'replace') return new DiceEngine(config);
-    const { config: below, settings } = stateOf(this);
-    const next = new DiceEngine();
-    states.set(next, { config: mergeConfig(below, config), settings: overlay(settings, config) });
-    return next;
+    // The engine is made from the config that it gives back, so the two never say different things.
+    return new DiceEngine(mergeConfig(stateOf(this).config, config));
   }
 
   /**
@@ -283,8 +285,10 @@ export class DiceEngine {
    *
    * @example
    * ```ts
-   * const result = createEngine().check('2d6+3 to hit');
-   * if (result.ok) result.end; // 5: the free text starts after `2d6+3`
+   * const engine = createEngine({ notation: rpgdiceroller });
+   * const result = engine.check('2d6+3 # to hit');
+   * result.ok; // → true
+   * if (result.ok) result.end; // → 5
    * ```
    */
   check(formula: string | readonly RollPart[], options?: RollOptions): CheckResult {
@@ -315,8 +319,8 @@ export class DiceEngine {
    *
    * @example
    * ```ts
-   * const engine = createEngine({ random: random.seeded(7) });
-   * engine.roll('2d6+3').text; // such as "2d6+3 = [4, 2]+3 = 9"
+   * const engine = createEngine({ notation: rpgdiceroller, random: random.seeded(7) });
+   * engine.roll('2d6+3').text; // → '2d6+3 = [6, 3]+3 = 12'
    * ```
    */
   roll(formula: string | readonly RollPart[], options?: RollOptions): Outcome {
@@ -329,7 +333,7 @@ export class DiceEngine {
    *
    * @example
    * ```ts
-   * createEngine().rollTotal('2d6+3'); // a number from 5 to 15
+   * createEngine({ notation: rpgdiceroller }).rollTotal('2d6+3'); // a number from 5 to 15
    * ```
    */
   rollTotal(formula: string | readonly RollPart[], options?: RollOptions): number {
@@ -343,12 +347,12 @@ export class DiceEngine {
 
   /**
    * Rolls `formula` and gives the `Outcome`, or the `Failure` when the formula cannot be read or rolled. It throws only
-   * for a mistake of the program (a callback that throws, a bad option).
+   * for a mistake of the program (a callback that throws, with a `DiceError` too, or a bad option).
    *
    * @example
    * ```ts
-   * const result = createEngine().tryRoll('2d6+');
-   * if (!result.ok) result.error.code; // 'endsEarly'
+   * const result = createEngine({ notation: rpgdiceroller }).tryRoll('2d6+');
+   * if (!result.ok) result.error.code; // → 'endsEarly'
    * ```
    */
   tryRoll(formula: string | readonly RollPart[], options?: RollOptions): TryRollResult {
@@ -375,7 +379,11 @@ export class DiceEngine {
    *
    * @example
    * ```ts
+   * import { myNotation } from './my-notation.ts'; // a notation with tables
+   * 
+   * const engine = createEngine({ notation: myNotation, table: async () => ({ pick: () => ({ text: '1d8' }) }) });
    * const outcome = await engine.rollAsync('1d6+[[Weapons#Damage]]', { signal: AbortSignal.timeout(5000) });
+   * outcome.dice.length; // → 2
    * ```
    */
   async rollAsync(formula: string | readonly RollPart[], options?: AsyncRollOptions): Promise<Outcome> {
@@ -389,8 +397,11 @@ export class DiceEngine {
    *
    * @example
    * ```ts
+   * import { myNotation } from './my-notation.ts'; // a notation with tables
+   * 
+   * const engine = createEngine({ notation: myNotation, table: async () => undefined });
    * const result = await engine.tryRollAsync('[[Weapons#Damage]]');
-   * if (!result.ok) result.error.code; // such as 'tableNotLoaded'
+   * if (!result.ok) result.error.code; // → 'tableNotLoaded'
    * ```
    */
   async tryRollAsync(formula: string | readonly RollPart[], options?: AsyncRollOptions): Promise<TryRollResult> {
@@ -415,15 +426,22 @@ export class DiceEngine {
    *
    * @example
    * ```ts
-   * const engine = createEngine();
-   * const parts = engine.edit(engine.roll('3d6+5'));
+   * const engine = createEngine({ notation: rpgdiceroller });
+   * const first = engine.roll('3d6+5');
+   * const parts = engine.edit(first);
    * parts[1].text = '7';
-   * engine.roll(parts).total; // the same dice, and two more
+   * engine.roll(parts).total === first.total! + 2; // → true
    * ```
    */
   edit(outcome: Outcome): RollPart[] {
     const { settings } = stateOf(this);
-    return partsOf(outcome, settings.notations, ({ formula, notation }) => readOrThrow(formula, { ...settings, notation }), readersOf(settings).read);
+    return partsOf(
+      outcome,
+      settings.notations,
+      ({ formula, notation }) => readOrThrow(formula, { ...settings, notation }),
+      readersOf(settings).read,
+      (parts, notation) => readParts(parts, { ...settings, notation }, true),
+    );
   }
 
   /**
@@ -436,10 +454,10 @@ export class DiceEngine {
    *
    * @example
    * ```ts
-   * const engine = createEngine();
+   * const engine = createEngine({ notation: rpgdiceroller });
    * const parts = engine.edit(engine.roll('3d6+5'));
    * parts[0].text = '4d6';
-   * engine.preview(parts)[0].dice.map((die) => die.state); // ['kept', 'kept', 'kept', 'new']
+   * engine.preview(parts)[0].dice.map((die) => die.state); // → ['kept', 'kept', 'kept', 'new']
    * ```
    */
   preview(parts: readonly RollPart[], options?: RollOptions): PartPreview[] {
@@ -456,9 +474,10 @@ export class DiceEngine {
  *
  * @example
  * ```ts
- * const engine = createEngine({ notation: 'obsidiandiceroller', random: random.seeded(42) });
- * engine.roll('3d6').total;
+ * const engine = createEngine({ notation: rpgdiceroller, random: random.seeded(42) });
+ * engine.roll('3d6').total; // → 9
  * const { roll } = engine; // the methods work on their own
+ * roll('1d1').total; // → 1
  * ```
  * @category Configuration
  */
@@ -475,8 +494,8 @@ let current = /* @__PURE__ */ new DiceEngine();
  *
  * @example
  * ```ts
- * const before = configure({ random: random.seeded(1) });
- * roll('1d20').total; // the same every time the program starts
+ * const before = configure({ notation: rpgdiceroller, random: random.seeded(1) });
+ * roll('1d20').total; // → 18
  * configure(before, { mode: 'replace' }); // put the old config back
  * ```
  * @category Configuration
@@ -494,7 +513,7 @@ export function configure(config: DiceConfig, options?: MergeOptions): Readonly<
  * @example
  * ```ts
  * configure({ average: true });
- * getConfig().average; // true
+ * getConfig().average; // → true
  * ```
  * @category Configuration
  */
@@ -507,6 +526,7 @@ export function getConfig(): Readonly<DiceConfig> {
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * roll('2d6+3').text; // such as "2d6+3 = [4, 2]+3 = 9"
  * ```
  * @category Rolling
@@ -521,6 +541,7 @@ export function roll(formula: string | readonly RollPart[], options?: RollOption
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * rollTotal('2d6+3'); // a number from 5 to 15
  * ```
  * @category Rolling
@@ -534,8 +555,9 @@ export function rollTotal(formula: string | readonly RollPart[], options?: RollO
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * const result = tryRoll('2d6+');
- * if (!result.ok) result.error.code; // 'endsEarly'
+ * if (!result.ok) result.error.code; // → 'endsEarly'
  * ```
  * @category Rolling
  */
@@ -549,7 +571,11 @@ export function tryRoll(formula: string | readonly RollPart[], options?: RollOpt
  *
  * @example
  * ```ts
+ * import { myNotation } from './my-notation.ts'; // a notation with tables
+ * 
+ * configure({ notation: myNotation, table: async () => ({ pick: () => ({ text: '1d8' }) }) });
  * const outcome = await rollAsync('1d6+[[Weapons#Damage]]', { signal: AbortSignal.timeout(5000) });
+ * outcome.dice.length; // → 2
  * ```
  * @category Rolling
  */
@@ -562,8 +588,11 @@ export function rollAsync(formula: string | readonly RollPart[], options?: Async
  *
  * @example
  * ```ts
+ * import { myNotation } from './my-notation.ts'; // a notation with tables
+ * 
+ * configure({ notation: myNotation, table: async () => undefined });
  * const result = await tryRollAsync('[[Weapons#Damage]]');
- * if (!result.ok) result.error.code; // such as 'tableNotLoaded'
+ * if (!result.ok) result.error.code; // → 'tableNotLoaded'
  * ```
  * @category Rolling
  */
@@ -572,13 +601,15 @@ export function tryRollAsync(formula: string | readonly RollPart[], options?: As
 }
 
 /**
- * Validates `formula` with the global config, without rolling it.
+ * Validates `formula` with the global config, without rolling it. What it gives is always an object, so look at `ok`:
+ * `if (check(formula))` is always true.
  *
  * @example
  * ```ts
- * check('2d6+3').ok; // true
+ * configure({ notation: rpgdiceroller });
+ * check('2d6+3').ok; // → true
  * const bad = check('2d6+');
- * if (!bad.ok) bad.error.code; // 'endsEarly'
+ * if (!bad.ok) bad.error.code; // → 'endsEarly'
  * ```
  * @category Rolling
  */
@@ -591,6 +622,7 @@ export function check(formula: string | readonly RollPart[], options?: RollOptio
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * const parts = edit(roll('3d6+5'));
  * parts[1].text = '7';
  * parts.push({ text: '1d4' });
@@ -607,9 +639,10 @@ export function edit(outcome: Outcome): RollPart[] {
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * const parts = edit(roll('3d6+5'));
  * parts[0].text = '2d6';
- * preview(parts)[0].dice.map((die) => die.state); // ['kept', 'kept', 'discarded']
+ * preview(parts)[0].dice.map((die) => die.state); // → ['kept', 'kept', 'discarded']
  * ```
  * @category Editing
  */

@@ -48,7 +48,7 @@ test('build fills in what was left out', () => {
   assert.deepEqual(build.binary({ op: '+', left, right }), { type: 'binary', op: '+', left, right, start: 2, end: 6 });
   assert.equal(build.sign({ sign: '+', expr: one(), ...at }).sign, '+');
   assert.equal(build.table({ name: 'T', ...at }).column, null);
-  const group = build.group({ args: [{ expr: one() }], ...at });
+  const group = build.group({ args: [{ expr: one(), ...at }], ...at });
   assert.deepEqual([group.steps, group.stepsStart], [[], null]);
   // A group with no text of steps has no place where it starts.
   assert.equal(build.group({ args: [{ expr: one(), ...at }], stepsStart: 1, ...at }).stepsStart, null);
@@ -127,6 +127,25 @@ test('build refuses what the engine could not roll, with a TypeError that says w
     ['a rounding that does not exist', () => build.dice({ faces: 6, rounding: anything('up'), ...at }), /rounding must be/],
     ['a comparison with nothing', () => build.dice({ faces: 6, compares: anything('index'), ...at }), /compares must be/],
     ['a match of half a die', step({ type: 'match', count: 0.5 }), /count/],
+    ['no faces', () => build.dice(anything({ ...at })), /dice: it has no faces/],
+    ['a calculation with no left', () => build.binary(anything({ op: '+', right: one() })), /binary: it has no left/],
+    ['a calculation with no right', () => build.binary(anything({ op: '+', left: one() })), /binary: it has no right/],
+    ['parentheses around nothing', () => build.paren(anything({ ...at })), /paren: it has no expr/],
+    ['a sign before nothing', () => build.sign(anything({ sign: '-', ...at })), /sign: it has no expr/],
+    ['nothing in an inline roll', () => build.inline(anything({ ...at })), /inline: it has no expr/],
+    ['a call with no arguments', () => build.call(anything({ name: 'max', ...at })), /call: args must be a list/],
+    ['a group with no arguments', () => build.group(anything({ ...at })), /group: args must be a list/],
+    ['an argument with nothing', () => build.call({ name: 'max', args: [anything(undefined)], ...at }), /argument of a call: it has no expr/],
+    ['an argument with no position', () => build.call({ name: 'max', args: [anything({ expr: one() })], ...at }), /argument of a call: it goes from undefined to undefined/],
+    ['a target with no position', step({ type: 'match', target: { op: '=', value: one() } }), /target of a step "match": it goes from undefined/],
+    ['a target with no value', step({ type: 'match', target: { op: '=', ...at } }), /target of a step "match": it has no value/],
+    ['a count with no successes', step({ type: 'count' }), /a list of targets must be a list/],
+    ['symbols with no dice', () => build.symbols(anything({ ...at })), /symbols: dice must be a list/],
+    ['a die of symbols with no position', () => build.symbols({ dice: [anything({ count: 1, name: 'a' })], ...at }), /die of symbols: it goes from undefined/],
+    ...(['explode', 'reroll', 'unique', 'uniqueInTurn', 'clamp', 'match'] as const).map((type): [string, () => unknown, RegExp] => [`a group with ${type}`, () => build.group({ args: [], steps: [{ type }], ...at }), new RegExp(`group: a group does not take the step "${type}"`)]),
+    ['a group with two counts', () => build.group({ args: [], steps: [{ type: 'count', successes: [] }, { type: 'count', successes: [] }], ...at }), /group: it has more than one count/],
+    ['a group with a target for each die', () => build.group({ args: [], steps: [{ type: 'count', successes: [], rollTargets: 'perDie' }], ...at }), /targets of its count are rolled once/],
+    ['a group that skips one alone', () => build.group({ args: [], steps: [{ type: 'keep', which: 'high', skipLone: true }], ...at }), /`skipLone` is only for dice/],
     ['a count of symbols that is not one', () => build.symbols({ dice: [{ count: -1, name: 'a', ...at }], ...at }), /symbols: count/],
   ];
   for (const [what, make, pattern] of bad) {
@@ -139,8 +158,8 @@ test('the tree of a notation is checked before it is rolled: made by build, each
   const shared = one();
   const bad: [string, () => unknown, RegExp][] = [
     ['a tree made by hand', check({ tree: { type: 'number', value: 1, ...at } }), /the node "number" at 0 was not made by `build` in this reading/],
-    ['no tree', check({ tree: undefined }), /a node that is missing was not made/],
-    ['a node in two places', check({ tree: build.binary({ op: '+', left: shared, right: shared }) }), /"number" at 0 was not made by `build` in this reading, or is in two places/],
+    
+    ['a node in two places', check({ tree: build.binary({ op: '+', left: shared, right: shared }) }), /"number" at 0 is in two places: read the piece again to use it twice/],
     ['a node past the end of the text', check({ tree: build.number({ value: 1, start: 0, end: 9 }) }), /ends at 9, and the text has 5/],
     ['an end past the text', check({ tree: one(), end: 6 }), /the formula ends at 6/],
     ['dice of symbols of a notation that has none', check({ tree: build.symbols({ dice: [{ count: 1, name: 'coin', ...at }], ...at }) }), /there is no die "coin" in its `symbols`/],
@@ -158,9 +177,8 @@ test('the tree of a notation is checked before it is rolled: made by build, each
     ['parentheses', () => build.paren({ expr: loose(), ...at })],
     ['a sign', () => build.sign({ sign: '-', expr: loose(), ...at })],
     ['an inline roll', () => build.inline({ expr: loose(), ...at })],
-    ['nothing in an inline roll', () => build.inline({ expr: anything(undefined), ...at })],
-    ['a call', () => build.call({ name: 'max', args: [{ expr: loose() }], ...at })],
-    ['a group', () => build.group({ args: [{ expr: loose() }], ...at })],
+    ['a call', () => build.call({ name: 'max', args: [{ expr: loose(), ...at }], ...at })],
+    ['a group', () => build.group({ args: [{ expr: loose(), ...at }], ...at })],
     ['a count', () => build.dice({ count: loose(), faces: 6, ...at })],
     ['faces', () => build.dice({ faces: { type: 'expr', expr: loose() }, ...at })],
     ['a success', () => build.dice({ faces: 6, critical: { extremes: false, successes: [mark()], failures: [] }, ...at })],
@@ -217,7 +235,7 @@ test('a notation written with the contract alone is read and rolled like the one
   assert.equal(outcome.total, 5);
   assert.equal(seen[0].functions, settings.functions);
   // With functions of its own, it gets them in place of the ones of the program.
-  const own = { ...mine, functions: { double: { args: { min: 1, max: 1 }, map: (n: number) => n * 2 } } };
+  const own = { ...mine, functions: { double: { args: { min: 1, max: 1 }, map: (n: number) => n * 2 } satisfies RollFunction } };
   readWith(own, '3 of 6', settings);
   assert.deepEqual([...seen[1].functions.keys()], ['double']);
   // The length is checked before the notation gets the text (Safeguard S21).

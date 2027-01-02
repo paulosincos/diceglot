@@ -36,6 +36,9 @@ export class DiceError extends Error {
   }
 }
 
+/** Is it a `DiceError` of another copy of the package? The engine takes only the ones of its own. */
+export const isOfAnotherCopy = (e: unknown): boolean => e instanceof Error && !(e instanceof DiceError) && e.name === 'DiceError' && isMessage((e as Partial<DiceError>).detail);
+
 /** Did the stack of JavaScript overflow? V8 says "Maximum call stack size exceeded", and Firefox "too much recursion". */
 export function isStackOverflow(e: unknown): boolean {
   return e instanceof RangeError && /call stack|too much recursion/i.test(e.message);

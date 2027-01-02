@@ -24,7 +24,7 @@ export type ReadOptions = Pick<DiceConfig, 'functions' | 'modifiers' | 'limits'>
  *
  * @example
  * ```ts
- * rpgdiceroller.read('2d6', readContext()).tree.type; // 'dice'
+ * rpgdiceroller.read('2d6', readContext()).tree.type; // → 'dice'
  * ```
  * @category Notations
  */

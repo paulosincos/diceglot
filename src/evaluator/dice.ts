@@ -19,7 +19,7 @@ import { addId, giveThrow } from './thrown.ts';
 import { deeper, diceTrace, IN_LIST, newSide, NOT_IN_TREE, refsOf } from './trace.ts';
 import type { Side } from './trace.ts';
 import type { Cond, DiceContext, DiceState, Die, Evaluated, Run, Scope, Unit } from './types.ts';
-import { matches, numberOf, numberValue, rollTargets, rolledTarget, spendSteps } from './values.ts';
+import { matches, numberOf, numberValue, rollTargets, rolledTarget, some, spendSteps } from './values.ts';
 
 /** The conditions of the draw, rolled before the dice. */
 interface Drawing {
@@ -43,7 +43,7 @@ type FaceOf = (natural: number) => number;
 // Safeguard S1 (docs/safeguards.md): every die drawn counts toward the dice of a roll (10 000 by default).
 const tooMany = (run: Run): DiceError => new DiceError(message('tooManyDice', { max: run.limits.dice }));
 
-/** One more draw: it counts toward the limit of dice, and it is one step of work (Safeguard S19, docs/safeguards.md). */
+/** One more die, or one more draw of a die: it counts toward the limit of dice, and it is one step of work (Safeguard S19, docs/safeguards.md). */
 function spend(run: Run): void {
   if (++run.rolled > run.limits.dice) throw tooMany(run);
   spendSteps(run);
@@ -135,9 +135,10 @@ function contextOf(node: DiceNode, scope: Scope, quantity: number, min: number, 
 }
 
 /** The errors of the quantity, before any die is drawn. */
-function checkLimits(node: DiceNode, run: Run, quantity: number, max: number): void {
+function checkLimits(node: DiceNode, run: Run, quantity: number, min: number, max: number): void {
   const rounds = node.rounding === 'round';
-  if (rounds && quantity > 0 && node.faces.type === 'expr' && max < 1) throw new DiceError(message('noFaces'));
+  // No dice with no faces, as in `0d0`, is 0.
+  if (quantity > 0 && max < min) throw new DiceError(message('noFaces'));
   if (rounds ? run.rolled + quantity > run.limits.dice : quantity > run.limits.dice) throw tooMany(run);
 }
 
@@ -155,13 +156,17 @@ function drawDigits(ctx: DiceContext, digits: readonly number[], quantity: numbe
   const { run } = ctx.scope;
   const throws = throwsOf(ctx.scope, ctx.node, quantity);
   const dice: Die[] = [];
+  // Nothing is drawn for a 0. Safeguards S1 and S19 (docs/safeguards.md): a die with no other digit still counts.
+  const undrawn = digits.every((sides) => sides === 0);
   /** Adds one die, and gives how it is shown. */
   const throwOne = (): string => {
     if (ctx.average) {
+      spendSteps(run);
       const value = averageOfDigits(digits);
       dice.push(ctx.newDie(null, value));
       return formatNumber(value);
     }
+    if (undrawn) spend(run);
     const thrownIds: (number | null)[] = [];
     const drawn = digits.map((sides) => {
       if (sides === 0) return 0;
@@ -197,8 +202,6 @@ function drawStunt(ctx: DiceContext): Drawn {
   if (doubles) ctx.scope.run.notes.push(message('stuntPoints', { points: v[2] }));
   return { dice, shownText: `[${v[0]}, ${v[1]}], ${v[2]}${doubles ? 'S' : ''}` };
 }
-
-const some = (conds: readonly Cond[], value: number): boolean => conds.some((cond) => matches(cond, value));
 
 /**
  * What a face of a die asks for: one more throw because it explodes, the die thrown again, or nothing. A number of times
@@ -312,6 +315,8 @@ function drawPlain(ctx: DiceContext, drawing: Drawing, quantity: number): Drawn 
   for (let i = 0; i < quantity; i++) {
     if (ctx.average) {
       if (rules.countsSavedFormulas) run.rolled++;
+      // Safeguard S19 (docs/safeguards.md): nothing is drawn, and the die is made all the same.
+      spendSteps(run);
       dice.push(ctx.newDie(null, faces.type === 'list' ? faces.values.reduce((a, b) => a + b, 0) / faces.values.length : (min + max) / 2));
     } else if (explode?.merge) {
       dice.push(drawMerged(ctx, nextTest(drawing, face), explode.penetrate));
@@ -349,11 +354,11 @@ export function rollDice(node: DiceNode, scope: Scope, level: number, traced: bo
   const { quantity, negative } = quantityOf(node, scope, level, side);
   const { min, max } = rangeOf(node.faces, scope, level, side);
   const drawing = drawingOf(node, scope, min, max, level, side);
-  checkLimits(node, run, quantity, max);
+  checkLimits(node, run, quantity, min, max);
   const ctx = contextOf(node, scope, quantity, min, max, level, side);
 
   const { dice, shownText } = drawDice(ctx, drawing, quantity);
-  const state: DiceState = { dice, shown: null, score: null, match: null, late: null };
+  const state: DiceState = { dice, shown: null, score: null, match: null, late: null, clamp: null };
   applySteps(ctx, state);
   if (!run.average) markCritical(node, state.dice, drawing);
   if (state.score !== null || state.match?.gives === 'matches') for (const die of state.dice) die.counted = true;

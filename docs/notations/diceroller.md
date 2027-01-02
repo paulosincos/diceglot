@@ -11,15 +11,18 @@ You do not need to program to read the first part of this page. The part about [
 | `2d6+3` | rolls two 6-sided dice and adds 3 | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=MmQ2KzM&n=obsidiandiceroller) |
 | `4d6kh3` | rolls four d6 and keeps the three highest | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=NGQ2a2gz&n=obsidiandiceroller) |
 | `3d6!` | the highest face gives one more die | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=M2Q2IQ&n=obsidiandiceroller) |
-| `3d6r1` | rerolls a 1 | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=M2Q2cjE&n=obsidiandiceroller) |
+| `3d6r` | rerolls a 1, once | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=M2Q2cg&n=obsidiandiceroller) |
+| `3d6r=2` | rerolls a 2; `3d6r<3` rerolls a 1 and a 2 | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=M2Q2cj0y&n=obsidiandiceroller) |
 | `5d6>4` | counts the dice that show more than 4 | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=NWQ2PjQ&n=obsidiandiceroller) |
 | `4dF` | four Fate dice | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=NGRG&n=obsidiandiceroller) |
 | `d6`, `3d` | the count or the faces can be left out: one die, or 100 faces by default | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=M2Q&n=obsidiandiceroller) |
+| `1dS` | the three d6 of the AGE games: see [the Stunt dice](#the-stunt-dice) | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=MWRT&n=obsidiandiceroller) |
 | `1d66%` | a "digit die": one d6 for the tens and one for the units, from 11 to 66 | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=MWQ2NiU&n=obsidiandiceroller) |
 
 ## What this notation does
 
 - **Count and faces left out:** `d6` is one die and `3d` has 100 faces. A program can change them with `notation: obsidiandiceroller.with({ count, faces })`, each a whole number from 1 to 1 000 000 000; anything else throws a `RangeError`, and nothing means 1 die and 100 faces. `%` is always 100, `F` alone uses `count`, and they also count in the target (`3d6>1d`) and in a saved formula.
+- **Spaces are ignored in any place, between two numbers too:** `1d20 5` is `1d205`, one die of 205 faces. If you forgot a `+`, no error says so.
 - **`{` and `}` are ignored** in any place, and they are not a group. The breakdown has the dice in the place of the whole term, from its first character to its last modifier, so a `}` before a modifier leaves with it: `{4d6}kh3` shows `{[3, 5, 1d, 6]`. It is so in the recorded results, which do not change ([S11](../safeguards.md)).
 - **A lone `F`** is `1dF`, when no letter, digit or `_` follows it. `Foo` and `F1` are names.
 - **A rolled target** (`5d6>1d6`) is drawn again for each die that is checked, from left to right, with all the conditions in the written order. In `!` and `r`, it is drawn at each check. With the count written, the target can leave out the faces (`3d6>1d`, with 100 faces) or choose them (`3d6>1d[1,3]`). A target that is a number draws nothing.
@@ -31,7 +34,10 @@ You do not need to program to read the first part of this page. The part about [
 - **The Fate die** accepts modifiers with a letter: `4dFkh2`, `4dFr`, `4dFs`, `4dFu`, `4dFdl1`. Without a count, `dF` followed by a letter is a name.
 - **A tie when keeping or dropping:** among equal dice, the first written one always stays. `2d20kh1` and `2d20dl1` with 7 and 7 give `[7, 7d]`.
 - **A result that is not finite** (`2^1024`, `(-8)^(1/3)`) is `notFinite`.
-- **Highlight:** it only counts if all the dice that count are critical, and one is not enough.
+- **The number after `!`, `!!`, `r` is how many times, and not a face:** `r1` is `r`, one reroll, and `3d6r2` rerolls each 1 up to twice. Which faces they act on comes as a comparison: `3d6r=2`, `3d6r<3`, `3d6!>=5`. Without one, `r` acts on the lowest face, and the explosions on the highest.
+- **A calculated count:** a fraction is cut, so `(5/2)d6` rolls two dice. Below zero, the dice are subtracted: `(1-3)d6` with 4 and 4 is -8. Zero rolls nothing.
+- **A condition cannot have a negative number.** `=-` is an operator, which takes one away for each die that meets it: `4dF=-1` takes one away for each 1, and does not count the -1. `4dF>=-1` is an error.
+- **Highlight:** it only counts if all the dice that count are critical, and one is not enough. The dice of a count (`2d6>5`), Fate dice, digit dice, Stunt dice and dice of one face have no part in it. The dice of a saved formula do not count, and a formula that is only its name has no highlight.
 
 Calculations here use `+`, `-`, `*`, `/` and `^` for the power (`2^3` is 8), and have no remainder.
 
@@ -51,6 +57,10 @@ import { obsidiandiceroller, rollTotal } from 'diceglot';
 rollTotal('1d66', { notation: obsidiandiceroller, average: true }); // → 33.5
 rollTotal('1d66%', { notation: obsidiandiceroller, average: true }); // → 38.5
 ```
+
+### The Stunt dice
+
+`1dS` (or `dS`) rolls three d6 and adds them. The last one is the Stunt die. When two of the three show the same face, the face of the Stunt die is how many Stunt Points there are, and a note says it. The Stunt die shows with an `S`: `[4, 4], 2S = 10` has 2 Stunt Points. The number before `dS` can only be 1, and it takes no modifiers and no conditions.
 
 ## The parity rule
 
@@ -89,6 +99,7 @@ Also different, with no test of their own:
 - A modifier or a condition on `1d66%` or `1dS` is an error here (`1d66%kh1` gives `modifiersRegular`, and `1dSkh1` gives `unknownModifier`). In Dice Roller they are ignored, and also after a number (`5>3`) or after a parenthesis with a calculation.
 - An explosion with a rolled target (`1d6!>1d6`) draws the target at each check. In Dice Roller, the target is checked twice.
 - `u` after `!`, with more dice than faces: here no die is replaced, because there are not different values for all of them. The rule of Dice Roller to give up is another.
+- **An average ignores the conditions**, as in Dice Roller: `5d6>4` gives 17.5, the sum of five dice, and not how many are over 4. The count of the dice is cut: `(1d4)d6` has 2 dice, and not 2.5.
 - `4d6kh3` with `average` uses the `kh3` (10.5 with three dice). In Dice Roller, the average ignores the `kh3`. `1dS` and `1d66%` with `average` give the average (10.5 and 38.5), and in Dice Roller they roll.
 - The highlight: here it comes from the dice that count, and in Dice Roller the total is compared with the maximum and the minimum of the formula.
 

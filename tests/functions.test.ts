@@ -211,6 +211,104 @@ test('an exception becomes functionFailed, and a DiceError is not wrapped', () =
   assert.throws(() => roll('text()', broken), { message: 'text: plain text' });
 });
 
+test('an exception of the calculation of a function becomes functionFailed, in every place where it runs', () => {
+  const level = withFunctions({
+    level: {
+      args: { min: 1, max: 1 },
+      map: (value) => {
+        if (value > 3) throw new Error('no such level');
+        return value;
+      },
+    },
+    picky: {
+      args: { min: 1, max: 1 },
+      map: () => {
+        throw new DiceError(message('divZero'));
+      },
+    },
+  });
+  const failed = { message: 'level: no such level' };
+  for (const formula of ['level(4)', '1+level(2+3)', 'repeat(2, level(4))', 'level(level(4))']) assert.throws(() => roll(formula, level), failed, formula);
+  // 6-5 is a level. The group takes the 5 away, and the calculation runs again on the 6 that is left.
+  const dice = { random: script(faces(6, 6, 5)) };
+  assert.throws(() => roll('{level(1d6-1d6)}dl1', level, dice), failed);
+  assert.deepEqual(roll('level(3)', level).value, number(3));
+  // An error with a code of its own keeps it.
+  assert.throws(() => roll('picky(1)', level), { message: english('divZero') });
+});
+
+test('an exception that cannot be turned into text is a failure too, and so is a result that throws when it is read', () => {
+  const odd = (value: unknown): RollFunction => rolling(0, 0, () => value as never);
+  const broken = withFunctions({
+    bare: rolling(0, 0, () => {
+      throw Object.create(null);
+    }),
+    worded: rolling(0, 0, () => {
+      throw Object.assign(new Error('x'), { message: 7 });
+    }),
+    later: odd({
+      get then(): never {
+        throw new Error('not yet');
+      },
+    }),
+    items: odd({
+      get items(): never {
+        throw new Error('no items');
+      },
+    }),
+    mapped: {
+      args: { min: 1, max: 1 },
+      map: () => {
+        throw Object.create(null);
+      },
+    },
+  });
+  assert.throws(() => roll('bare()', broken), { message: 'bare: [object Object]' });
+  assert.throws(() => roll('worded()', broken), { message: 'worded: 7' });
+  assert.throws(() => roll('later()', broken), { message: 'later: not yet' });
+  assert.throws(() => roll('items()', broken), { message: 'items: no items' });
+  assert.throws(() => roll('mapped(1)', broken), { message: 'mapped: [object Object]' });
+});
+
+test('a calculation that gives something that is not a number is an invalid result', () => {
+  for (const given of [undefined, null, '3', {}, 3n]) {
+    assert.throws(() => roll('bad(1)', withFunctions({ bad: { args: { min: 1, max: 1 }, map: () => given as never } })), { message: english('functionResult', { name: 'bad' }) }, String(given));
+  }
+  // A number that is not finite keeps its own message.
+  for (const given of [NaN, Infinity]) assert.throws(() => roll('bad(1)', withFunctions({ bad: { args: { min: 1, max: 1 }, map: () => given } })), { message: english('notFinite') });
+});
+
+test('a function that changes a die it received gives an invalid result (Safeguard S59)', () => {
+  const changes = (change: Record<string, unknown>, own = false): ReadonlyMap<string, RollFunction> =>
+    withFunctions({
+      change: rolling(1, 1, ([arg], ctx) => {
+        const dice = own ? ctx.throwDice([6]) : arg.roll().items[0].dice;
+        Object.assign(dice[0], change);
+        return { items: [{ value: number(1), dice: [...dice] }] };
+      }),
+    });
+  for (const change of [{ value: 99 }, { kept: false }]) {
+    for (const own of [false, true]) assert.throws(() => roll('change(2d6)', changes(change, own)), { message: english('functionResult', { name: 'change' }) }, JSON.stringify({ change, own }));
+  }
+  assert.deepEqual(roll('change(2d6)', changes({})).value, number(1));
+});
+
+test('a text in the result of a function is as long as the breakdown may be, and no longer (Safeguard S20)', () => {
+  const item = { value: number(1), dice: [] };
+  const texts: [string, (text: string) => unknown][] = [
+    ['a text', (text) => ({ items: [{ value: { kind: 'text', text }, dice: [] }] })],
+    ['a symbol', (symbol) => ({ items: [{ value: { kind: 'tally', items: [{ symbol, count: 1 }] }, dice: [] }] })],
+    ['a label', (label) => ({ items: [{ ...item, label }] })],
+    ['a note', (note) => ({ items: [item], notes: [note] })],
+    ['a note with a code', (note) => ({ items: [item], notes: [textMessage(note)] })],
+  ];
+  for (const [what, result] of texts) {
+    const given = (length: number): ReadonlyMap<string, RollFunction> => withFunctions({ long: rolling(0, 0, () => result('x'.repeat(length)) as never) });
+    assert.doesNotThrow(() => roll('long()', given(50), { limits: { output: 50 } }), what);
+    assert.throws(() => roll('long()', given(51), { limits: { output: 50 } }), { message: english('tooMuchOutput', { max: 50 }) }, what);
+  }
+});
+
 test('a Promise becomes functionResult, and a rejection is not left unhandled', async () => {
   const unhandled: unknown[] = [];
   const listener = (reason: unknown) => unhandled.push(reason);
@@ -219,9 +317,11 @@ test('a Promise becomes functionResult, and a rejection is not left unhandled', 
     const later = withFunctions({
       later: rolling(0, 0, () => Promise.resolve(3) as never),
       doomed: rolling(0, 0, () => Promise.reject(new Error('late failure')) as never),
+      mapped: { args: { min: 1, max: 1 }, map: () => Promise.reject(new Error('late failure')) as never },
     });
     assert.throws(() => roll('later()', later), { message: english('functionResult', { name: 'later' }) });
     assert.throws(() => roll('doomed()', later), { message: english('functionResult', { name: 'doomed' }) });
+    assert.throws(() => roll('mapped(1d6)', later), { message: english('functionResult', { name: 'mapped' }) });
     await new Promise((done) => setTimeout(done, 20));
     assert.deepEqual(unhandled, []);
   } finally {
@@ -258,7 +358,8 @@ test('an invalid return becomes functionResult', () => {
     ['a note that is not text', { items: [item], notes: [1] }],
   ];
   for (const [what, value] of invalid) {
-    assert.throws(() => roll('bad()', returns(value)), { message: 'The function bad returned an invalid result.' }, what);
+    const wrong = what === '101 items' ? 'That is more than 100 results.' : 'The function bad returned an invalid result.';
+    assert.throws(() => roll('bad()', returns(value)), { message: wrong }, what);
   }
   assert.deepEqual(roll('bad()', returns({ items: [item] })).value, number(1));
 });
@@ -358,8 +459,8 @@ test('a function with the same name as a saved formula lives with it', () => {
 });
 
 test('a function inside a saved formula reads the text of that formula', () => {
-  const resolve = resolver({ tiros: 'repeat(2, 1d6) + 1' });
-  const { value, breakdown } = rollFormula('tiros', { resolve, random: script(faces(6, 4, 2)) });
+  const resolve = resolver({ shots: 'repeat(2, 1d6) + 1' });
+  const { value, breakdown } = rollFormula('shots', { resolve, random: script(faces(6, 4, 2)) });
   assert.deepEqual(listOf(value), [number(5), number(3)]);
   assert.equal(breakdown, 'repeat(2, [4]; [2]) + 1');
 });

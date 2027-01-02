@@ -51,6 +51,8 @@ export interface MessageVars {
   unknownName: { name: string };
   /** A saved formula that uses itself, directly or through other saved formulas. */
   selfRef: { name: string };
+  /** Saved formulas inside saved formulas, more than `max` of them, and none uses itself. `name` is the first one that is too many. */
+  namesTooDeep: { name: string; max: number };
   /** A message inside another one: the saved formula that failed, and why. */
   savedFormula: { name: string; message: DiceMessage };
   /** The roll needs more dice than `max`. */
@@ -65,6 +67,8 @@ export interface MessageVars {
   missing: { close: string };
   /** A `d` with no faces after it, at `pos`. */
   missingFaces: { pos: number };
+  /** A character at `pos` that the notation does not know, such as `×`, in a formula that it reads with `instead` in its place. */
+  useInstead: { char: string; pos: number; instead: string };
   /** A `^` where the notation writes `**` for a power, at `pos`. */
   usePower: { pos: number };
   /** A modifier that repeats or conflicts with another one, at `pos`. */
@@ -119,6 +123,8 @@ export interface MessageVars {
   functionResult: { name: string };
   /** A modifier used on a group, where it only works on dice. */
   modifierGroup: { name: string };
+  /** A modifier that exists, and that does not work on these dice, such as `cs` on a Fate die. `dice` is the dice as they are written, and `pos` counts from 1. */
+  modifierDice: { name: string; pos: number; dice: string };
   /** A modifier after a calculation in parentheses, where it works only on dice and on sets, as in `(1d8 + 2)kh1`. `pos` counts from 1. */
   afterCalculation: { name: string; pos: number };
   /** A modifier that takes only a number got something else. `text` is what is written, `name` is the modifier, and `pos` counts from 1. */
@@ -154,7 +160,11 @@ export interface MessageVars {
   // Safeguard S70 (docs/safeguards.md): only for a text of the program. An error of a notation or of the engine has a code of its own.
   /** Free text, from a function or modifier that fails with a string, or from the program. */
   text: { text: string };
-  /** The notes of a roll are messages too. */
+  /** The notes of a roll are messages too. This one is of a notation: `text` looks like a piece of the roll, and it is in the comment. */
+  notRolled: { text: string; pos: number };
+  /** A note: a condition that no face of the dice meets, such as the `x10` of `3d6x10` in a notation where it is an explosion. `text` is what is written, and `pos` counts from 1. */
+  neverMatches: { text: string; pos: number };
+  /** Stunt points. */
   stuntPoints: { points: number };
   /** The note of a roll that fails critically. */
   criticalFailure: Record<string, never>;
@@ -204,6 +214,7 @@ const TEXTS: { [C in Exclude<MessageCode, `${string}/${string}`>]: string } = {
   divZero: 'A number cannot be divided by zero.',
   unknownName: '"{name}" is not a known name.',
   selfRef: '"{name}" is used inside itself.',
+  namesTooDeep: '"{name}" is inside too many other names: at most {max} can be one inside the other.',
   savedFormula: 'In the saved formula "{name}": {message}',
   tooManyDice: 'A roll has at most {max} dice.',
   tooManyNames: 'That uses saved formulas more than {max} times.',
@@ -211,6 +222,7 @@ const TEXTS: { [C in Exclude<MessageCode, `${string}/${string}`>]: string } = {
   faceTooLarge: 'A face is over the largest number allowed.',
   missing: 'Missing "{close}".',
   missingFaces: 'The die at position {pos} needs its faces, such as d6.',
+  useInstead: '"{char}" does not fit at position {pos}. Write "{instead}" in its place.',
   usePower: 'Write ** for powers, not ^ (position {pos}).',
   repeatedModifier: '"{name}" at position {pos} repeats or conflicts with another modifier.',
   failureAlone: '"f" at position {pos} only works with a success target, such as 3d6>4f1.',
@@ -238,6 +250,7 @@ const TEXTS: { [C in Exclude<MessageCode, `${string}/${string}`>]: string } = {
   functionFailed: '{name}: {message}',
   functionResult: 'The function {name} returned an invalid result.',
   modifierGroup: '{name} only works on dice, not on a group.',
+  modifierDice: '"{name}" at position {pos} does not work on {dice}.',
   afterCalculation: '"{name}" at position {pos} is after a calculation. It works on dice and on sets: for a set of one, write a comma before the ")".',
   onlyNumber: '"{text}" at position {pos}: "{name}" takes only a number, such as {name}2.',
   neverEnds: '"{text}" at position {pos} would never end: there is always a highest and a lowest die. Use "{once}" to roll it again once.',
@@ -255,6 +268,8 @@ const TEXTS: { [C in Exclude<MessageCode, `${string}/${string}`>]: string } = {
   part: 'Part {index}: {message}',
   averageTable: 'The average is not available with a table.',
   text: '{text}',
+  notRolled: '"{text}" at position {pos} is in the comment, and it was not rolled.',
+  neverMatches: '"{text}" at position {pos} does nothing: these dice have no such face.',
   stuntPoints: '{points} Stunt Points',
   criticalFailure: 'Critical failure',
   criticalSuccess: 'Critical success',

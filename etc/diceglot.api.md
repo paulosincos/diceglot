@@ -553,10 +553,19 @@ export interface MessageVars {
     missingFaces: {
         pos: number;
     };
+    modifierDice: {
+        name: string;
+        pos: number;
+        dice: string;
+    };
     modifierGroup: {
         name: string;
     };
     modifiersRegular: Record<string, never>;
+    namesTooDeep: {
+        name: string;
+        max: number;
+    };
     needsDice: {
         name: string;
     };
@@ -564,6 +573,10 @@ export interface MessageVars {
         text: string;
         pos: number;
         once: string;
+    };
+    neverMatches: {
+        text: string;
+        pos: number;
     };
     noAverage: Record<string, never>;
     noFaces: Record<string, never>;
@@ -573,6 +586,10 @@ export interface MessageVars {
     notNumber: Record<string, never>;
     notParts: {
         name: string;
+    };
+    notRolled: {
+        text: string;
+        pos: number;
     };
     oneWildDie: {
         name: string;
@@ -674,6 +691,11 @@ export interface MessageVars {
         name: string;
     };
     unmatchedClose: Record<string, never>;
+    useInstead: {
+        char: string;
+        pos: number;
+        instead: string;
+    };
     usePower: {
         pos: number;
     };
@@ -691,9 +713,11 @@ export interface ModifierArg {
 
 // @public
 export interface ModifierDice {
+    readonly average: boolean;
     discard(piece: Piece): void;
     fail(message: string | DiceMessage): never;
     readonly kept: readonly Piece[];
+    mark(piece: Piece, as: 'success' | 'failure'): void;
     reroll(piece: Piece): void;
     score(points: (value: number) => number): void;
 }
@@ -714,10 +738,11 @@ export interface Notation {
     readonly hasSum?: boolean;
     readonly modifierNames?: readonly string[];
     readonly name: string;
-    read(text: string, context: ReadContext): Reading;
+    read(text: string, context: ReadContext): NotedReading;
     readonly rules?: NotationRules;
     readonly suggestsOthers?: boolean;
     readonly symbols?: NotationSymbols;
+    readonly takesFunctions?: boolean;
 }
 
 // @public
@@ -745,6 +770,15 @@ export interface NotationSymbols {
     readonly names?: Readonly<Record<SymbolId, string>>;
     readonly order?: readonly SymbolId[];
 }
+
+// @public
+export interface NotedReading extends Reading {
+    closed?: boolean;
+    notes?: readonly DiceMessage[];
+}
+
+// @public
+export function notesOfComment(text: string, end: number): DiceMessage[];
 
 // @public
 export const obsidiandiceroller: DiceRollerNotation;

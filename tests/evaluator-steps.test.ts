@@ -14,6 +14,7 @@ import { evaluateFormula } from '../src/evaluator/index.ts';
 import type { DiceConfig, DieRequest, Outcome } from './all.ts';
 import { readersOf, rulesOf } from '../src/readers.ts';
 import { rpgdiceroller } from '../src/rpgdiceroller/parser.ts';
+import { numbers } from './formulas.ts';
 import { faces, ranged, script, unnumbered } from './helpers.ts';
 
 const at = { start: 0, end: 0 };
@@ -142,7 +143,7 @@ test('keep and drop among all the dice pick the ones that are out too', () => {
   const alive = [pick('kh3'), pick('dl2')].map((step) => {
     const { among, ...rest } = step as Extract<Step, { type: 'keep' | 'drop' }>;
     assert.equal(among, 'all');
-    return rest;
+    return { ...rest, among: 'kept' as const };
   });
   assert.equal(roll(dice(4, 6, ...alive), faces(6, 1, 2, 3, 4)).total, 4);
 });
@@ -247,14 +248,14 @@ test('every function on one number', () => {
     ['round', 0, 0], ['sign', 0, 0], ['sin', 0, 0], ['sqrt', 16, 4], ['tan', 0, 0],
   ];
   for (const [name, x, expected] of cases) assert.equal(roll(call(name, num(x)), []).total, expected, `${name}(${x})`);
-  assert.deepEqual([...rulesOf(rpgdiceroller).functions.keys()].sort(), ['abs', 'ceil', 'cos', 'exp', 'floor', 'log', 'max', 'min', 'pow', 'round', 'sign', 'sin', 'sqrt', 'tan']);
+  assert.deepEqual([...(rulesOf(rpgdiceroller).functions?.keys() ?? [])].sort(), ['abs', 'ceil', 'cos', 'exp', 'floor', 'log', 'max', 'min', 'pow', 'round', 'sign', 'sin', 'sqrt', 'tan']);
   // The library gives 0 for the root of a negative number; here it is an error.
   fails(call('sqrt', num(-1)), [], 'notFinite');
   fails(call('log', num(0)), [], 'notFinite');
 });
 
 test('max, min and pow take two arguments', () => {
-  for (const name of ['max', 'min', 'pow']) assert.deepEqual(rulesOf(rpgdiceroller).functions.get(name)?.args, { min: 2, max: 2 });
+  for (const name of ['max', 'min', 'pow']) assert.deepEqual(rulesOf(rpgdiceroller).functions?.get(name)?.args, { min: 2, max: 2 });
   const max = roll(call('max', dice(2, 6), dice(1, 6)), faces(6, 1, 2, 6));
   assert.equal(max.total, 6);
   assert.deepEqual(kept(max), [false, false, true]);
@@ -274,9 +275,9 @@ test('max refuses what is not a number', () => {
   assert.throws(() => max.evaluate([arg(two), arg({ value: { kind: 'symbols' }, dice: [] })], ctx), (e) => e instanceof DiceError && e.detail.code === 'notNumber');
 });
 
-test('an average keeps and drops, and leaves the other steps out', () => {
+test('an average keeps, drops and clamps, and leaves the other steps out', () => {
   const average = { average: true } as DiceConfig;
-  assert.equal(roll(dice(4, 6, clamp(5, null)), [], average).total, 14);
+  assert.equal(roll(dice(4, 6, clamp(4, null)), [], average).total, 18);
   assert.equal(roll(dice(4, 6, explode(false, true), different(1000)), [], average).total, 14);
   assert.equal(roll(dice(4, 6, pick('kh3'), pick('dl2')), [], average).total, 7);
   fails(dice(4, 6, count([target('>', 3)])), [], 'noAverage', average);
@@ -292,16 +293,10 @@ const MIXED: [string, FormulaNode][] = [
   ['functions', call('max', dice(3, 6, different(1000)), call('pow', dice(1, 4, clamp(2, null)), num(2)))],
 ];
 
-/** A small generator with a seed, so a failure can be repeated. */
-function generator(seed: number): () => number {
-  let state = seed;
-  return () => (state = (state * 48271) % 2147483647) / 2147483647;
-}
-
 test('the draws of a roll give the same roll again', () => {
   for (const [name, node] of MIXED) {
     for (let seed = 1; seed <= 40; seed++) {
-      const first = roll(node, [], { random: generator(seed) });
+      const first = roll(node, [], { random: numbers(seed) });
       assert.deepEqual(roll(node, [...first.draws]), first, `${name}, seed ${seed}`);
     }
   }
@@ -311,7 +306,7 @@ test('dice from outside give the same as the engine with the same faces', () => 
   let asked = 0;
   for (const [name, node] of MIXED) {
     for (let seed = 1; seed <= 40; seed++) {
-      const next = generator(seed);
+      const next = numbers(seed);
       const rollDice = (wants: readonly DieRequest[]): number[] => {
         asked += wants.length;
         return wants.map(({ sides }) => 1 + Math.floor(next() * sides));

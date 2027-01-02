@@ -127,7 +127,10 @@ export interface DieTrace {
   natural: number;
   /** Every face drawn for this die, in order: a reroll, a `u` and every draw of a `!!` add one. Empty in an average. For a die of digits (`d66%` in the Dice Roller notation), just `[natural]`. */
   rolls: number[];
-  /** False when a group or a modifier took the die out of the total. */
+  /**
+   * False when a modifier, or a group around the die, took it out of the total. It is about the place where the die was rolled: a die
+   * inside an inline roll or in the argument of a function can be kept there, and not be in the total. The `trace` says the rest.
+   */
   kept: boolean;
   /** Mark `r`: it was rolled again. */
   rerolled: boolean;
@@ -294,7 +297,7 @@ export interface PartPreview {
   text: string;
   /** The dice of the part, in the order they are rolled, and after them the ones that fell for it and are discarded. */
   dice: PreviewDie[];
-  /** Does it have something new that is only known when it is rolled, such as a saved formula, a table, a calculated count, or how many times a function rolls? Then `dice` may not have every die, or may have more. */
+  /** Does it have something new that is only known when it is rolled, such as a saved formula, a table, a calculated count, or how many times a function rolls? It is also true when one call of a function rolls this part with others. Then `dice` may not have every die, or may have more. */
   unknown: boolean;
 }
 
@@ -613,4 +616,14 @@ export interface Settings {
   limits: Limits;
   detail: Detail;
   rollDice: RollDice | undefined;
+}
+
+/**
+ * Refuses what is not a function or a source. `undefined` and `null` are none, so `Math.random` is used.
+ * Safeguard S16 (docs/safeguards.md): it is a TypeError before the roll, even for `1+2`.
+ */
+export function checkSource(input: unknown, where: string): void {
+  if (input === undefined || input === null || typeof input === 'function') return;
+  if (typeof input === 'object' && typeof (input as { next?: unknown }).next === 'function') return;
+  throw new TypeError(`${where} must be a function that returns a number from 0 up to 1, or a source with a next() method (see the random namespace).`);
 }

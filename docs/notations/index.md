@@ -56,7 +56,7 @@ Every result has a highlight: `max` (green), `min` (red), `mixed` (blue) or none
 - **`cs` replaces the default critical,** and `cf` the default failure. In `1d20cs=10`, the 20 is not critical, but the 1 is still a failure.
 - **A Fate die** is only critical with `cs` or `cf`.
 - **With `!!`**, the sum counts: `1d6!!` with 6 and 5 is 11 and is not critical.
-- **Counts** also have a highlight, from their dice.
+- **Counts** also have a highlight, from their dice. In [Dice Roller](diceroller.md), they have none.
 - **The dice of an [inline roll](../guides/what-the-engine-does.md#inline-rolls)** used as a value count for the result around it.
 - **A function can set the highlight**, even "no highlight", as `wild` and `bonus` do. Then only the marks of the functions of that result count, and not the dice.
 
@@ -66,7 +66,11 @@ In a list, the whole result only has a highlight when all the items have the sam
 
 ### Average
 
-With the `average` option, every die is worth the average of its faces: `1d6` is 3.5. Explosion, reroll and `cs`/`cf` are ignored; keep, drop and functions work. A count of successes gives `noAverage`, and a table gives `averageTable`. There is no highlight and no critical failure. Where a whole number is needed, such as the count of the dice, the average is rounded.
+With the `average` option, every die is worth the average of its faces: `1d6` is 3.5. `min` and `max` change the faces first: `1d6min5` is 31/6, the average of 5, 5, 5, 5, 5 and 6. Explosion, reroll, unique and `cs`/`cf` are ignored. A count of successes gives `noAverage`, and a table gives `averageTable`. There is no highlight and no critical failure. Where a whole number is needed, such as the count of the dice, the average is rounded.
+
+**It is not always the average of many rolls.** Keep, drop and functions work with the average of each die. `2d20kh1` is 10.5, as one d20 is, and many rolls of it give about 13.8. `1d6!` is 3.5, and many rolls give 4.2.
+
+[Dice Roller](diceroller.md) is different in two things: it adds the dice of a count of successes, and it cuts the count of the dice and does not round it.
 
 ```ts
 import { configure, rpgdiceroller, rollTotal } from 'diceglot';
@@ -106,7 +110,7 @@ A formula from a stranger could keep a computer busy, so every roll has limits. 
 | results in a list | 100 | `tooManyResults` |
 | size of the formula | 1,000 characters | `tooLong` |
 | expressions inside expressions, counting the signs | 100 | `tooDeep` |
-| names inside names, and table cells that are formulas | 10 | `selfRef` |
+| names inside names, and table cells that are formulas | 10 | `namesTooDeep`, or `selfRef` when one is inside itself |
 | saved formulas used in a roll, and table cells that are formulas | 1,000 | `tooManyNames` |
 | a written number | 1,000,000,000 | `tooLarge` |
 

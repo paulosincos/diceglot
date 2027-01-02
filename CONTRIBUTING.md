@@ -9,10 +9,10 @@ It needs Node 22.18 or later (`.nvmrc`), which runs the TypeScript of the tests 
 | Command | What it does |
 | --- | --- |
 | `npm test` | Runs the tests on the source, with `node --test`. |
-| `npm run check`, `npm run lint` | Checks the types (of the package, the playground and the examples) and the code style. |
+| `npm run check`, `npm run lint` | Checks the types (of the package, the playground, the examples and the tests) and the code style. |
 | `npm run build` | Writes `dist/`, what is published: the package as JavaScript and the type declarations in one file. It also updates `etc/diceglot.api.md`. |
 | `npm run lint:package` | Checks the built package with `publint` and `attw`. Run it after `npm run build`. |
-| `npm run test:coverage` | Runs the tests and checks the floors of coverage and of the number of tests. |
+| `npm run test:coverage` | Runs the tests and checks the floors of coverage and of the number of tests. When you add tests, raise the number in `tests/floors.json` to the one it prints. |
 | `npm run docs:api` | Builds the API reference with TypeDoc into `temp/api`. It fails on any warning. |
 | `npm run playground:build -- site/next` | Builds the playground into `site/next`. Run it after `npm run build`: the page uses the built package. |
 | `npm run playground:serve` | Serves `site/next` at `http://localhost:8080/`. |
@@ -43,7 +43,7 @@ What the engine can do and no notation of the package writes, such as tables and
 
 A notation of a product with an owner lives in a repository of its own and uses only what the package exports (D69). The [README](README.md#notations) lists them. The playground offers them, so they are development dependencies here, pinned to a commit in `package.json`, and built from their source with the engine of this repository. The package never depends on them.
 
-A change in what `Build`, `ReadContext` or the tree do can break them: run their tests with the new engine before the merge. To show a new version of one in the playground, change its commit in `package.json` and run `npm install`.
+A change in what `Build`, `ReadContext` or the tree do can break them. The CI runs their tests, from the `main` of each one, with the engine of the pull request. When a change is meant to break one, say so in the pull request, and change the package right after. To show a new version of one in the playground, change its commit in `package.json` and run `npm install`. The site has it after the merge, and needs no release (D114).
 
 ## Errors
 
@@ -84,6 +84,8 @@ Some decisions limit something on purpose, for security, stability, performance,
 
 **No safeguard leaves or loosens on the way to something else**: not to make a test pass, not to fit a size budget, not in a cleanup. Changing one is a change of its own, which names its id, measures again what its entry says to measure, and updates the entry and the CHANGELOG. A limit that a change finds or creates gets the next id.
 
+When a safeguard, a frozen file, parity or compatibility holds back a better answer, the pull request adds an entry to [docs/compromises.md](docs/compromises.md). It says what we wanted, what stopped it, what we did and what would have to change, so it can be looked at again later.
+
 ## Releasing a version
 
 Only the owner of the repository releases. The steps:
@@ -91,8 +93,8 @@ Only the owner of the repository releases. The steps:
 1. Open a pull request `chore: release <version>`. It runs `npm version <version> --no-git-tag-version`, which changes `package.json` and `package-lock.json`, and turns "Unreleased" of the CHANGELOG into `## <version>` with the date, leaving an empty "Unreleased" above it.
 2. Merge it, with the CI green.
 3. On GitHub, create a release for the tag `v<version>` (new, on `main`), with the CHANGELOG text. Mark it "Set as a pre-release" for a version with a `-`, such as `1.2.0-beta.1`. Do not mark a stable version.
-4. Publishing the release runs the [Publish](https://github.com/paulosincos/diceglot/blob/main/.github/workflows/publish.yml) workflow. It checks that the tag is `v` plus the version of `package.json`, runs the lint and the tests, and publishes to npm with trusted publishing (no token) and provenance. A version with a `-` goes to the dist-tag `next`, and any other to `latest`.
-5. The [Pages](https://github.com/paulosincos/diceglot/blob/main/.github/workflows/pages.yml) workflow runs with the release: the root of the site shows the newest stable version, `/next/` shows `main`, and `/api/` has the API reference.
+4. Publishing the release runs the [Publish](https://github.com/paulosincos/diceglot/blob/main/.github/workflows/publish.yml) workflow. It checks that the tag is `v` plus the version of `package.json`, runs the whole of the CI and packs, and another job publishes that file to npm with trusted publishing (no token) and provenance (D111). A version with a `-` goes to the dist-tag `next`, and any other to `latest`.
+5. The [Pages](https://github.com/paulosincos/diceglot/blob/main/.github/workflows/pages.yml) workflow runs after it: the root of the site has the engine of the newest stable version, `/next/` has the one of `main`, and `/api/` has the API reference.
 6. Check the release: `npm view diceglot dist-tags`, the provenance, and a clean install.
 
 From 2.0.0 on, nothing is unpublished: a version with a problem is fixed by the next one. The versions before it were removed once, on purpose (D72).

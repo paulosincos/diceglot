@@ -13,13 +13,14 @@ import type { ItemValue } from '../types.ts';
 import { resolveName } from './host.ts';
 import { addCallSnippets } from './breakdown.ts';
 import type { Shown } from './breakdown.ts';
+import { asDiceError, refusePromise } from './custom.ts';
 import { functionDice, withPlan } from './outside.ts';
 import { nodeValue } from './result.ts';
 import { discard } from './steps.ts';
 import { branch, callTrace, deeper, IN_CALL, NOT_IN_TREE, refsOf, textIndex } from './trace.ts';
 import type { ArgTrace, AskedName, Branch } from './trace.ts';
 import type { Die, Evaluated, Pool, Run, Scope, Snippet, Unit } from './types.ts';
-import { fixedTotal, numberValue, numeric, spendSteps, uniqueDice } from './values.ts';
+import { addNote, fixedTotal, numberValue, numeric, spendSteps, uniqueDice } from './values.ts';
 
 type CallNode = Extract<FormulaNode, { type: 'call' }>;
 
@@ -61,15 +62,24 @@ function opened(ev: Evaluated, items: RolledItem[]): RolledItem[] | null {
     }));
 }
 
+/**
+ * A text that a function gave. Safeguard S20 (docs/safeguards.md): it is as long as the breakdown may be, and no longer, as
+ * the text of a cell is.
+ */
+function within(max: number, text: string): string {
+  if (text.length > max) throw new DiceError(message('tooMuchOutput', { max }));
+  return text;
+}
+
 /** The value of a result a function gave, or null when it is not one. */
-function checkedValue(value: Partial<ItemValue> & { items?: unknown }): ItemValue | null {
+function checkedValue(value: Partial<ItemValue> & { items?: unknown }, output: number): ItemValue | null {
   if (value.kind === 'number' && typeof value.value === 'number' && Number.isFinite(value.value)) return numberValue(value.value);
-  if (value.kind === 'text' && typeof value.text === 'string') return { kind: 'text', text: value.text };
+  if (value.kind === 'text' && typeof value.text === 'string') return { kind: 'text', text: within(output, value.text) };
   if (value.kind === 'tally' && Array.isArray(value.items)) {
     const tally: { symbol: string; count: number }[] = [];
     for (const entry of value.items as { symbol?: unknown; count?: unknown }[]) {
       if (typeof entry !== 'object' || entry === null || typeof entry.symbol !== 'string' || typeof entry.count !== 'number' || !Number.isFinite(entry.count)) return null;
-      tally.push({ symbol: entry.symbol, count: entry.count });
+      tally.push({ symbol: within(output, entry.symbol), count: entry.count });
     }
     return { kind: 'tally', items: tally };
   }
@@ -78,40 +88,57 @@ function checkedValue(value: Partial<ItemValue> & { items?: unknown }): ItemValu
 
 // Safeguard S59 (docs/safeguards.md): the return of a function is checked: a number or one to 100 results made of the dice it received.
 // Safeguard S2 (docs/safeguards.md): a function gives at most 100 results by default (`limits.results`).
-/** What a function may return: one number, or one to `limits.results` results made of the dice it received. */
-function checked(result: unknown, received: ReadonlySet<RolledDie>, maxResults: number): { items: RolledItem[]; notes: DiceMessage[] } | null {
+/** What a function may return: one number, or one to `limits.results` results made of the dice it received, which it may not change. */
+function checked(result: unknown, received: Received, { results: maxResults, output }: Run['limits']): { items: RolledItem[]; notes: DiceMessage[] } | null {
+  for (const [die, { value, kept }] of received) if (die.value !== value || die.kept !== kept) return null;
   if (typeof result === 'number') {
-    return Number.isFinite(result) ? { items: [{ value: numberValue(result), dice: [...received] }], notes: [] } : null;
+    return Number.isFinite(result) ? { items: [{ value: numberValue(result), dice: [...received.keys()] }], notes: [] } : null;
   }
   if (typeof result !== 'object' || result === null) return null;
   const { items, notes = [] } = result as { items?: unknown; notes?: unknown };
-  if (!Array.isArray(items) || items.length < 1 || items.length > maxResults) return null;
+  if (!Array.isArray(items) || items.length < 1) return null;
+  if (items.length > maxResults) throw new DiceError(message('tooManyResults', { max: maxResults }));
   if (!Array.isArray(notes) || notes.some((note) => typeof note !== 'string' && !isMessage(note))) return null;
   const clean: RolledItem[] = [];
   for (const raw of items as unknown[]) {
     if (typeof raw !== 'object' || raw === null) return null;
     const { value, dice, label, highlight } = raw as Partial<RolledItem> & { value?: Partial<ItemValue> & { items?: unknown } };
     if (typeof value !== 'object' || value === null) return null;
-    const okValue = checkedValue(value);
+    const okValue = checkedValue(value, output);
     if (!okValue) return null;
     if (!Array.isArray(dice) || (dice as unknown[]).some((die) => !received.has(die as RolledDie))) return null;
     if (label !== undefined && typeof label !== 'string') return null;
     if (highlight !== undefined && highlight !== null && highlight !== 'max' && highlight !== 'min' && highlight !== 'mixed') return null;
     const item: RolledItem = { value: okValue, dice: [...(dice as RolledDie[])] };
-    if (label !== undefined) item.label = label;
+    if (label !== undefined) item.label = within(output, label);
     if (highlight !== undefined) item.highlight = highlight;
     clean.push(item);
   }
-  return { items: clean, notes: (notes as (string | DiceMessage)[]).map((note) => (typeof note === 'string' ? textMessage(note) : note)) };
+  return { items: clean, notes: (notes as (string | DiceMessage)[]).map((note) => (typeof note === 'string' ? textMessage(within(output, note)) : (within(output, note.text), note))) };
+}
+
+/**
+ * The calculation of a function, checked. What it throws and what it gives have the rules of any other function:
+ * Safeguard S9, Safeguard S14 and Safeguard S59 (docs/safeguards.md). Outside `callMapped`, so it holds no tree (Safeguard S23).
+ */
+function checkedMap(fn: ValueFunction, name: string, run: Run): (value: number) => number {
+  return (value) => {
+    let mapped: unknown;
+    try {
+      mapped = fn.map(value);
+      refusePromise(name, mapped);
+    } catch (e) {
+      throw asDiceError(run, name, e);
+    }
+    if (typeof mapped !== 'number') throw new DiceError(message('functionResult', { name }));
+    if (!Number.isFinite(mapped)) throw new DiceError(message('notFinite'));
+    return mapped;
+  };
 }
 
 /** A calculation on a number: it goes on working for every result, and inside a group. */
 function callMapped(fn: ValueFunction, node: CallNode, scope: Scope, level: number, traced: boolean): Evaluated {
-  const map = (value: number): number => {
-    const mapped = fn.map(value);
-    if (!Number.isFinite(mapped)) throw new DiceError(message('notFinite'));
-    return mapped;
-  };
+  const map = checkedMap(fn, node.name, scope.run);
   const arg = node.args[0];
   const inner = scope.run.evaluate(arg.expr, withPlan(scope, arg.expr), false, deeper(level, IN_CALL));
   const pool = inner.pool;
@@ -140,10 +167,15 @@ interface ArgSlot extends ArgTrace {
   nodes: number;
 }
 
+/** The dice that a function received, with what each one counted then. */
+type Received = Map<RolledDie, Pick<RolledDie, 'value' | 'kept'>>;
+
+const receiveDie = (received: Received, die: RolledDie): void => void received.set(die, { value: die.value, kept: die.kept });
+
 /** What a call collects while its function rolls the arguments. */
 interface Rolling {
   /** The dice of every roll of an argument, which the function must give back or lose. */
-  readonly received: Set<RolledDie>;
+  readonly received: Received;
   /** The snippets of each roll of each argument. */
   readonly rollings: Snippet[][][];
   /** The trace of each argument; null when the roll keeps none of this call. */
@@ -187,7 +219,7 @@ function functionArgs(node: CallNode, scope: Scope, rolling: Rolling, level: num
         const label = arg.label ?? item.label;
         return label === undefined ? item : { ...item, label };
       });
-      for (const die of uniqueDice(items.map((item) => item.dice))) rolling.received.add(die);
+      for (const die of uniqueDice(items.map((item) => item.dice))) receiveDie(rolling.received, die);
       return { ev, items };
     };
     const given: FunctionArg = {
@@ -268,7 +300,7 @@ function functionContext(scope: Scope, thrown: Shown[], { made, received, names 
       return throwAll(faces).map(({ face, thrownId }, i) => {
         const die = dieOf(faces[i], face, thrownId);
         thrown.push(die);
-        received.add(die);
+        receiveDie(received, die);
         return die;
       });
     },
@@ -291,22 +323,16 @@ function functionContext(scope: Scope, thrown: Shown[], { made, received, names 
 }
 
 /** Runs the function and checks what it gave back. */
-function runFunction(fn: RollingFunction, node: CallNode, run: Run, args: FunctionArg[], ctx: FunctionContext, received: ReadonlySet<RolledDie>): { items: RolledItem[]; notes: DiceMessage[] } {
+function runFunction(fn: RollingFunction, node: CallNode, run: Run, args: FunctionArg[], ctx: FunctionContext, received: Received): { items: RolledItem[]; notes: DiceMessage[] } {
   const { name } = node;
-  let result: unknown;
+  let returned: ReturnType<typeof checked>;
   try {
-    result = fn.evaluate(args, ctx);
+    const result: unknown = fn.evaluate(args, ctx);
+    refusePromise(name, result);
+    returned = checked(result, received, run.limits);
   } catch (e) {
-    // An error of the host (the source or a callback) is a mistake of the program, not of the function.
-    // Safeguard S14 (docs/safeguards.md): the error of the host reaches the caller as it is, even through a function.
-    // Safeguard S12 (docs/safeguards.md): a bad random number is one of them, and it reaches the user too.
-    if (run.hostError) throw run.hostError.error;
-    // A table that is not loaded stops the roll, even if the function turned its error into another one.
-    // Safeguard S49 (docs/safeguards.md): a table that is not loaded stops the roll even inside a function.
-    if (run.notLoaded) throw run.notLoaded;
-    // Our own errors, and the ones of ctx.fail, are already readable; anything else is a defect of the function.
-    if (e instanceof DiceError) throw e;
-    throw new DiceError(message('functionFailed', { name, message: e instanceof Error ? e.message : String(e) }));
+    // Safeguard S12 (docs/safeguards.md): a bad random number is an error of the host, and it reaches the user too.
+    throw asDiceError(run, name, e);
   }
   // A function may catch the error of the host and give a result anyway.
   // Safeguard S14 (docs/safeguards.md): the error of the host reaches the caller as it is, even through a function.
@@ -314,15 +340,7 @@ function runFunction(fn: RollingFunction, node: CallNode, run: Run, args: Functi
   // A function may catch the error of a table that is not loaded, and give a result anyway.
   // Safeguard S49 (docs/safeguards.md): a table that is not loaded stops the roll even inside a function.
   if (run.notLoaded) throw run.notLoaded;
-  const invalid = new DiceError(message('functionResult', { name }));
-  // An async function gives a Promise: it is refused, and its failure must not go unhandled.
-  if (typeof (result as { then?: unknown } | null)?.then === 'function') {
-    // Safeguard S9 (docs/safeguards.md): an asynchronous function is refused and its rejection is handled.
-    (result as Promise<unknown>).then(undefined, () => undefined);
-    throw invalid;
-  }
-  const returned = checked(result, received, run.limits.results);
-  if (!returned) throw invalid;
+  if (!returned) throw new DiceError(message('functionResult', { name }));
   return returned;
 }
 
@@ -344,7 +362,7 @@ export function call(node: CallNode, scope: Scope, level: number, traced: boolea
 
   // The arguments are not rolled yet: the function decides when, and how many times.
   const traces = run.tracing && level !== NOT_IN_TREE ? node.args.map(argSlot) : null;
-  const rolling: Rolling = { received: new Set<RolledDie>(), rollings: node.args.map(() => []), traces, made: [], names: traced && traces ? new Map() : null };
+  const rolling: Rolling = { received: new Map(), rollings: node.args.map(() => []), traces, made: [], names: traced && traces ? new Map() : null };
   const thrown: Shown[] = [];
   const args = functionArgs(node, scope, rolling, level, traced);
   const returned = runFunction(fn, node, run, args, functionContext(scope, thrown, rolling), rolling.received);
@@ -352,8 +370,8 @@ export function call(node: CallNode, scope: Scope, level: number, traced: boolea
   // A die the function rolled and did not give back is a die it did not use.
   const used = new Set<RolledDie>();
   for (const item of returned.items) for (const die of item.dice) used.add(die);
-  discard([...rolling.received].filter((die) => !used.has(die)) as Die[]);
-  for (const note of returned.notes) if (!run.notes.some((known) => known.text === note.text)) run.notes.push(note);
+  discard([...rolling.received.keys()].filter((die) => !used.has(die)) as Die[]);
+  for (const note of returned.notes) addNote(run, note);
 
   addCallSnippets(scope, node, rolling.rollings, thrown);
 

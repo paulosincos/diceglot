@@ -3,6 +3,7 @@
  * `src/index.ts` exports this file as `random`. It must not re-export types:
  * they would end up inside the namespace, and they leave from `types.ts`.
  */
+import { checkSource } from '../types.ts';
 import type { RandomInput, RandomSource } from '../types.ts';
 import { fromState, seeded } from './seeded.ts';
 import type { RecordingRandom } from './types.ts';
@@ -19,6 +20,7 @@ type CryptoLike = { getRandomValues?(array: Uint32Array): Uint32Array };
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * roll('2d6', { random: random.math() }).total; // the same as with no `random`
  * ```
  */
@@ -32,6 +34,7 @@ export function math(): RandomSource {
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * roll('4d6kh3', { random: random.crypto() }).total; // numbers that nobody can predict
  * ```
  */
@@ -60,11 +63,12 @@ export function crypto(): RandomSource {
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * // 0.5 is the middle of a die: a d6 shows 4.
- * roll('1d6', { random: random.sequence([0.5]) }).total; // 4
+ * roll('1d6', { random: random.sequence([0.5]) }).total; // → 4
  * // The same roll again, from the numbers a roll used.
  * const first = roll('3d6');
- * roll('3d6', { random: random.sequence(first.draws) }).total === first.total; // true
+ * roll('3d6', { random: random.sequence(first.draws) }).total === first.total; // → true
  * ```
  */
 export function sequence(values: readonly number[], options: { then?: RandomInput } = {}): RandomSource {
@@ -76,11 +80,12 @@ export function sequence(values: readonly number[], options: { then?: RandomInpu
     }
   });
   const { then } = options;
+  checkSource(then, 'then');
   let at = 0;
   return {
     next() {
       if (at < copy.length) return copy[at++];
-      if (then === undefined) throw new Error(`The sequence ran out after ${copy.length} numbers.`);
+      if (then === undefined || then === null) throw new Error(`The sequence ran out after ${copy.length} numbers.`);
       return typeof then === 'function' ? then() : then.next();
     },
   };
@@ -93,6 +98,7 @@ export function sequence(values: readonly number[], options: { then?: RandomInpu
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * const recorder = random.record(random.seeded(7));
  * roll('2d6', { random: recorder });
  * recorder.draws; // the numbers it gave, in order
@@ -100,6 +106,7 @@ export function sequence(values: readonly number[], options: { then?: RandomInpu
  * ```
  */
 export function record(source: RandomInput = math()): RecordingRandom {
+  checkSource(source, 'The source to record');
   const draws: number[] = [];
   return {
     get draws() {

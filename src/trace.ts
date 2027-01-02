@@ -21,6 +21,7 @@ export function nodeText(node: TraceNode, formula: string): string {
  *
  * @example
  * ```ts
+ * configure({ notation: rpgdiceroller });
  * const result = roll('2d6+3');
  * const left = result.trace ? [result.trace] : [];
  * let count = 0;

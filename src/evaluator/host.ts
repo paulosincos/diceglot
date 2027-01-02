@@ -15,6 +15,21 @@ import type { Run } from './types.ts';
 /** What a loader gets in a roll that is not asynchronous: nothing, but the shape of the type stays the same. */
 export const NO_CONTEXT: LoadContext = /* @__PURE__ */ Object.freeze({});
 
+/** The `DiceError`s that came from the program, and not from a formula. */
+const ofProgram = new WeakSet<DiceError>();
+
+/**
+ * Says that `error` was thrown by the program: a callback, the random source, `rollDice`, a loader or an abort. So `tryRoll`
+ * throws it, and does not give it as a failure of the formula, when it is a `DiceError` too (Safeguard S14, docs/safeguards.md).
+ */
+export function fromProgram(error: unknown): unknown {
+  if (error instanceof DiceError) ofProgram.add(error);
+  return error;
+}
+
+/** Was `error` thrown by the program? */
+export const isFromProgram = (error: DiceError): boolean => ofProgram.has(error);
+
 /** Keeps the first exception of the host, or the end of the steps of an attempt (`outOfSteps`), for the end of the roll (Safeguard S14, docs/safeguards.md). */
 export function keepHostError(run: Run, error: unknown): void {
   run.hostError ??= { error };
@@ -73,7 +88,7 @@ function callHost<T>(run: Run, name: string, about: string | null, call: () => u
     }
     return value as T;
   } catch (e) {
-    keepHostError(run, e);
+    keepHostError(run, fromProgram(e));
     throw e;
   }
 }

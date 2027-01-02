@@ -7,6 +7,7 @@ Rules for coding agents, and a short version of them for people. [CONTRIBUTING.m
 - `src/`: the engine, and the notations that stay in this package. Other notations are in packages of their own.
 - `docs/`: the documentation, which goes to npm with the package. The code blocks in it are run by the tests.
 - `docs/decisions.md` (`D<n>`) and `docs/safeguards.md` (`S<n>`): why things are as they are.
+- `docs/compromises.md` (`C<n>`): the decisions that a limit held back, to look at again.
 - `etc/diceglot.api.md`: the report of the public API, written by `npm run build`.
 - `tests/fixtures/`: recorded results that each notation has to match. The files in `tests/frozen.json` do not change.
 
@@ -24,6 +25,7 @@ Node 22.18 or later, and `npm ci`.
 - **Safeguards:** a decision that limits something for security, stability, performance, memory, parity or compatibility is a safeguard (D50). Each one is listed in `docs/safeguards.md` and marked with a `Safeguard S<n>` comment in the code. Never loosen or remove one on the way to something else, not even to make a test pass or to fit a budget. Changing one is a decision of its own that cites its id.
 - **Decisions:** the ids are never reused. Changing a decision is a new one that names the old id.
 - When a test of parity or a frozen file is in the way, the change is what is wrong, until a decision says otherwise.
+- **Compromises:** when a frozen file, parity, a safeguard or compatibility limits a decision or stops a fix, add an entry to `docs/compromises.md` in the same pull request (D91). The one of a notation in another package goes in the docs of that package.
 
 ## The public API
 
@@ -45,11 +47,12 @@ Node 22.18 or later, and `npm ci`.
 - A notation of a product that belongs to a company lives in a repository and a package of its own, and uses only what this package exports (D69). Here it is named only in the README and in the playground, with its tests, and in a line of the changelog when one of these two changes: not in the decisions or the safeguards.
 - A notation is written from public documentation, with examples of our own. Do not copy code or examples from a product, and do not record its results without permission.
 - [Writing a notation](docs/guides/writing-a-notation.md) is the guide for everyone, and `examples/my-notation` is its example. Keep both working.
-- A change in what the engine gives to a notation can break the packages: run their tests with the new engine before the merge.
+- A change in what the engine gives to a notation can break the packages: the CI runs their tests with the new engine, in the jobs `notations`. Look at them before the merge.
 
 ## Commits and releases
 
 - Commits, pull requests, documentation and comments are in plain English: short sentences and common words. Commits follow Conventional Commits, as in `fix: read a sign before a group`.
 - A change that people can notice has a line under `## Unreleased` in `CHANGELOG.md`.
 - Only the maintainer merges, changes the version, or releases. Nothing from 2.0.0 on is unpublished.
+- Never release a version only to update the site. After each merge, the root of the site has the playground and the notations of `main`, with the engine of the newest release (D114).
 - This repository is public. Nothing private goes in it: names of people, paths of a computer, or conversations.

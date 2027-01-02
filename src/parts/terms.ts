@@ -21,7 +21,7 @@ export interface WrittenTerm {
 export interface Written {
   /** In the order of the text. */
   readonly terms: readonly WrittenTerm[];
-  /** Does a function have terms of dice in its arguments? It may roll them many times. */
+  /** Does it have a function? It may roll its arguments many times, and throw dice of its own. */
   readonly calls: boolean;
   readonly names: readonly string[];
   /** Does it have a table, or dice that depend on others: a calculated count or calculated faces, or a target that is rolled? */
@@ -66,6 +66,30 @@ function typeOf({ faces }: DiceNode): string | null {
 /** How many dice are thrown for one die of this type: a `d66%` is two. */
 export function thrownFor(type: string): number {
   return digitsOf(type)?.filter((digit) => digit > 1).length ?? 1;
+}
+
+/** A die that is thrown for a die of some type. */
+interface ThrownDie {
+  /** A digit of a `d36%` has a type of its own, `d36% 0` and `d36% 1`: it is not the die of the same faces. */
+  readonly type: string;
+  readonly sides: number;
+  /** The faces of a `d[1,3,5]`, where the same one may be there twice. */
+  readonly list: readonly number[] | null;
+}
+
+/** A die whose faces are numbers, and that has no digits. */
+function numbered(type: string): ThrownDie {
+  const list = type.includes(',') ? type.slice(2, -1).split(',').map(Number) : null;
+  const range = /^d(?:(\d+)|\[(-?\d+)-(-?\d+)\])$/.exec(type);
+  return { type, sides: list ? list.length : !range ? 3 : range[1] ? Number(range[1]) : Number(range[3]) - Number(range[2]) + 1, list };
+}
+
+/** The dice thrown for one die of this type, which shows numbers: a `d36%` is two. A digit with one face takes a random number too, and is not thrown: it is null. */
+export function thrownOf(type: string): (ThrownDie | null)[] {
+  const digits = digitsOf(type)?.filter((digit) => digit > 0);
+  if (!digits) return [numbered(type)];
+  let order = 0;
+  return digits.map((sides) => (sides > 1 ? { type: `${type} ${order++}`, sides, list: null } : null));
 }
 
 /** The faces of a die that has a name and not a number, such as `ability`; null when no notation has a die with this name. */
@@ -113,10 +137,10 @@ export function writtenIn(root: FormulaNode, text: string): Written {
   let calls = false;
   let calculated = false;
   // `inside`: in a count, in faces or in a target, where a die is not one of the dice of the part.
-  const todo: { node: FormulaNode; inside: boolean; called: boolean }[] = [{ node: root, inside: false, called: false }];
+  const todo: { node: FormulaNode; inside: boolean }[] = [{ node: root, inside: false }];
   for (let next = todo.pop(); next !== undefined; next = todo.pop()) {
     const { node, inside } = next;
-    const called = next.called || node.type === 'call';
+    calls ||= node.type === 'call';
     if (node.type === 'name') names.push(node.name);
     else if (node.type === 'table') calculated = true;
     else if (node.type === 'symbols') {
@@ -127,13 +151,12 @@ export function writtenIn(root: FormulaNode, text: string): Written {
       if (inside || count === null || node.faces.type === 'expr') calculated = true;
       else if (type !== null) {
         terms.push({ node, type, text: text.slice(node.start, node.end), count, explodes: explodes(node) });
-        calls ||= called;
       }
     }
     // In a group, what comes after the arguments is a target of its modifiers.
     const args = node.type === 'group' ? node.args.length : node.type === 'dice' ? 0 : Infinity;
     const children = childrenOf(node);
-    for (let i = children.length - 1; i >= 0; i--) todo.push({ node: children[i], inside: inside || i >= args, called });
+    for (let i = children.length - 1; i >= 0; i--) todo.push({ node: children[i], inside: inside || i >= args });
   }
   return { terms, calls, names, calculated };
 }

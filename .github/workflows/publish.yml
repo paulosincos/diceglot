@@ -9,15 +9,13 @@ on:
   release:
     types: [published]
 
-# Safeguard S61 (docs/safeguards.md): the least permissions. Do not add
-# `permissions` to a job, and never use `pull_request_target`.
+# Safeguard S61 (docs/safeguards.md): the least permissions. Only the job
+# `publish` has one of its own (D111), and never use `pull_request_target`.
 # Safeguard S47 (docs/safeguards.md): this is the only way to publish. No npm
 # token, with provenance; the tag is `v` plus the version; a pre-release goes
 # to `next`; nothing from 2.0.0 on is unpublished.
 permissions:
   contents: read
-  # Trusted publishing signs in with it.
-  id-token: write
 
 # One publication at a time, and none is stopped in the middle.
 concurrency: publish
@@ -51,7 +49,8 @@ jobs:
           fi
           echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
 
-  publish:
+  # Tests and packs. The code of the development dependencies runs here, where there is nothing to publish with.
+  pack:
     needs: plan
     if: needs.plan.outputs.channel != ''
     runs-on: ubuntu-latest
@@ -59,13 +58,39 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run check
+      - run: npm run lint
+      # Before the tests: some of them read `dist/`, and are skipped without it.
+      - run: npm run build
+      - run: npm run lint:package
+      - run: npm run test:coverage
+      # `prepack` builds `dist/` again.
+      - run: npm pack
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: '*.tgz'
+          if-no-files-found: error
+
+  # Only this job can publish. It installs nothing and runs no code of a package.
+  publish:
+    needs: [plan, pack]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Trusted publishing signs in with it.
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v6
+        with:
           # Not .nvmrc: npm trusted publishing needs a recent npm.
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
-
-      - run: npm ci
-      - run: npm run lint
-      - run: npm test
-      # `prepack` builds `dist/` first.
-      - run: npm publish --tag "${{ needs.plan.outputs.channel }}"
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+      - run: npm publish ./*.tgz --ignore-scripts --tag "${{ needs.plan.outputs.channel }}"

@@ -3,6 +3,7 @@
  * of the targets, and the dice of several results.
  */
 import { message } from '../messages.ts';
+import type { DiceMessage } from '../messages.ts';
 import { countNodes } from '../ast.ts';
 import type { Formula, FormulaNode, Target } from '../ast.ts';
 import { DiceError } from '../errors.ts';
@@ -20,6 +21,19 @@ import type { Cond, Die, Evaluated, Run, Scope } from './types.ts';
 export function spendSteps(run: Run, amount = 1): void {
   run.steps += amount;
   if (run.steps > run.limits.steps) throw outOfSteps(run);
+}
+
+/**
+ * The work of a step that goes over `count` dice, or over the pieces of a group: half a step for each, rounded up, because
+ * to look at a die costs less than to make one (Safeguard S19, docs/safeguards.md).
+ */
+export function spendPass(run: Run, count: number): void {
+  spendSteps(run, Math.ceil(count / 2));
+}
+
+/** Adds a note to the roll, once: a function in a `repeat`, and a saved formula, may give the same one many times. */
+export function addNote(run: Run, note: DiceMessage): void {
+  if (!run.notes.some((known) => known.text === note.text)) run.notes.push(note);
 }
 
 /** Counts the nodes of a tree that was read, the first time this roll sees it: a tree that comes again from the memo costs nothing more. */

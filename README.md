@@ -83,7 +83,7 @@ engine.roll('1d66%', { notation: 'obsidiandiceroller' }).notation; // → 'obsid
 
 | Feature | What it gives | Guide |
 | --- | --- | --- |
-| Notations | Three in the package, more in packages of their own, or `'auto'` to pick one for each formula. Only the ones you import are in your program. | [Notations](docs/notations/index.md) |
+| Notations | Three in the package, more in packages of their own, or `'auto'`, where a notation that knows a formula by its look reads it, and the first of the list reads the rest. Only the ones you import are in your program. | [Notations](docs/notations/index.md) |
 | Results | A total, a line of text, the dice with their faces, a tree that says how each part was worked out, every random number used, and an id for the roll and for each thrown die. | [Results](docs/guides/results.md) |
 | Configuration | Layers (package, global, engine, call), `configure`, `createEngine`, limits for formulas of people you do not trust. | [Configuration](docs/guides/configuration.md) |
 | Random numbers | Seeds, a saved state, `fork`, Web Crypto, fixed sequences for tests, and replay. | [Random numbers](docs/guides/random.md) |
@@ -99,7 +99,7 @@ engine.roll('1d66%', { notation: 'obsidiandiceroller' }).notation; // → 'obsid
 - [Getting started](docs/getting-started.md): from the first roll to seeds.
 - Guides: [results](docs/guides/results.md), [configuration](docs/guides/configuration.md), [random numbers](docs/guides/random.md), [names and tables](docs/guides/names-and-tables.md), [dice from outside](docs/guides/dice-from-outside.md), [editing a roll](docs/guides/editing-a-roll.md), [extending](docs/guides/extending.md), [write a notation](docs/guides/writing-a-notation.md), [what the engine does](docs/guides/what-the-engine-does.md) and [errors](docs/guides/errors.md).
 - Notations, for players and for developers: [which one to choose](docs/notations/index.md), [Dice Roller](docs/notations/diceroller.md), [RPG Dice Roller](docs/notations/rpgdiceroller.md) and [Basic](docs/notations/basic.md). A [cheat sheet](docs/cheatsheet.md) and a [glossary](docs/glossary.md) go with them.
-- [Versioning](docs/versioning.md) says what a major, a minor and a patch version may change, [safeguards](docs/safeguards.md) lists every limit and why it is there, and [decisions](docs/decisions.md) records the choices of design behind the API.
+- [Versioning](docs/versioning.md) says what a major, a minor and a patch version may change, [safeguards](docs/safeguards.md) lists every limit and why it is there, [decisions](docs/decisions.md) records the choices of design behind the API, and [compromises](docs/compromises.md) lists the ones that a limit held back.
 - The [API reference](https://paulosincos.github.io/diceglot/api/) is built from the comments of the code.
 
 To work on diceglot itself, see [CONTRIBUTING.md](https://github.com/paulosincos/diceglot/blob/main/CONTRIBUTING.md).

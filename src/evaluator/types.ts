@@ -144,8 +144,8 @@ export interface Run {
   /** The saved formulas and the table cells that are formulas rolled so far. */
   names: number;
   notes: DiceMessage[];
-  /** Saved formulas inside saved formulas, and table cells that are formulas. */
-  nameDepth: number;
+  /** The saved formulas that are being rolled, each one inside the one before, and the tables whose cell is a formula (`insideKey`). */
+  readonly inside: string[];
   /**
    * Set when a table was not loaded. Whatever the roll does after that, it does not finish:
    * not even a function that catches the error can make the roll go on.
@@ -217,4 +217,6 @@ export interface DiceState {
   match: { gives: 'sum' | 'matches'; count: number; cond: Cond | null } | null;
   /** The targets of the counts and of `m`/`mt`, rolled together the first time one is needed. */
   late: Map<Target, Cond> | null;
+  /** In an average, the least and the most that a die is worth after the clamps. */
+  clamp: { low: number; high: number } | null;
 }

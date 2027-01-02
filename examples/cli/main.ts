@@ -5,6 +5,7 @@
 // Safeguard S55 (docs/safeguards.md): the example runs on the compiled package
 // (`dist/`), and `paths` to `../src` is only for the type check.
 // Safeguard S40 (docs/safeguards.md): `--times` is a whole number from 1 to 1000.
+import { once } from 'node:events';
 import { parseArgs } from 'node:util';
 import type { DiceEngine, Outcome, SeededAlgorithm, TraceNode } from 'diceglot';
 
@@ -24,7 +25,9 @@ Options:
   --help              show this text
 
 Use single quotes around a formula: in an interactive bash, "4d6!!" expands "!!".
-A formula that starts with "-" needs "--" before it:
+In cmd.exe, use double quotes: there, the single ones are part of the formula.
+A formula that starts with "-" needs "--" before it, and a seed needs "=", as
+in --seed=-5:
 
   node examples/cli/main.ts '4d6kh3' --seed 42
   node examples/cli/main.ts '1d20+5' --times 3
@@ -33,6 +36,17 @@ A formula that starts with "-" needs "--" before it:
 
 const NOTATIONS = ['auto', 'obsidiandiceroller', 'rpgdiceroller', 'basic'];
 const ALGORITHMS = ['xoshiro128**', 'sfc32', 'mulberry32'];
+
+// Who reads the output may stop early, as `head` does. That is the end of the program, and not an error of it.
+process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code !== 'EPIPE') throw error;
+  process.exit(0);
+});
+
+/** Writes a piece of the output, and waits when the one who reads it is slower. */
+async function write(text: string): Promise<void> {
+  if (!process.stdout.write(text)) await once(process.stdout, 'drain');
+}
 
 /** A usage mistake: one line on stderr and the exit code 2. */
 function usage(message: string): never {
@@ -56,7 +70,10 @@ try {
     },
   });
 } catch (error) {
-  usage(`${(error as Error).message.split('\n')[0]}; see --help`);
+  const said = (error as Error).message.split('\n')[0];
+  // `--seed -5`: Node cannot tell the value from one more option.
+  const option = /^Option '(--[a-z]+)[^']*' argument is ambiguous/.exec(said)?.[1];
+  usage(option ? `a value that starts with "-" needs "=", as in ${option}=-5; see --help` : `${said}; see --help`);
 }
 const { values, positionals } = parsed;
 
@@ -85,9 +102,10 @@ try {
   process.exit(2);
 }
 
-// A seed of digits is a number, anything else is a text. With no seed, one is
-// drawn from the system, so each run differs.
-const seed = values.seed === undefined ? Math.floor(dice.random.crypto().next() * 2 ** 32) : /^-?\d+$/.test(values.seed) ? Number(values.seed) : values.seed;
+// A seed of digits is a number, and anything else is a text, as a number that is
+// too large to be exact. With no seed, one is drawn from the system, so each run differs.
+const isNumber = values.seed !== undefined && /^-?\d+$/.test(values.seed) && Number.isSafeInteger(Number(values.seed));
+const seed = values.seed === undefined ? Math.floor(dice.random.crypto().next() * 2 ** 32) : isNumber ? Number(values.seed) : values.seed;
 let source;
 try {
   source = dice.random.seeded(seed, (values.algorithm as SeededAlgorithm | undefined) ?? 'xoshiro128**');
@@ -189,9 +207,16 @@ for (let i = 0; i < times; i++) {
   }
 }
 
-if (values.json) {
-  process.stdout.write(`${JSON.stringify(times === 1 ? outcomes[0] : outcomes, null, 2)}\n`);
+if (values.json && times === 1) {
+  await write(`${JSON.stringify(outcomes[0], null, 2)}\n`);
+} else if (values.json) {
+  // One result at a time: all of them in one text can be longer than a text may be.
+  for (const [i, outcome] of outcomes.entries()) {
+    const text = JSON.stringify(outcome, null, 2).replace(/^/gm, '  ');
+    await write(`${i === 0 ? '[' : ','}\n${text}`);
+  }
+  await write('\n]\n');
 } else {
   const blocks = outcomes.map((outcome) => show(outcome, values.trace === true));
-  process.stdout.write(`${blocks.join(values.trace ? '\n\n' : '\n')}\n`);
+  await write(`${blocks.join(values.trace ? '\n\n' : '\n')}\n`);
 }

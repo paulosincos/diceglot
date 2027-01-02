@@ -28,7 +28,8 @@ The notation of the Obsidian plugin Dice Roller. Full page: [Dice Roller](notati
 | `4d6dl1` | drop the lowest die | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=NGQ2ZGwx&n=obsidiandiceroller) |
 | `3d6!` | explode on the highest face | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=M2Q2IQ&n=obsidiandiceroller) |
 | `3d6!!` | compound explosion | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=M2Q2ISE&n=obsidiandiceroller) |
-| `3d6r1` | reroll 1s | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=M2Q2cjE&n=obsidiandiceroller) |
+| `3d6r` | reroll 1s, once | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=M2Q2cg&n=obsidiandiceroller) |
+| `3d6r=2` | reroll 2s, once: the number alone (`r2`) is how many times | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=M2Q2cj0y&n=obsidiandiceroller) |
 | `5d6>4` | count dice that are above 4 | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=NWQ2PjQ&n=obsidiandiceroller) |
 | `5d6>=4` | count dice that are 4 or above | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=NWQ2Pj00&n=obsidiandiceroller) |
 | `4dF` | four Fate dice | [Try it](https://paulosincos.github.io/diceglot/#v=1&f=NGRG&n=obsidiandiceroller) |

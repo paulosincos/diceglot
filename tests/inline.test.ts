@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { DiceError } from '../src/errors.ts';
-import { check, random, roll, tryRoll } from './all.ts';
+import { check, isMessage, random, roll, tryRoll } from './all.ts';
 import type { DiceMessage, Outcome, RollOptions, TableSource } from './all.ts';
 import { parse } from './read.ts';
 import { BUILT_IN } from '../src/functions/registry.ts';
@@ -23,7 +23,7 @@ function tables(asked: string[] = []): NonNullable<RollOptions['table']> {
 const fields = resolver({ dex: 3 });
 
 /** The number a formula gives. */
-function total(formula: string, random: () => number, extra: Partial<RollOptions> = {}): number {
+function total(formula: string, random: RollOptions['random'], extra: Partial<RollOptions> = {}): number {
   const { value } = rollFormula(formula, { random, resolve: fields, ...extra });
   assert.equal(value.kind, 'number', formula);
   return value.kind === 'number' ? value.value : NaN;
@@ -44,14 +44,14 @@ const node = (formula: string): unknown => parse(formula, BUILT_IN).node;
 // What is a roll and what is a table
 
 test('a formula with a table in it reads it as a table, and a formula with a roll as a roll', () => {
-  for (const formula of ['[[Armas]]', '[[5]]', '[[2026-12-16]]', '[[10/12]]', '[[dex]]', '[[Armas + Escudos]]', '[[Note#Heading]]', '[[1d6|1]]']) {
+  for (const formula of ['[[Items]]', '[[5]]', '[[2026-12-16]]', '[[10/12]]', '[[dex]]', '[[Items + Escudos]]', '[[Note#Heading]]', '[[1d6|1]]']) {
     assert.equal((node(formula) as { type: string }).type, 'table', formula);
   }
   for (const formula of ['[[2d6]]', '[[5+3]]', '[[ 3d6>[[1+3]] ]]']) {
     assert.equal((node(formula) as { type: string }).type, 'inline', formula);
   }
   const asked: string[] = [];
-  for (const [formula, target] of [['[[5]]', '5'], ['[[2026-12-16]]', '2026-12-16'], ['[[10/12]]', '10/12'], ['[[dex]]', 'dex'], ['[[Armas + Escudos]]', 'Armas + Escudos'], ['[[1d6|1]]', '1d6']]) {
+  for (const [formula, target] of [['[[5]]', '5'], ['[[2026-12-16]]', '2026-12-16'], ['[[10/12]]', '10/12'], ['[[dex]]', 'dex'], ['[[Items + Escudos]]', 'Items + Escudos'], ['[[1d6|1]]', '1d6']]) {
     asked.length = 0;
     rollFormula(formula, { random: script([0]), table: tables(asked), resolve: fields });
     assert.deepEqual(asked, [target], formula);
@@ -66,13 +66,13 @@ test('an inline roll is a value, the quantity and the faces of dice, and a targe
   const quantity = node('[[2d6]]d5') as { type: string; count: { type: string }; faces: unknown };
   assert.equal(quantity.type, 'dice');
   assert.equal(quantity.count.type, 'inline');
-  const sides = node('1d[[2d4]]') as { faces: { kind: string; expr: { type: string } } };
+  const sides = node('1d[[2d4]]') as { faces: { type: string; expr: { type: string } } };
   assert.equal(sides.faces.type, 'expr');
   assert.equal(sides.faces.expr.type, 'inline');
   const target = node('3d6>[[1+3]]') as { steps: { type: string; successes: { value: { type: string } }[] }[] };
   assert.equal(target.steps[0].successes[0].value.type, 'inline');
   for (const formula of ['[[1d6]]+[[1d6]]', '2*[[1d6]]', '-[[1d6]]', '([[1d6]])', '{[[1d6]], 5}kh1', 'max([[1d6]], 3)', '[[1d6]][label]', '[x] [[1d6]]', 'd[[2d4]]', '1d6!>[[1+3]]', '1d6r<[[1+1]]']) {
-    assert.ok('ok' in check(formula, { notation: 'plain' }), formula);
+    assert.ok(check(formula, { notation: 'plain' }).ok, formula);
   }
 });
 
@@ -87,7 +87,7 @@ test('the spaces and the brackets around the formula inside do not matter', () =
 test('a label inside stays, and a label that is not closed with a table is still a label', () => {
   const outcome = rollFormula('[[1d6[fire]]]', { random: script(faces(6, 4)) });
   assert.equal(outcome.breakdown, '([4][fire])');
-  for (const formula of ['[[fogo] 1d6', '1d6 [[fogo]', '[[fogo]1d6', '1d6[[fogo]']) assert.equal(total(formula, script(faces(6, 2))), 2, formula);
+  for (const formula of ['[[fire] 1d6', '1d6 [[fire]', '[[fire]1d6', '1d6[[fire]']) assert.equal(total(formula, script(faces(6, 2))), 2, formula);
 });
 
 // What it is worth
@@ -142,8 +142,8 @@ test('the average applies inside it', () => {
 
 test('a table inside an inline roll is a table, and a cell that is a roll is a number', () => {
   const asked: string[] = [];
-  assert.equal(failure('[[ [[Armas]] + 1 ]]', { random: script([0]), table: tables(asked) }).code, 'notNumber');
-  assert.deepEqual(asked, ['Armas']);
+  assert.equal(failure('[[ [[Items]] + 1 ]]', { random: script([0]), table: tables(asked) }).code, 'notNumber');
+  assert.deepEqual(asked, ['Items']);
   assert.equal(total('[[ [[5]] + 1 ]]', script([0]), { table: tables() }), 6);
 });
 
@@ -228,7 +228,7 @@ test('inline rolls too deep are an error, and a text with many brackets is read 
   for (const formula of [`${'[[a'.repeat(200)}${']]'.repeat(200)}`, `${'[[1d6'.repeat(150)}${']]'.repeat(150)}`, `${'[['.repeat(300)}${']]'.repeat(299)}`, `${'[[1d6]]'.repeat(100)}`, `1d6${'+[[1d6]]'.repeat(100)}`, `[[${'1+'.repeat(400)}1]]`]) {
     const started = performance.now();
     const result = check(formula, { notation: 'plain' });
-    assert.ok('ok' in result || 'error' in result);
+    assert.ok(result.ok || isMessage(result.error));
     assert.ok(performance.now() - started < 5000, `${formula.slice(0, 20)}... took too long`);
   }
 });

@@ -4,15 +4,17 @@
  * `TypeError`, so it never passes in silence; a value out of range is a
  * `RangeError`.
  */
+import { definedOnly, entriesOf, keysOf } from './keys.ts';
 import { createRegistry } from '../functions/registry.ts';
 import { DEFAULT_LIMITS, MAX_LIMITS } from '../limits.ts';
 import type { Limits } from '../limits.ts';
 import { NO_MODIFIERS, extendModifiers } from '../modifiers/registry.ts';
+import { checkSource } from '../types.ts';
 import type { Notation } from '../notation.ts';
 import type { DiceModifier } from '../modifiers/types.ts';
 
 /** A value for a message: numbers and texts as they are, anything else by its type. */
-const show = (value: unknown): string => (typeof value === 'string' ? JSON.stringify(value) : typeof value === 'number' ? String(value) : typeof value);
+const show = (value: unknown): string => (typeof value === 'string' ? JSON.stringify(value) : typeof value === 'number' || value === null ? String(value) : typeof value);
 
 const KEYS = ['notation', 'average', 'random', 'resolve', 'functions', 'modifiers', 'table', 'symbolName', 'limits', 'detail', 'rollDice'];
 const REDISTRIBUTE: readonly unknown[] = ['none', 'samePart', 'removed', 'all'];
@@ -23,8 +25,9 @@ const SYMBOL_KEYS = ['dice', 'cancels', 'countsAs', 'highlight', 'order', 'names
 // Safeguard S26 (docs/safeguards.md): a key that is not known throws a TypeError, so a typo never passes in silence.
 function known(value: unknown, keys: readonly string[] | null, where: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new TypeError(`${where} must be an object.`);
-  for (const key of Object.keys(value)) {
-    if (keys !== null && !keys.includes(key)) throw new TypeError(`${where} has an unknown key "${key}". The keys are: ${keys.join(', ')}.`);
+  if (keys === null) return value as Record<string, unknown>;
+  for (const key of keysOf(value)) {
+    if (!keys.includes(key)) throw new TypeError(`${where} has an unknown key "${key}". The keys are: ${keys.join(', ')}.`);
   }
   return value as Record<string, unknown>;
 }
@@ -33,8 +36,7 @@ function known(value: unknown, keys: readonly string[] | null, where: string): R
 // Safeguard S18 (docs/safeguards.md): `depth` and `nameDepth` have their default as the ceiling: they only go down.
 function checkLimits(limits: unknown): void {
   const given = known(limits, Object.keys(DEFAULT_LIMITS), 'limits');
-  for (const [name, value] of Object.entries(given)) {
-    if (value === undefined) continue;
+  for (const [name, value] of Object.entries(definedOnly(given))) {
     const max = MAX_LIMITS[name as keyof Limits];
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > max) {
       const only = max === DEFAULT_LIMITS[name as keyof Limits] ? ' This limit can only be lowered.' : '';
@@ -48,18 +50,45 @@ const checkedNotations = new WeakSet<object>();
 
 /** The dice of symbols of a notation. A key with a typo is an error, and a die has at least one face, which is a list of symbols. */
 function checkSymbols(symbols: unknown, where: string): void {
-  const { dice } = known(symbols, SYMBOL_KEYS, where);
+  const { dice, cancels, countsAs, highlight } = known(symbols, SYMBOL_KEYS, where) as unknown as NonNullable<Notation['symbols']>;
   for (const [name, faces] of Object.entries(known(dice, null, `${where} (dice)`))) {
     if (!Array.isArray(faces) || faces.length === 0 || faces.some((face) => !Array.isArray(face))) throw new TypeError(`${where} must have a list of faces for ${show(name)}, and each face is a list of symbols.`);
+  }
+  const shown = new Set<unknown>();
+  for (const faces of Object.values(dice)) for (const face of faces) for (const symbol of face) shown.add(symbol);
+  for (const [, symbol] of countsAs ?? []) shown.add(symbol);
+  const named = [...(cancels ?? []), ...(countsAs ?? [])].reduce<unknown[]>((all, pair) => all.concat(pair), Object.values(highlight ?? {}).filter((symbol) => symbol !== undefined));
+  for (const symbol of named) if (!shown.has(symbol)) throw new TypeError(`${where} have no die that shows ${show(symbol)}.`);
+}
+
+type NotationRules = NonNullable<Notation['rules']>;
+
+/** What each rule of a notation takes. */
+const RULES: Readonly<Record<keyof NotationRules, readonly unknown[] | null>> = {
+  highlight: ['any', 'all'],
+  averageOfCount: ['error', 'ignoreCount'],
+  countsSavedFormulas: [true, false],
+  savedConstantAs: ['text', 'total'],
+  remainderSign: ['dividend', 'divisor'],
+  commentMark: null,
+};
+
+/** Safeguard S26 (docs/safeguards.md): a rule with a typo would be the most common one, in silence. */
+function checkRules(rules: unknown, where: string): void {
+  for (const [name, value] of Object.entries(definedOnly(known(rules, Object.keys(RULES), where)))) {
+    const choices = RULES[name as keyof NotationRules];
+    if (choices && !choices.includes(value)) throw new TypeError(`${where} have a wrong ${name}: it must be ${choices.map((choice) => JSON.stringify(choice)).join(' or ')}; it is ${JSON.stringify(value)}.`);
+    if (!choices && !(value instanceof RegExp)) throw new TypeError(`${where} have a wrong ${name}: it must be a RegExp; it is ${show(value)}.`);
   }
 }
 
 function checkOneNotation(notation: unknown, where: string): asserts notation is Notation {
   if (typeof notation !== 'object' || notation === null) throw new TypeError(`${where} must be a notation; it is ${show(notation)}.`);
   if (checkedNotations.has(notation)) return;
-  const { name, read, functions, modifierNames, symbols } = notation as Partial<Record<keyof Notation, unknown>>;
+  const { name, read, rules, functions, modifierNames, symbols } = notation as Partial<Record<keyof Notation, unknown>>;
   if (typeof name !== 'string' || name === '' || name === 'auto') throw new TypeError(`${where} must be a notation with a name of its own; its name is ${show(name)}.`);
   if (typeof read !== 'function') throw new TypeError(`The notation "${name}" must have a function "read".`);
+  if (rules !== undefined) checkRules(rules, `The rules of the notation "${name}"`);
   if (functions !== undefined) createRegistry(Object.entries(known(functions, null, `The functions of the notation "${name}"`)) as Parameters<typeof createRegistry>[0]);
   if (modifierNames !== undefined && (!Array.isArray(modifierNames) || modifierNames.some((one) => typeof one !== 'string'))) throw new TypeError(`The modifierNames of the notation "${name}" must be a list of names.`);
   if (symbols !== undefined) checkSymbols(symbols, `The symbols of the notation "${name}"`);
@@ -87,7 +116,7 @@ function checkFunctions(functions: unknown): void {
   if (given.add !== undefined) {
     const add = known(given.add, null, 'functions.add');
     // Safeguard S57 (docs/safeguards.md): the names of the functions are checked as `createRegistry` checks them.
-    createRegistry(Object.entries(add) as Parameters<typeof createRegistry>[0]);
+    createRegistry(entriesOf(add) as Parameters<typeof createRegistry>[0]);
   }
   if (given.remove !== undefined && (!Array.isArray(given.remove) || given.remove.some((name) => typeof name !== 'string'))) {
     throw new TypeError('functions.remove must be a list of names.');
@@ -102,6 +131,15 @@ function checkModifiers(modifiers: unknown): void {
     extendModifiers(NO_MODIFIERS, Object.entries(add) as [string, DiceModifier][], true);
   }
 }
+
+/** The keys that take a function. `null` is none, as it always was. */
+const CALLBACKS = ['resolve', 'table', 'symbolName'] as const;
+
+/** What to write for who gave an object of names, or of tables, in the place of a function. */
+const HINTS: Partial<Record<(typeof CALLBACKS)[number], string>> = {
+  resolve: ' For an object of names, give (name) => names.get(name), with a Map.',
+  table: ' For an object of tables, give (name) => tables.get(name), with a Map.',
+};
 
 /**
  * Checks one layer. `ofCall` lets the keys that only a call has pass: `mode`, `rollId`, which names one roll, and
@@ -119,6 +157,13 @@ export function validateConfig(config: unknown, ofCall = false): void {
   if (given.detail !== undefined && given.detail !== 'full' && given.detail !== 'dice' && given.detail !== 'none') {
     throw new RangeError(`detail must be "full", "dice" or "none"; it is ${JSON.stringify(given.detail)}.`);
   }
+  if (given.average !== undefined && given.average !== null && typeof given.average !== 'boolean') throw new TypeError(`average must be true or false; it is ${show(given.average)}.`);
+  for (const key of CALLBACKS) {
+    const value = given[key];
+    if (value !== undefined && value !== null && typeof value !== 'function') throw new TypeError(`${key} must be a function; it is ${show(value)}.${typeof value === 'object' ? (HINTS[key] ?? '') : ''}`);
+  }
+  // Safeguard S16 (docs/safeguards.md): a source that is not one is refused here, and not at the first roll.
+  checkSource(given.random, 'random');
   if (given.rollDice !== undefined && typeof given.rollDice !== 'function') throw new TypeError(`rollDice must be a function; it is ${show(given.rollDice)}.`);
   if (given.rollId !== undefined && (typeof given.rollId !== 'string' || given.rollId === '')) throw new TypeError(`rollId must be a text that is not empty; it is ${show(given.rollId)}.`);
   if (given.limits !== undefined) checkLimits(given.limits);

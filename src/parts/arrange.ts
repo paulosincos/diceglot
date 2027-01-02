@@ -6,16 +6,19 @@
  * 2. In a part that changed, each die that still fits stays in its place.
  * 3. The dice that lost their place take the free places that `redistribute` lets them take, in the order they were rolled.
  *
+ * A list that is joined, where one call of a function rolls more than one part, has rules of its own: see `arrangeJoined`.
+ *
  * Safeguard S66 (docs/safeguards.md): a die only takes a place of its own type, and only one.
  */
 import { DiceError } from '../errors.ts';
 import { evalCounts, evaluateFormula } from '../evaluator/index.ts';
 import { message } from '../messages.ts';
+import type { Notation } from '../notation.ts';
 import { readersOf } from '../readers.ts';
 import type { PartDie, PartPreview, PreviewDie, Redistribute, Settings } from '../types.ts';
 import { facesOf, fallenIn } from './edit.ts';
 import type { ReadPart, ReadParts } from './read.ts';
-import { flat } from './terms.ts';
+import { flat, positionsOf, thrownOf } from './terms.ts';
 import type { WrittenTerm } from './terms.ts';
 
 /** A die that fell and may take a place: one that was thrown first, or one that an explosion made. */
@@ -55,6 +58,10 @@ export interface Arranged {
   readonly turns: readonly (readonly (readonly Seat[])[])[];
   /** Do its own dice say how many dice it has? */
   readonly varies: boolean;
+  /** The types of the dice that its functions throw by themselves: they are in no term, so no die that fell can take their places. */
+  readonly own: readonly string[];
+  /** Is its list joined? Then only the roll tells which dice it has. */
+  readonly joined: boolean;
   /** The dice that fell for it and are not used. */
   discarded: PreviewDie[];
 }
@@ -85,20 +92,38 @@ function shapeOf(dice: readonly { term: number | null; turn: number }[]): Shape 
   return flat(dice.map(({ term, turn }) => (term === null ? [] : [{ term, turn }])));
 }
 
+/** The dice of a trial. */
+type Dice = Pick<Known, 'shape' | 'own'>;
+
+const sameDice = (a: Dice, b: Dice): boolean =>
+  a.shape.length === b.shape.length && a.own.length === b.own.length && a.shape.every(({ term, turn }, i) => term === b.shape[i].term && turn === b.shape[i].turn) && a.own.every((type, i) => type === b.own[i]);
+
 /** What is known of the dice of a part before it is rolled. */
 interface Known {
   readonly shape: Shape;
   /** Do the dice themselves say how many there are, as in `repeat(1d4, 2d6)`? Then the shape is only one of the ones it may have. */
   readonly varies: boolean;
+  /** The types of the dice that its functions throw by themselves. */
+  readonly own: readonly string[];
 }
 
-/** How many times a part with functions is tried: one roll may fail, as when it divides by the successes of a throw. */
+/** How many times a part with a function is tried. One roll may fail, as when it divides by the successes of a throw, and two may agree by chance. */
 const TRIALS = 8;
+/** In a trial where every die shows the same end, the numbers after these are of any kind: a die that always explodes never ends. */
+const ENDS = 64;
 
-/** Numbers for a roll that only shows how many times a function rolls its arguments: always the same ones for a trial. */
+/**
+ * Numbers for a roll that only shows how many times a function rolls its arguments: always the same ones for a trial. In the
+ * second trial the first dice show the lowest face, and in the third the highest: most counts are different there.
+ */
 function trial(number: number): () => number {
   let state = 1 + number * 1000003;
-  return () => (state = (state * 48271) % 2147483647) / 2147483647;
+  let taken = 0;
+  const end = number === 1 ? 0 : number === 2 ? 1 - 2 ** -30 : null;
+  return () => {
+    state = (state * 48271) % 2147483647;
+    return end !== null && taken++ < ENDS ? end : state / 2147483647;
+  };
 }
 
 /** Says how many dice each part has. The trials of all the parts together have the steps of one roll (Safeguard S19, docs/safeguards.md). */
@@ -106,8 +131,11 @@ class Shapes {
   private readonly settings: Settings;
   private readonly known = new Map<string, Known>();
   private room: number;
+  private readonly trials: number;
 
-  constructor(settings: Settings, parts: readonly ReadPart[]) {
+  /** `trials`: how many times a part with a function is tried. In a list that is joined, nobody asks if the dice vary. */
+  constructor(settings: Settings, parts: readonly ReadPart[], trials = TRIALS) {
+    this.trials = trials;
     // A name is worth what it was in the result, and 1 when it is new: the program is not asked.
     const names = new Map<string, number>();
     for (const { rolled } of parts) for (const [name, value] of rolled?.names ?? []) if (typeof value === 'number') names.set(name, value);
@@ -125,33 +153,39 @@ class Shapes {
 
   of(part: ReadPart, same: boolean): Known {
     const { alone, written, text } = part;
-    let known: Known | undefined = { shape: writtenShape(written.terms), varies: false };
+    let known: Known | undefined = { shape: writtenShape(written.terms), varies: false, own: [] };
     if (alone !== null && written.calls) {
       known = this.known.get(text);
       if (!known) this.known.set(text, (known = this.tried(text, alone)));
     }
-    return same ? { ...known, shape: shapeOf(part.dice) } : known;
+    return same ? { ...known, shape: shapeOf(part.dice), own: [] } : known;
   }
 
-  /** Rolls the part alone, to see how many times each function rolls its arguments: until two rolls give it. When none does, each term counts once. */
+  /**
+   * Rolls the part alone many times, to see how many times each function rolls its arguments, and which dice it throws by
+   * itself. When two rolls do not have the same dice, or nobody can see it in two rolls, the dice of the part vary.
+   */
   private tried(text: string, alone: NonNullable<ReadPart['alone']>): Known {
-    let first: Shape | null = null;
-    for (let n = 0; n < TRIALS && this.room > 0; n++) {
-      const shape = this.try(text, alone, trial(n));
-      if (first && shape) return { shape: first, varies: first.length !== shape.length || first.some(({ term, turn }, i) => term !== shape[i].term || turn !== shape[i].turn) };
-      first ??= shape;
+    let first: Dice | null = null;
+    let agree = 0;
+    for (let n = 0; n < this.trials && this.room > 0; n++) {
+      const dice = this.try(text, alone, trial(n));
+      if (dice === null) continue;
+      if (first && !sameDice(first, dice)) return { ...first, varies: true };
+      first ??= dice;
+      agree++;
     }
-    return { shape: first ?? writtenShape(alone.written.terms), varies: true };
+    return { ...(first ?? { shape: writtenShape(alone.written.terms), own: [] }), varies: agree < 2 };
   }
 
   /** One trial; null when it fails. */
-  private try(text: string, { tree, written }: NonNullable<ReadPart['alone']>, random: () => number): Shape | null {
+  private try(text: string, { tree, written }: NonNullable<ReadPart['alone']>, random: () => number): Dice | null {
     const settings = { ...this.settings, limits: { ...this.settings.limits, steps: this.room }, random };
     const { read, readCell } = readersOf(settings);
     try {
       const outcome = evaluateFormula(tree, text, settings, read, readCell);
       const { heads } = fallenIn(outcome, outcome.trace as NonNullable<typeof outcome.trace>, written.terms);
-      return shapeOf(heads);
+      return { shape: shapeOf(heads), own: flat(heads.map(({ term, type }) => (term === null ? [type] : []))) };
     } catch (e) {
       // A `TypeError` here is a trace that is too big to say it.
       if (e instanceof DiceError || e instanceof TypeError) return null;
@@ -162,7 +196,9 @@ class Shapes {
   }
 }
 
-function seatsOf({ shape, varies }: Known, terms: readonly WrittenTerm[]): Pick<Arranged, 'seats' | 'turns' | 'varies'> {
+type Seated = Pick<Arranged, 'seats' | 'turns' | 'varies' | 'own'>;
+
+function seatsOf({ shape, varies, own }: Known, terms: readonly WrittenTerm[]): Seated {
   const turns: Seat[][][] = terms.map(() => []);
   const seats = shape.filter(({ term }) => term < terms.length).map(({ term, turn }) => {
     const here = (turns[term][turn] ??= []);
@@ -170,7 +206,25 @@ function seatsOf({ shape, varies }: Known, terms: readonly WrittenTerm[]): Pick<
     here.push(seat);
     return seat;
   });
-  return { seats, turns, varies };
+  return { seats, turns, varies, own };
+}
+
+/** How many dice each term has. */
+const sizesOf = (turns: Arranged['turns']): number[] => turns.map((term) => term.reduce((sum, seats) => sum + seats.length, 0));
+
+/**
+ * The places of a part whose dice say how many dice it has, as in `repeat(1d4, 2d6)`. The dice that stay say it as they did,
+ * so a term that the part had before is rolled as many times as it was, and each time keeps its dice. Safeguard S1
+ * (docs/safeguards.md): not when this makes more places than `room`, because the list may be made by hand.
+ */
+function seatsAgain(seated: Seated, old: readonly OldTerm[], terms: readonly WrittenTerm[], room: number): Seated {
+  const matched = matchTerms(old, terms, sizesOf(seated.turns));
+  const times = matched.map((term, k) => (term ? [...term.turns.keys()].reduce((most, turn) => Math.max(most, turn + 1), 0) : seated.turns[k].length));
+  const last = times.reduce((most, count) => Math.max(most, count), 0);
+  if (last * terms.length > room || times.reduce((sum, count, k) => sum + count * terms[k].count, 0) > room) return seated;
+  const shape: { term: number; turn: number }[] = [];
+  for (let turn = 0; turn < last; turn++) times.forEach((count, term) => void (turn < count && shape.push(...Array.from({ length: terms[term].count }, () => ({ term, turn })))));
+  return seatsOf({ ...seated, shape }, terms);
 }
 
 // The dice
@@ -260,15 +314,55 @@ function stay(dice: readonly { die: Loose; order: number }[], seats: readonly Se
   return left;
 }
 
-/** The dice that wait for a place, by type, each list in the order they were rolled. */
+/** Dice that came back to the queue: a heap, with the oldest one first. */
+class Heap {
+  readonly dice: Loose[] = [];
+
+  push(die: Loose): void {
+    const { dice } = this;
+    let at = dice.length;
+    while (at > 0) {
+      const above = (at - 1) >> 1;
+      if (byAge(dice[above], die) <= 0) break;
+      dice[at] = dice[above];
+      at = above;
+    }
+    dice[at] = die;
+  }
+
+  /** Takes the oldest one out. There has to be one. */
+  pop(): Loose {
+    const { dice } = this;
+    const oldest = dice[0];
+    const last = dice.pop() as Loose;
+    if (dice.length === 0) return oldest;
+    let at = 0;
+    for (;;) {
+      let below = 2 * at + 1;
+      if (below >= dice.length) break;
+      if (below + 1 < dice.length && byAge(dice[below + 1], dice[below]) < 0) below++;
+      if (byAge(last, dice[below]) <= 0) break;
+      dice[at] = dice[below];
+      at = below;
+    }
+    dice[at] = last;
+    return oldest;
+  }
+}
+
+/**
+ * The dice that wait for a place, by type, each list in the order they were rolled. The explosions that come back wait
+ * beside it, and the oldest die of the two goes first. Safeguard S19 (docs/safeguards.md): to put them in the list, one by
+ * one, would move the rest of it each time.
+ */
 class Queue {
-  private readonly lists = new Map<string, { dice: Loose[]; at: number }>();
+  private readonly lists = new Map<string, { dice: Loose[]; at: number; back: Heap }>();
 
   constructor(dice: readonly Loose[]) {
     for (const die of [...dice].sort(byAge)) {
       const list = this.lists.get(die.type);
       if (list) list.dice.push(die);
-      else this.lists.set(die.type, { dice: [die], at: 0 });
+      else this.lists.set(die.type, { dice: [die], at: 0, back: new Heap() });
     }
   }
 
@@ -276,18 +370,18 @@ class Queue {
   fill(seats: readonly Seat[]): void {
     for (const seat of seats) {
       const list = seat.die === null ? this.lists.get(seat.term.type) : undefined;
-      if (!list || list.at >= list.dice.length) continue;
-      for (const die of sit(seat, list.dice[list.at++])) {
-        // Back in the queue, in the order of the roll.
-        let to = list.at;
-        while (to < list.dice.length && byAge(list.dice[to], die) < 0) to++;
-        list.dice.splice(to, 0, die);
-      }
+      if (!list) continue;
+      const { dice, back } = list;
+      const waits = list.at < dice.length;
+      if (!waits && back.dice.length === 0) continue;
+      const die = waits && (back.dice.length === 0 || byAge(dice[list.at], back.dice[0]) < 0) ? dice[list.at++] : back.pop();
+      for (const made of sit(seat, die)) back.push(made);
     }
   }
 
+  /** The ones with no place, in no order. */
   get rest(): Loose[] {
-    return flat([...this.lists.values()].map(({ dice, at }) => dice.slice(at)));
+    return flat([...this.lists.values()].map(({ dice, at, back }) => [...dice.slice(at), ...back.dice]));
   }
 }
 
@@ -311,28 +405,144 @@ function atHome({ read, seats }: Arranged, part: number): boolean {
   return seats.length === dice.length && seats.every(({ die, place }, i) => die !== null && die.part === part && die.place === place && die.explosions.length === dice[i].explosions.length);
 }
 
+// Whose each random number is
+
+/** A face that fell in a part. `single`: on a die of one face, which is not thrown. */
+interface Fallen {
+  readonly type: string;
+  readonly face: number;
+  readonly single: boolean;
+}
+
+/** The faces of the dice of a part, in the two orders in which they are often thrown. */
+const ORDERS: readonly ((dice: readonly PartDie[]) => Fallen[])[] = [
+  // One die after the other, each with all its throws. An explosion is a die too.
+  (dice) => {
+    const all = flat(dice.map((die) => [die, ...die.explosions].map(({ id, rolls }) => ({ id, faces: fallen(die, rolls) }))));
+    return flat(all.sort((a, b) => a.id - b.id).map(({ faces }) => faces));
+  },
+  // The first throw of every die of a term, and then the dice that are thrown again, and the explosions.
+  (dice) => {
+    const all: Fallen[] = [];
+    for (let from = 0, to = 0; from < dice.length; from = to) {
+      const { die, term, turn } = dice[from];
+      while (to < dice.length && dice[to].die === die && dice[to].term === term && dice[to].turn === turn) to++;
+      const own = dice.slice(from, to);
+      for (const one of own) for (const face of fallen(one, one.rolls.slice(0, 1))) all.push(face);
+      for (const one of own) for (const face of fallen(one, one.rolls.slice(1))) all.push(face);
+      for (const one of own) for (const { rolls } of one.explosions) for (const face of fallen(one, rolls)) all.push(face);
+    }
+    return all;
+  },
+];
+
+const fallen = ({ die, thrownIds }: PartDie, rolls: readonly number[]): Fallen[] => rolls.map((face) => ({ type: die, face, single: thrownIds.length === 0 }));
+
+/**
+ * The type of the thrown die that had each random number of a part that did not change. Null in the list is a number that no
+ * thrown die had: the row of a table, or a die of one face. The whole list is null when nobody can tell whose each number is.
+ *
+ * With dice of one type, the order of the dice says nothing. With more types, an order is right only when each number gives
+ * the face that it has there. Then no number gives a face to a type that did not show it, even if the dice were thrown in
+ * another order (Safeguard S66, docs/safeguards.md).
+ */
+export function typesOfDraws({ dice, rolled }: ReadPart, notations: readonly Notation[]): readonly (string | null)[] | null {
+  const { draws, tables } = rolled as NonNullable<typeof rolled>;
+  if (dice.length === 0) return draws.length === tables.length ? draws.map(() => null) : null;
+  // The type of a die of symbols is its name, and the roll asks for a die by its faces.
+  if (dice.some((die) => die.symbols !== undefined)) return null;
+  const thrown = new Map(dice.map(({ die }) => [die, thrownOf(die)]));
+  for (const order of ORDERS) {
+    const types: (string | null)[] = [];
+    let right = true;
+    for (const { type, face, single } of order(dice)) {
+      // Null only when a person changed the list: then the order is not right.
+      const shown = positionsOf(type, face, notations);
+      let at = 0;
+      for (const one of thrown.get(type) as ReturnType<typeof thrownOf>) {
+        const draw = draws[types.length];
+        types.push(one === null || single ? null : one.type);
+        if (one === null) continue;
+        const position = Math.floor(draw * one.sides);
+        right &&= one.list ? one.list[position] === face : position + 1 === shown?.[at++];
+      }
+    }
+    // Other numbers are of tables, or of dice of symbols, which are not in the list.
+    if (types.length !== draws.length) return null;
+    if (right || thrown.size === 1) return types;
+  }
+  return null;
+}
+
+/** Did the part read another saved formula in a name that a part before it read? A name is one thing in a roll, so one of the two changed: the parts come from two results. */
+function contradicts({ rolled }: ReadPart, names: ReadonlyMap<string, string | number>): boolean {
+  return (rolled as NonNullable<typeof rolled>).names.some(([name, value]) => {
+    const before = names.get(name);
+    return before !== undefined && before !== value && (typeof before === 'string' || typeof value === 'string');
+  });
+}
+
+/** Counts the dice written in the parts that are rolled. Safeguard S1 (docs/safeguards.md): no list is made for dice that the roll cannot have. */
+function counter({ limits }: Settings): (part: ReadPart) => void {
+  let size = 0;
+  return ({ written }) => {
+    for (const { count } of written.terms) size += count;
+    if (size > limits.dice) throw new DiceError(message('tooManyDice', { max: limits.dice }));
+  };
+}
+
+/**
+ * Decides where every die goes in a list that is joined. Nobody can tell which part asks for a die, only that the parts come
+ * in order. So the parts at the start that did not change give their dice again, one after the other, and at the first one
+ * that is new or changed this ends: from there on, an old face could go to another part. No die takes another place.
+ */
+function arrangeJoined({ parts, settings }: ReadParts): Arranged[] {
+  const shapes = new Shapes(settings, parts, 1);
+  const count = counter(settings);
+  const names = new Map<string, string | number>();
+  let start = true;
+  return parts.map((read, i): Arranged => {
+    // A part that is out of the formula changes nothing for the others.
+    const out = read.text === '';
+    start &&= out || (unchanged(read, settings) && typesOfDraws(read, settings.notations) !== null && !contradicts(read, names));
+    if (start && !out) {
+      for (const [name, value] of (read.rolled as NonNullable<typeof read.rolled>).names) names.set(name, value);
+      return { read, whole: true, seats: [], turns: [], varies: false, own: [], joined: true, discarded: [] };
+    }
+    count(read);
+    return { read, whole: false, ...seatsOf(shapes.of(read, false), read.written.terms), joined: true, discarded: read.dice.map((die) => asIs('discarded', die, i)) };
+  });
+}
+
 /** Decides where every die goes. */
-export function arrange({ parts, settings }: ReadParts, mode: Redistribute): Arranged[] {
-  const { limits } = settings;
+export function arrange(list: ReadParts, mode: Redistribute): Arranged[] {
+  if (list.joined) return arrangeJoined(list);
+  const { parts, settings } = list;
   const shapes = new Shapes(settings, parts);
   const same = parts.map((part) => unchanged(part, settings));
-  let size = 0;
-  const arranged = parts.map((read, i): Arranged => {
-    // With `all`, the dice of a part that did not change are given again too, but not when it has something that is only known in the roll.
-    if (same[i] && (mode !== 'all' || read.rolled?.block)) return { read, whole: true, seats: [], turns: [], varies: false, discarded: [] };
-    // Safeguard S1 (docs/safeguards.md): no list is made for dice that the roll cannot have.
-    for (const { count } of read.written.terms) size += count;
-    if (size > limits.dice) throw new DiceError(message('tooManyDice', { max: limits.dice }));
-    return { read, whole: false, ...seatsOf(shapes.of(read, same[i]), read.written.terms), discarded: [] };
-  });
-
+  const count = counter(settings);
   const rolls = new Map<string | undefined, number>();
   for (const { rolled } of parts) if (!rolls.has(rolled?.rollId)) rolls.set(rolled?.rollId, rolls.size);
+  const olds = parts.map((read, i) => oldTermsOf(read, i, rolls.get(read.rolled?.rollId) as number));
+  let places = settings.limits.dice;
+  const arranged = parts.map((read, i): Arranged => {
+    // With `all`, the dice of a part that did not change are given again too, but not when it has something that is only known in the roll.
+    if (same[i] && (mode !== 'all' || read.rolled?.block)) return { read, whole: true, seats: [], turns: [], varies: false, own: [], joined: false, discarded: [] };
+    count(read);
+    const { terms } = read.written;
+    let seated = seatsOf(shapes.of(read, same[i]), terms);
+    if (seated.varies && !same[i]) {
+      seated = seatsAgain(seated, olds[i], terms, places);
+      places -= Math.min(places, seated.seats.length);
+    }
+    return { read, whole: false, ...seated, joined: false, discarded: [] };
+  });
+
   const loose = arranged.map(({ read, whole, turns }, part): Loose[] => {
     if (whole) return [];
-    const old = oldTermsOf(read, part, rolls.get(read.rolled?.rollId) as number);
+    const old = olds[part];
     const left: Loose[] = [];
-    const matched = mode === 'all' ? [] : matchTerms(old, read.written.terms, turns.map((term) => term.reduce((sum, seats) => sum + seats.length, 0)));
+    const matched = mode === 'all' ? [] : matchTerms(old, read.written.terms, sizesOf(turns));
     for (const term of old) {
       const k = matched.indexOf(term);
       for (const [turn, dice] of term.turns) left.push(...stay(dice, turns[k]?.[turn] ?? []));
@@ -364,16 +574,20 @@ export function arrange({ parts, settings }: ReadParts, mode: Redistribute): Arr
   return arranged;
 }
 
+/** A die that has to be thrown. */
+const missing = (type: string): PreviewDie => ({ state: 'new', die: type, rolls: [], explosions: [], thrownIds: [], from: null });
+
 /** What `preview` shows. */
 export function previewOf(arranged: readonly Arranged[]): PartPreview[] {
-  return arranged.map(({ read, whole, seats, varies, discarded }, i): PartPreview => {
+  return arranged.map(({ read, whole, seats, varies, own, joined, discarded }, i): PartPreview => {
     const { op, text, dice, rolled, written } = read;
-    if (whole) return { op, text, dice: dice.map((die) => asIs('kept', die, i)), unknown: false };
+    if (whole) return { op, text, dice: dice.map((die) => asIs('kept', die, i)), unknown: joined };
     const placed = seats.map(({ die, place, term, stayed }): PreviewDie => {
-      if (die === null) return { state: 'new', die: term.type, rolls: [], explosions: [], thrownIds: [], from: null };
+      if (die === null) return missing(term.type);
       return shown(stayed || (die.part === i && die.place === place) ? 'kept' : 'moved', die);
     });
     const numbers = new Map(rolled?.names ?? []);
-    return { op, text, dice: [...placed, ...discarded], unknown: varies || written.calculated || written.names.some((name) => typeof numbers.get(name) !== 'number') };
+    const unknown = joined || varies || written.calculated || written.names.some((name) => typeof numbers.get(name) !== 'number');
+    return { op, text, dice: [...placed, ...(unknown ? [] : own.map(missing)), ...discarded], unknown };
   });
 }

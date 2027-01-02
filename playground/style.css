@@ -127,7 +127,8 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   opacity: 0.6;
   cursor: progress;
 }
@@ -143,6 +144,15 @@ button:disabled {
   background: var(--surface);
   border-radius: 8px;
   min-height: 5rem;
+}
+
+/* The old result, while a slow roll is made. */
+#result.slow {
+  opacity: 0.5;
+}
+
+#link-warning {
+  margin: 0;
 }
 
 .text {

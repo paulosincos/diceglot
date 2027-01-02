@@ -10,6 +10,7 @@ import { asChoice, chooseNotation } from '../notations.ts';
 import type { Notations } from '../notations.ts';
 import { isThenable } from '../types.ts';
 import type { RandomInput, Resolve } from '../types.ts';
+import { definedOnly, entriesOf } from './keys.ts';
 import type { DiceConfig, FunctionsConfig } from './types.ts';
 
 /**
@@ -27,12 +28,6 @@ export function chainResolve(upper: Resolve, lower: Resolve): Resolve {
 /** What there is before any layer. */
 const NO_NOTATIONS: Notations = { notations: [], notation: '' };
 
-/** Takes a key out of the way when its value is `undefined`, so an explicit `undefined` means "not set". */
-function defined<T extends object>(object: T): T {
-  for (const key of Object.keys(object) as (keyof T)[]) if (object[key] === undefined) delete object[key];
-  return object;
-}
-
 /**
  * One layer of functions over a registry: starts again from the functions of the package when the layer says
  * `builtIns`, takes the `remove` names out, then puts the `add` ones in. A name to remove that is not there
@@ -45,7 +40,7 @@ export function applyFunctions(below: ReadonlyMap<string, RollFunction>, layer: 
     if (!registry.has(name) && !Object.prototype.hasOwnProperty.call(add, name)) throw new Error(`The function "${name}" cannot be removed: there is no function with that name.`);
     registry.delete(name);
   }
-  for (const [name, fn] of Object.entries(add)) registry.set(name, fn);
+  for (const [name, fn] of entriesOf(add)) registry.set(name, fn);
   return registry;
 }
 
@@ -61,10 +56,12 @@ function mergeFunctions(a: FunctionsConfig | undefined, b: FunctionsConfig): Fun
   const builtIns = b.builtIns !== undefined ? b.builtIns : a?.builtIns;
   const fresh = b.builtIns !== undefined;
   const taken = new Set(b.remove ?? []);
-  const added = { ...(b.add ?? {}) };
-  const add: Record<string, RollFunction> = {};
-  for (const [name, fn] of Object.entries(fresh ? {} : (a?.add ?? {}))) if (!taken.has(name)) add[name] = fn;
-  Object.assign(add, added);
+  const kept = { ...(fresh ? {} : a?.add) };
+  for (const name of taken) delete kept[name];
+  // No key is set one by one: `__proto__` is a name as any other, and `add[name] = fn` would lose it.
+  const added: Record<string, RollFunction> = { ...b.add };
+  for (const name of Object.keys(added)) if ((added[name] as RollFunction | undefined) === undefined) delete added[name];
+  const add: Record<string, RollFunction> = { ...kept, ...added };
   const remove = new Set(fresh ? [] : (a?.remove ?? []));
   // Only a function of the package goes to `remove`: a name that was only in `add` of the layer below just leaves it.
   if (builtIns !== false) for (const name of taken) if (BUILT_IN.has(name)) remove.add(name);
@@ -75,8 +72,8 @@ function mergeFunctions(a: FunctionsConfig | undefined, b: FunctionsConfig): Fun
 }
 
 /** `b` over `a` for a plain object of options: key by key, and a key that is `undefined` leaves the one below. */
-function shallow<T extends object>(a: T | undefined, b: T): T {
-  return Object.freeze(defined({ ...a, ...b }));
+function shallow<T extends object>(a: T | undefined, b: T): Partial<T> {
+  return Object.freeze({ ...(a && definedOnly(a)), ...definedOnly(b) });
 }
 
 // Safeguard S26 (docs/safeguards.md): the config is frozen one level deep, and only the plain objects in it: never `random`, a function or what `table` gives.

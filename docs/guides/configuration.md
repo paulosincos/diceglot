@@ -39,7 +39,7 @@ Every key is optional.
 | Key | What it does |
 | --- | --- |
 | `notation` | The notations that read the formulas ([below](#notations)). There is none by default. |
-| `average` | Every die counts as the average of its faces (`1d6` is 3.5). |
+| `average` | Every die counts as the average of its faces (`1d6` is 3.5). With keep, drop or explosions, it is not the average of many rolls ([Average](../notations/index.md#average)). |
 | `random` | Where the random numbers come from: a source of the `random` namespace ([Random numbers](random.md)) or a function that gives a number from 0 up to, but not including, 1. `Math.random` when absent (or `null`). A number outside the range throws a `RangeError`, and anything that is not a function or a source throws a `TypeError`, before the roll. |
 | `rollDice` | The faces of the dice, when they come from outside the engine: from 3D dice on the screen, or typed by a person ([Dice from outside](dice-from-outside.md)). |
 | `resolve` | What a name in the formula stands for ([Names and tables](names-and-tables.md)). |
@@ -103,7 +103,7 @@ engine.config.average; // → undefined
 | `average`, `random`, `rollDice`, `table`, `symbolName`, `detail` | Wins when it is set. `undefined` (and, for `random`, `null`) is not set; to clear one, use `mode: 'replace'`. |
 | `limits` | Key by key, with the same rule. |
 | `resolve` | Chained: the upper one first, and the lower one when it gives `undefined`. A call can know one name and the instance another in the same formula. |
-| `functions` | Layer by layer: `builtIns` starts again from the functions of the package (`true`) or from none (`false`); then `remove` takes names out; then `add` puts functions in, replacing a name that is there. A name in `remove` that is not there throws an `Error`. |
+| `functions` | Layer by layer: `builtIns` starts again from the functions of the package (`true`) or from none (`false`); then `remove` takes names out; then `add` puts functions in, replacing a name that is there. A name in `remove` that is not there throws an `Error`. In a call, the same `add` object is read once: to change it, give another one. |
 | `modifiers` | `add` is merged by name, and the upper layer replaces a name that is there. The modifiers of the notation are always there. |
 
 `mode: 'replace'` (in `configure`, `with` or a call) uses the layer alone, over the defaults of the package. The notations of the layers below leave too, so the layer has to bring its own. `mode: 'merge'` is the default.
@@ -126,7 +126,7 @@ The package reads nothing until you give it a notation, so a program has only th
 | Value | What it does |
 | --- | --- |
 | a notation, such as `rpgdiceroller` | It reads the formulas. |
-| a list, such as `[rpgdiceroller, obsidiandiceroller]` | The first one reads. The others are there for the calls and the saved formulas that ask for them by name, and for the errors, which suggest one when it reads what the first could not. |
+| a list, such as `[rpgdiceroller, obsidiandiceroller]` | The first one reads. The others are there for the calls and the saved formulas that ask for them by name, and for the errors, which may suggest one ([Errors](errors.md)) when it reads what the first could not. |
 | a name, such as `'obsidiandiceroller'` | One of the notations that are already there reads. A name that is not there is a `RangeError` that says which ones are. |
 | `'auto'`, alone or as the first of a list | The look of the formula says which one reads it ([below](#auto)). |
 
@@ -176,13 +176,13 @@ A saved formula keeps the notation that `resolve` gives it. See [Which notation 
 | `nameDepth` | Saved formulas inside saved formulas. | 10 | 10 | [S4](../safeguards.md#s4-at-most-10-saved-formulas-inside-saved-formulas), [S18](../safeguards.md) |
 | `length` | The longest formula, in characters. | 1 000 | 10 000 | [S5](../safeguards.md#s5-a-formula-has-at-most-1-000-characters) |
 | `depth` | Expressions inside expressions. | 100 | 100 | [S6](../safeguards.md#s6-at-most-100-levels-of-expressions), [S18](../safeguards.md) |
-| `steps` | The work of one roll: every part of a formula worked out, every die, and the size of every saved formula or table cell that is read. | 200 000 | 1 000 000 | [S19](../safeguards.md#s19-a-roll-does-at-most-200-000-steps-of-work) |
+| `steps` | The work of one roll: every part of a formula worked out, every die, half a step for each die that a modifier or a group goes over, and the size of every saved formula or table cell that is read. | 200 000 | 1 000 000 | [S19](../safeguards.md#s19-a-roll-does-at-most-200-000-steps-of-work) |
 | `output` | The longest breakdown, and the longest text of a table cell, in characters. | 100 000 | 1 000 000 | [S20](../safeguards.md#s20-a-breakdown-has-at-most-100-000-characters-checked-while-it-is-put-together) |
 | `traceNodes` | The nodes of the `trace` of a result. What comes after is left out of the tree, as one `omitted` node for each part. | 10 000 | 100 000 | [S28](../safeguards.md) |
 
 Every limit has a ceiling ([S17](../safeguards.md#s17-every-limit-has-a-ceiling)), and a value over it throws a `RangeError`. `depth` and `nameDepth` can only be lowered: the deeper a formula goes, the more stack of JavaScript it needs, and the stack is not the package's to give.
 
-A roll that goes over a limit fails with a message that carries the value: `tooManyDice`, `tooManyResults`, `tooManyNames`, `tooLong`, `tooDeep`, `tooManySteps` or `tooMuchOutput`. `traceNodes` never fails a roll: it only cuts the trace. A function of your own reads the limits of its roll in `ctx.limits` ([Extending](extending.md)).
+A roll that goes over a limit fails with a message that carries the value: `tooManyDice`, `tooManyResults`, `tooManyNames`, `namesTooDeep`, `tooLong`, `tooDeep`, `tooManySteps` or `tooMuchOutput`. `traceNodes` never fails a roll: it only cuts the trace. No limit is of the size of the result in memory: with `detail: 'full'` each die takes about 320 characters of JSON, so with `dice` raised to 100 000 a result can have 30 MB or more. A function of your own reads the limits of its roll in `ctx.limits` ([Extending](extending.md)).
 
 ```ts
 import { createEngine, DEFAULT_LIMITS, MAX_LIMITS, rpgdiceroller } from 'diceglot';
@@ -202,7 +202,7 @@ code; // → 'tooManyDice'
 A formula from a stranger can ask for a lot: `99999999d6`, a saved formula that uses itself many times, an explosion that never ends. The limits above stop most of it before it costs anything:
 
 - `dice`, `results`, `length` and `names` refuse the obvious cases at once;
-- `steps` counts the work of the roll (every part of the formula worked out, every die and the size of every saved formula or cell that is read), so a small formula cannot do a huge amount of work;
+- `steps` counts the work of the roll (every part of the formula worked out, every die, the dice that each modifier goes over, and the size of every saved formula or cell that is read), so a small formula cannot do a huge amount of work;
 - `output` stops a breakdown or a table cell that would write a huge text, while it is being written.
 
 For a program that takes formulas from strangers, **lower them**. A chat bot that never needs more than 50 dice can say so:

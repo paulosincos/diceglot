@@ -142,13 +142,20 @@ class Parser {
     if (isDigit(c)) {
       const number = this.number();
       if (r.peek() !== 'd') return this.noted(number);
-      if (!Number.isInteger(number.value) || r.text[number.start] === '0') throw Number.isInteger(number.value) ? this.r.unexpected() : new DiceError(message('wholeDice'));
+      if (!Number.isInteger(number.value) || r.text[number.start] === '0') throw Number.isInteger(number.value) ? r.unexpected(number.start) : new DiceError(message('wholeDice'));
       return this.noted(this.dice(number.start, number));
     }
     // No function starts with a `d`.
     if (c === 'd') return this.noted(this.dice(r.position, null));
     if (isNameStart(c)) return this.noted(this.call());
-    throw c === ')' ? new DiceError(message('unmatchedClose')) : this.r.unexpected();
+    throw c === ')' && !this.isInside() ? new DiceError(message('unmatchedClose')) : r.unexpected();
+  }
+
+  /** Is a `(` still open before the cursor? It is only asked for an error. */
+  private isInside(): boolean {
+    let open = 0;
+    for (const char of this.r.slice(0, this.r.position)) open += char === '(' ? 1 : char === ')' ? -1 : 0;
+    return open > 0;
   }
 
   private number(): FormulaNodeOf<'number'> {
@@ -283,7 +290,7 @@ class Parser {
       this.expect(')');
       max = Math.floor(value);
     } else {
-      if (!isDigit(c)) throw r.done || c === ' ' ? new DiceError(message('missingFaces', { pos: at })) : this.r.unexpected();
+      if (!isDigit(c)) throw c === undefined || !/[\w{[.$]/.test(c) ? new DiceError(message('missingFaces', { pos: at })) : this.r.unexpected();
       max = this.whole();
     }
     // Safeguard S7 (docs/safeguards.md): the faces cannot be more than the largest number.

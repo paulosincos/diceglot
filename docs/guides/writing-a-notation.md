@@ -72,13 +72,14 @@ A notation is an object. Only the first two fields are needed:
 | Field | What it says |
 | --- | --- |
 | `name` | A name of its own. A result has it in `notation`, and a saved formula says with it which notation reads it. It cannot be `'auto'`. |
-| `read(text, context)` | Reads a whole text and gives `{ tree, end? }`. |
+| `read(text, context)` | Reads a whole text and gives `{ tree, end?, notes?, closed? }`. `closed: true` says that the formula takes nothing beside it without parentheses, as a comparison such as `1d20 > 3`, where a `+1d4` would go in the target: in a [list of parts](editing-a-roll.md), the engine puts it in parentheses. `notes` is a list of messages for the person, when the formula still rolls: they go to `outcome.notes`. |
 | `rules` | What holds for every formula: when a result is highlighted, what the average does with a count, the sign of `%`, the mark of a comment. What you leave out is what is most common. |
 | `functions` | The functions that a formula can call, when they are always the same. Without it, they are the ones of the configuration. |
+| `takesFunctions` | `true` when a formula can call the functions of the configuration too, and not only the ones in `functions`. Yours win over one of the program with the same name. |
 | `modifierNames` | The names of your modifiers, so that nobody adds another with the same name. |
 | `detects(text)` | Does this text look like yours? `'auto'` asks it. |
 | `suggestsOthers`, `canBeSuggested` | Whether an error of your notation may suggest another one (`otherNotation`), and whether another one may suggest yours. |
-| `hasSum` | `false` when a formula is not a sum of terms. [Editing a roll](editing-a-roll.md) then puts the parts side by side. |
+| `hasSum` | `false` when a formula is not a sum of terms. [Editing a roll](editing-a-roll.md) then puts the parts side by side, with a space between them, so your notation has to take one there. |
 | `symbols` | The dice that show symbols and no numbers, and how the symbols combine. See [Dice of symbols](#dice-of-symbols). |
 
 ## What `read` gets and gives
@@ -107,9 +108,25 @@ Each node is made with a function of `build`, and never by hand:
 - Every node says where it was written: `start` and `end`, offsets in the text you got. The breakdown is made with them.
 - Only what is special has to be said. `build.dice({ faces: 6, start, end })` is one die of six faces, with nothing done to it.
 - A calculated count, as in `(1d4 - 3)d6`, can have a fraction or be below zero. `rounding` and `negativeCount` say what your notation does with it: when you say nothing, it is rounded, and rolls nothing from zero down.
-- The steps happen in the order of the list: `explode`, `reroll`, `unique`, `keep`, `drop`, `count`, `match`, `clamp`, `sort` and `custom`. The type `StepInput` says what each one takes. In a group, a `count` is always the last.
+- The steps happen in the order of the list: `explode`, `reroll`, `unique`, `keep`, `drop`, `count`, `match`, `clamp`, `sort` and `custom`. The type `StepInput` says what each one takes. A group has pieces and not dice, so it takes only `keep`, `drop`, `custom`, `sort` and one `count`, which is always the last. `build` refuses the others.
 - In a notation where an explosion or a reroll can come after a `keep` or a `drop`, give it `among: 'kept'`. Without it, a die that is already out explodes too, and the new die counts in the total.
 - A step acts on dice that were all thrown. In `draw`, `explode` and `rerolls` act while each die is thrown, before the next one, with the same fields. It changes which random number goes to which die.
+- Some steps have fields that only a few notations need. What you leave out is what is most common:
+
+| Field | Of | What it says |
+| --- | --- | --- |
+| `ties` | `keep`, `drop` | Which of the equal dice is picked: the `'first'` or the `'last'`. |
+| `skipLone` | `keep`, `drop` | With one die in the term, do nothing. |
+| `merge`, `penetrate` | `explode` | The new die is added to the one that exploded; each new die is worth 1 less. |
+| `times` | `explode`, `reroll`, `unique` | How many times for each die. `Infinity` goes on until the limits of the roll. |
+| `onBoth` | `count` | What a value is that is a success and a failure: `'both'`, `'success'` or `'failure'`. |
+| `rollTargets` | `count` | A target with dice is rolled `'once'`, or `'perDie'`. |
+| `counts` | `count` of a group of one expression | Its `'dice'`, or its `'total'`. |
+| `sorts` | `sort` | The `'dice'`, for the steps after it, or only the `'breakdown'`. |
+| `stepsStart` | `build.group` | Where the text of the steps starts, so that the breakdown leaves it out. |
+| `column` | `build.table` | The number of the column, from 1. |
+
+- In `rules`, `commentMark` has to start with `^`: it is looked for at the start of the free text. `averageOfCount`, `countsSavedFormulas` and `savedConstantAs` are in the reference of [`NotationRules`](https://paulosincos.github.io/diceglot/api/interfaces/index.NotationRules.html).
 - A node has one place in the tree. To use a piece twice, make it twice.
 
 `build` refuses what the engine could not roll, such as a die with no faces, and the engine looks at the whole tree before it rolls ([S68](../safeguards.md)). These are mistakes of the notation, so they throw a `TypeError`.
@@ -194,6 +211,7 @@ The breakdown shows the text of the call with all its dice, and [an edit](editin
 | --- | --- |
 | `TextReader` | A text and a cursor (`position`): spaces, digits, numbers, names, and the errors of what is not there. A number above `MAX_NUMBER` is an error. |
 | `isDigit`, `isNameStart`, `isWord`, `isSpace` | What a character is. |
+| `notesOfComment(text, end)` | The `notes` of a free text after the formula: one when it has a piece of a roll, as in `1d8 slashing + 2d6`, which was not rolled. |
 | `hasDiceOrCall(node)` | Does an expression roll anything? |
 | `calculate(op, a, b, remainderSign?)` | What the engine gives for a calculation, for a notation that works out a number while it reads. |
 | `readContext(options?)` | A `context` with no engine, to test `read` alone. |
@@ -226,9 +244,9 @@ What is worth a test:
 - **What each formula gives**, with its breakdown. The breakdown shows a wrong `start` or `end`, and the total does not.
 - **What is wrong**, by the `code` of the error: an empty text, a formula that ends early, a character out of place, and one that is too deep.
 - **Any text.** Join pieces of your notation at random and give them to `tryRoll`. It gives a failure for a wrong formula, and throws for a mistake of the notation, so the test only has to call it.
-- **Editing**, if a program will use it: `edit` reads each part of a roll with your notation again.
+- **Editing**, if a program will use it: `edit` reads each part of a roll with your notation again. Read a sum as `build.binary` when you can: each term is then a part with its own dice. This needs two things: the sum is written with `+` and `-`, and each term is a formula alone. Without them, `edit` gives the whole formula as one part. When your notation reads the whole sum as one call, [fewer dice are kept](editing-a-roll.md#when-one-call-rolls-the-whole-sum).
 
-The [tests of the example](https://github.com/paulosincos/diceglot/blob/main/examples/my-notation/my-notation.test.ts) have the first three. To look at the tree alone, call `read` with `readContext()`, as above.
+The [tests of the example](https://github.com/paulosincos/diceglot/blob/main/examples/my-notation/my-notation.test.ts) have the first three. To look at the tree alone, call `read` with `readContext()`, as above. It does not know your notation, so when yours has `functions`, give them: `readContext({ functions: { add: functions } })`.
 
 ## Import it into the engine
 
@@ -270,7 +288,24 @@ A notation needs nothing that `diceglot` does not export, so it can live in a pa
 }
 ```
 
-- **`diceglot` is a peer dependency**, and never a normal one. A program must have one copy of it, because the engine takes only the errors and the nodes that its own copy made. In a bundle, leave `diceglot` out of it (`external`).
+The `tsc` of `build` needs a `tsconfig.json`. This one reads `src/index.ts` and writes `dist/`, and it lets a file import another one with its `.ts` name, as Node does:
+
+```json
+{
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "module": "nodenext",
+    "target": "ES2022",
+    "declaration": true,
+    "strict": true,
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src"]
+}
+```
+
+- **`diceglot` is a peer dependency**, and never a normal one. A program must have one copy of it, because the engine takes only the errors and the nodes that its own copy made. With two copies, a formula that is right may still roll, and the first wrong one throws a `TypeError` that says so, from `tryRoll` too. In a bundle, leave `diceglot` out of it (`external`).
 - **Say the versions that you tested** in place of `"*"`. The types of the tree and `build` follow the rules of [Versioning](../versioning.md), so a range such as `^2.0.0` is safe.
 - **Publish JavaScript and its types**, and not only TypeScript: Node does not run TypeScript from `node_modules`.
 - **Export the notation by name**, and say in the README the `name` that a saved formula uses.

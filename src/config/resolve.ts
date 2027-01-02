@@ -10,6 +10,7 @@ import type { DiceModifier, ModifierRegistry } from '../modifiers/types.ts';
 import type { Notation } from '../notation.ts';
 import { chooseNotation } from '../notations.ts';
 import type { Settings } from '../types.ts';
+import { definedOnly } from './keys.ts';
 import { applyFunctions, chainResolve } from './merge.ts';
 import type { DiceConfig } from './types.ts';
 
@@ -79,7 +80,7 @@ function checkNames(modifiers: ModifierRegistry, notations: readonly Notation[])
 export function overlay(below: Settings, layer: DiceConfig): Settings {
   const settings: Settings = { ...below };
   if (layer.notation !== undefined) Object.assign(settings, chooseNotation(below, layer.notation));
-  if (layer.average !== undefined) settings.average = layer.average;
+  if (layer.average !== undefined) settings.average = layer.average ?? false;
   if (layer.detail !== undefined) settings.detail = layer.detail;
   if (layer.random !== undefined && layer.random !== null) settings.random = layer.random;
   if (layer.table !== undefined) settings.table = layer.table;
@@ -91,12 +92,6 @@ export function overlay(below: Settings, layer: DiceConfig): Settings {
   if (layer.modifiers?.add) settings.modifiers = modifiersOver(below.modifiers, layer.modifiers.add);
   if (settings.modifiers !== below.modifiers || settings.notations !== below.notations) checkNames(settings.modifiers, settings.notations);
   return settings;
-}
-
-function definedOnly<T extends object>(object: T): T {
-  const kept: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(object)) if (value !== undefined) kept[key] = value;
-  return kept as T;
 }
 
 /** The settings of a stored config: the layers it was made of, over the defaults of the package. */

@@ -19,11 +19,12 @@ const code = (formula: string, options = {}): string | null => {
 };
 
 test('readContext takes the functions, the modifiers and the limits of a program, over the ones of the package', () => {
-  const twice: RollFunction = { args: { min: 1, max: 1 }, run: (_ctx, x) => x.roll() };
+  const twice: RollFunction = { args: { min: 1, max: 1 }, evaluate: ([arg]) => arg.number().value * 2 };
   const context = readContext({ limits: { depth: 3 }, functions: { add: { twice } } });
   assert.equal(context.limits.depth, 3);
   assert.equal(context.limits.length, readContext().limits.length);
   assert.ok(context.functions.has('twice') && context.functions.has('floor'));
+  assert.equal(engine.roll('twice(3)', { functions: { add: { twice } } }).total, 6);
   assert.ok(!readContext().functions.has('twice'), 'the options of one call do not stay for the next');
   assert.throws(() => plain.read('((((1))))', context), { code: 'tooDeep' });
   // The options are checked as the ones of an engine are.

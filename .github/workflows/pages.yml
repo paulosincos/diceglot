@@ -2,13 +2,17 @@ name: Pages
 
 # The playground on GitHub Pages:
 # - `/next/` is the main branch;
-# - the root is the newest released version that has the playground (see scripts/pages-tag.mjs);
+# - the root is the playground of the main branch too, with the engine of the newest release (see
+#   scripts/pages-root.mjs and scripts/pages-tag.mjs), so the site needs no release to change;
 # - `/api/` and `/next/api/` are for the API reference.
 on:
   push:
     branches: [main]
-  release:
-    types: [published]
+  # A release, after npm has it. Not the event `release`: it runs on the tag, and GitHub Pages ignores its deploy when
+  # the same commit had one already, which is the one of the merge of the version (D116).
+  workflow_run:
+    workflows: [Publish]
+    types: [completed]
   workflow_dispatch:
 
 # Safeguard S61 (docs/safeguards.md): the least permissions. Do not add `permissions` to a job, and
@@ -28,10 +32,12 @@ concurrency:
 # with the same name, which also fails. See https://github.com/actions/deploy-pages/issues/451.
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.name.outputs.build }}
     steps:
-      # The main branch, with every tag. On a `release` event the default checkout is the tag, and
-      # `/next/` would be made from the tag.
+      # The main branch, with every tag.
       - uses: actions/checkout@v6
         with:
           ref: main
@@ -48,20 +54,16 @@ jobs:
           npm run playground:build -- site/next
           npm run --if-present docs:api -- site/next/api
 
-      - name: Build the root from the newest released version
+      - name: Build the root, with the engine of the newest release
         run: |
           tag="$(node scripts/pages-tag.mjs)"
           if [ -n "$tag" ]; then
-            echo "The root shows $tag."
+            echo "The root has the engine of $tag."
             git worktree add site-src "$tag"
+            (cd site-src && npm ci && npm run build)
             # Built in its own folder: the build of a folder deletes what was in it, and `site/next` is in `site/`.
-            (
-              cd site-src
-              npm ci
-              npm run build
-              npm run playground:build -- ../site-root
-              npm run --if-present docs:api -- ../site-root/api
-            )
+            node scripts/pages-root.mjs site-src site-root
+            (cd site-src && npm run --if-present docs:api -- ../site-root/api)
             # A version without `docs:api` has no reference of its own: its `/api/` goes to the one of `/next/`.
             if [ ! -d site-root/api ]; then
               mkdir -p site-root/api
@@ -72,6 +74,15 @@ jobs:
             echo "No released version has the playground yet: the root goes to /next/."
             printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=./next/"><a href="./next/">Playground</a>' > site/index.html
           fi
+
+      # The last job looks for it on the site.
+      - name: Name the build
+        id: name
+        env:
+          BUILD: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          echo "$BUILD" > site/build.txt
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -95,3 +106,13 @@ jobs:
       - id: retry
         if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
+      # A deploy can be called a success and change nothing (D116).
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          sparse-checkout: scripts
+      - name: Check that the site is the one of this build
+        run: node scripts/pages-check.mjs "$SITE" "$BUILD"
+        env:
+          SITE: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}
+          BUILD: ${{ needs.build.outputs.build }}

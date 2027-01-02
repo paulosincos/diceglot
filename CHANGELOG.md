@@ -6,6 +6,76 @@
 - For who writes a notation in another package: its errors can have codes of its own, such as `'pool/tooFew'`, with their types (D86). The [guide](docs/guides/writing-a-notation.md#a-code-of-your-own) says how.
 - `message()` with a code that the package does not have, which the types already refuse, throws a `TypeError` that says so. Before, the error was an internal one.
 
+## 2.6.0
+
+2027-01-01
+
+The code is the same as in 2.6.0-beta.1.
+
+- Fixed: the limits of dice and of steps count all the work of a roll (S1, S19, D88). Before, the dice of an average, a die of digits that are all 0 (`d0%`), and the dice that each modifier or group goes over were not counted, so a short formula could take seconds and a lot of memory. Now it stops with `tooManyDice` or `tooManySteps`. No limit has another number, and what people write is far from them: 10 000 dice with 20 modifiers still roll. With about 40 modifiers, they do not. Every other formula gives the same result.
+- Fixed: a list of parts and a result that come from JSON take time that grows with their size (S19). Before, a list of 2 MB, made by hand with many explosions, kept `roll` and `preview` busy for seconds, and so did a result made by hand in `edit`. The size of a list now counts its names, tables, terms and numbers of thrown dice too. The parts that `edit` gives cost what they did.
+- Fixed: `edit` refuses a value that does not have the shape of a result with "edit takes the result of a roll.", however deep the mistake is. Before, some gave an error of JavaScript, such as "die.thrownIds is not iterable".
+- Fixed: when a roll is edited and a number of the program changed, a part with dice of more than one type keeps its dice (S66, D87). Before, with another `str`, the dice of `(str+1d20+1d6)*1` were rolled again, while `preview` said that they were kept. They are still rolled again in a rare case, when nobody can tell which die had each random number. In a list that one call rolls, a part whose dice exploded or were thrown again keeps them too.
+- Fixed: when a roll is edited and a number of the program changed, the face of a d6 is never a digit of a `d66%`, and a digit is never a d6 (S66). Before, this could happen in a part where the number chooses which of the two is rolled.
+- Fixed: an exception thrown by the `map` of a function is a failure, `functionFailed`, as the one of `evaluate` is. Before, it came out of `tryRoll`. A `map` that is `async` gives `functionResult` (S9); before, its rejection could end the process. A `map` that gives something that is not a number gives `functionResult` too, and not `notFinite`.
+- Fixed: a function that throws something that cannot be turned into text, or whose result throws when it is read, gives `functionFailed`. Before, a `TypeError` came out of `tryRoll`.
+- Fixed: a function that changes the `value` or the `kept` of a die it received gives `functionResult` (S59, D90), and a text in its result has at most `limits.output` characters (S20, D90).
+- Fixed: a notation that uses another copy of diceglot gives a `TypeError` that says so at the first wrong formula. Before, its `DiceError` came out of `tryRoll` with nothing that said why.
+- Fixed: in a list of parts, the symbols of the dice and the numbers of the thrown dice are checked, so two dice never get the same number.
+- Fixed: a function with the name `__proto__` can be added.
+- Fixed: the parts that `edit` gives always roll the first result again, in every notation (D93). Before, the parts of `10 + -7 // 2`, in a notation where `//` rounds down, gave another total, and so did a notation that writes the signs or the notes of a sum in its own way. When a formula cannot be cut, it is one part.
+- Fixed: in a list of parts, one that takes no sign beside it, such as the `7d10>>8` of another package, is read in parentheses. Before, a new part beside it was an error.
+- Fixed: the parts of dice of symbols have a space between them, in the roll and in its `formula`. Before, `1s` and `b` were put together as `1sb`, which is one die of another kind. An error in one of them says its part, with the code `part`. **For who writes a notation with `hasSum: false`:** it has to take a space between two parts.
+- Fixed: the part that `edit` gives for dice of symbols does not have the comment of the formula.
+- Fixed: `preview` shows the dice that a function throws by itself, such as the ones of `bonus(2)`. Before, it showed none, with `unknown: false`.
+- Fixed: `preview` says `unknown: true` for `repeat(1d2, 1d6)`, where a die says how many dice there are. Before, it tried the part twice, and two tries that agreed by chance were enough.
+- Fixed: when a `repeat(1d4, 2d6)` is edited, each time keeps its dice. Before, only the first one did, and the others were rolled again.
+- Fixed: when a part is twice in a list, its dice are used once (S66, D95). The first one has them, and the other one is rolled. Before, both had the same faces, with `reused: true` in the two.
+- Fixed: `limits: { dice: undefined }` in an upper layer leaves the limit of the layer below in the `config` of the engine too. Before, the engine had the limit and its `config` did not, so `configure(before, { mode: 'replace' })` could take a limit away.
+- Fixed: a config that was only `notation: 'auto'` can be put back. Before, it was a `TypeError`.
+- Fixed: a key that an object of the config inherits, as in `Object.create(base)`, counts in `limits` too, and a typo in one is a `TypeError`.
+- Fixed: `with` and `configure` read an `add` object again, so a function that was put in it after the last time is in the new engine. Before, it was in the `config` and not in the formulas.
+- For who writes a notation: `read` can give `notes`, messages for the person about a formula that still rolls, and they are in `outcome.notes`. `notesOfComment(text, end)` makes the one of a free text with a piece of a roll in it, with the new code `notRolled` (D96). The [guide](docs/guides/writing-a-notation.md) has the two.
+- Fixed: the error of `1d20 5` does not suggest Dice Roller any more, which reads it as one die of 205 faces.
+- Fixed: an average counts `min` and `max`, so it is never a number that the roll cannot give (D97). `1d6min5` gives 5.17, and before it gave 3.5.
+- Fixed: in a notation that ignores the count of successes in an average, a group with a count adds its dice too. Before, it counted the averages.
+- When a character does not fit and another one works in its place, the error says it, with the new code `useInstead`: `2d6×2` says to write `*`, and `1D20` to write `d` (S71, D104). These errors were `unexpected`.
+- A chain of more than 10 saved formulas gives the new code `namesTooDeep`, and not `selfRef`, which said that a name was inside itself (S4, D103).
+- Fixed: in RPG Dice Roller, `()` is no longer a `)` with no `(`, `02d6` is wrong at the zero, and `1d+2` and `(1d)` say that the die needs its faces.
+- For who writes a notation: `takesFunctions: true` lets the formulas of a notation with functions of its own call the ones of the program too (D102).
+- For who writes a notation: a typo in `rules`, a symbol that no die shows, a node with a missing field or an argument with no position is a `TypeError` that names it (S26, S68, D101). `build` refuses the steps that a group ignored, such as `explode` and `clamp`.
+- For who writes a modifier: `dice.average` says that the roll is an average, so a modifier that counts can fail with `noAverage`.
+- Fixed: a `DiceError` thrown by `resolve`, `table`, `pick`, `symbolName`, the random source or a loader is thrown by `tryRoll`, as any other exception of them (S14, D98). Before, it was a failure, and it blamed a formula that had no mistake. To make the formula fail, return `{ error }`.
+- Fixed: the text of a list of results with symbols has a `;` between the results, and a `-` for one that is empty: `2 Success, 1 Threat; -; 1 Failure`. Before, nobody could tell where a result ended.
+- Fixed: a number is rounded the same way with and without a sign: `-1/8` is `-0.13`, as `1/8` is `0.13`.
+- Fixed: in RPG Dice Roller, `1.7%0.1` is 0, and not a little less than 0.
+- Fixed: `isName('F')` is `false`. Dice Roller reads `F` as a Fate die, so a formula could never use that name.
+- Fixed: a function that gives more than `limits.results` results fails with `tooManyResults`. Before, it was `functionResult`.
+- Fixed: a wrong `average`, `resolve`, `table`, `symbolName` or `random`, and a function with no `args`, or with no `map` or `evaluate`, is a `TypeError` when the config is made. Before, it was an error in the middle of a roll, or nothing: `average: 'false'` turned the average on. `null` is still taken as none.
+- Fixed: a function that is `undefined` in `functions.add` is not set, as any other key. Before, `{ add: { floor: undefined } }` took `floor` out.
+- Fixed: `random.sequence` and `random.record` refuse a source that is not one when they are called.
+- Fixed: in a list of parts, a first part with two signs, such as `--1d6`, gives the error `part`, as the other ones.
+- Fixed: when a loader aborts the roll in its own call, the other ones of its group are not called.
+- For who writes a notation: `build` refuses explosions, rerolls and unique on dice of digits and of stunts (S68, D99). A die with no faces is always `noFaces`, and before it could roll a 1.
+- Docs: the [average](docs/notations/index.md#average) says what it ignores, and when it is not the average of many rolls. The guide of [extensions](docs/guides/extending.md#functions-and-modifiers-in-an-average) says what a function that throws dice does in one.
+- Docs: [Editing a roll](docs/guides/editing-a-roll.md) says what a die that is `out` does to the rest of its part, that a number of `thrownIds` is of one edit, and what a person can change in a list of parts.
+- Docs: the examples of [names and tables](docs/guides/names-and-tables.md) use a `Map`. With a plain object, a formula with the name `constructor` made `tryRoll` throw. **If your `resolve` or your `table` looks a name up in a plain object, change it.**
+- A modifier of a program can mark a die as a success or a failure, with `dice.mark(piece, 'success')` (D105). The breakdown and `outcome.dice` show it, as they do for a count.
+- New message codes for the notations of other packages: `modifierDice`, for a modifier that is not for these dice, and the note `neverMatches`, for a condition that no face meets (D105).
+- For who writes a notation: `read` can give `closed: true`, for a formula that takes nothing beside it without parentheses, such as a comparison (D106). In a list of parts, the engine puts it in parentheses. Without it, a new `1d4` beside `1d20 + 4 >= 14` went in the target, and the total was wrong with no error.
+- The package has the example notation, `examples/my-notation/my-notation.ts`, which the guides use (D107). It reads what a modifier of the program takes, a number or a condition.
+- The examples in the comments of the API work as they are (D108).
+- The documentation says what was missing or wrong: the number after `r` in Dice Roller is how many times, and not a face; a target on a group of RPG Dice Roller compares the total; the texts of a result are as the person typed them, so they are never HTML; a letter of a name has no accent; and the Stunt dice.
+- The playground: editing a roll of 10 000 dice does not stop the page for seconds any more; an example leaves your names and tables, or gives them back; the result is above the examples, so it is on the screen of a phone; the keyboard stays on Roll after a roll; a link that waits takes the old result away; the line under the formula uses the limits of the screen; the button says when a roll is slow; and a wrong option is said in plain words.
+- The command line example writes a long `--json` one result at a time, ends quietly when its reader stops, and says how to write a seed below zero.
+- `package.json` has `engines`, with Node 22 or later, so npm warns who has an older one (D112). The lowest Node is the same as before.
+
+## 2.5.2
+
+2026-12-31
+
+- Fixed, only for a notation that reads a whole sum as one call of a function: a list of parts can be rolled, previewed, checked and edited again. Before, `{ text: '1d4' }` beside the part that `edit` gave for a `1d6` threw "A part reads in another way in the formula than alone. This is a defect of diceglot." Now the first parts that did not change keep their dice, and the rest is rolled (S66). The [guide](docs/guides/editing-a-roll.md#when-one-call-rolls-the-whole-sum) has the rules. Nothing changes for the notations of this package.
+
 ## 2.5.1
 
 2026-12-31

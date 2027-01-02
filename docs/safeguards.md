@@ -13,13 +13,13 @@ Rules:
 ### S1. At most 10 000 dice in a roll
 
 - **Kind:** performance
-- **Rule:** A roll stops with `tooManyDice` after 10 000 dice. Explosions, rerolls, each roll of a function argument, each table drawn and each saved formula that is used count as dice. The Dice Roller notation does not count the use of a saved formula, only its dice, and S3 stops it. The check comes before the dice are drawn when the count is known.
+- **Rule:** A roll stops with `tooManyDice` after 10 000 dice. Explosions, rerolls, each roll of a function argument, each table drawn and each saved formula that is used count as dice. A die of digits that are all 0 (`d0%`) counts too, though it draws nothing. In an average of Dice Roller or RPG Dice Roller, only the dice of each term are compared with this limit, and S19 stops the whole. The Dice Roller notation does not count the use of a saved formula, only its dice, and S3 stops it. The check comes before the dice are drawn when the count is known.
 - **Why:** A formula from a stranger could keep the CPU and the memory busy with a count such as `99999999d6`, or with explosions that never end.
 - **Evidence:** `10000d6` rolls in about 23 ms in Node 22; 10 001 dice give `tooManyDice` at once (2026-12-20).
-- **Where:** `src/limits.ts`, `src/evaluator/dice.ts`, `src/evaluator/outside.ts`, `src/evaluator/calls.ts`, `src/evaluator/symbols.ts`, `src/evaluator/tables.ts`, `src/evaluator/index.ts`, `docs/notations/index.md`
-- **Guarded by:** `tests/facade.test.ts` "the limit of dice is reached exactly at 10,000, and every saved formula used counts as one"; `tests/functions.test.ts` "the rolls of an argument use the dice of the limit one by one, up to exactly 10,000"; `tests/roll.test.ts` "too many dice is refused before rolling them"; `tests/roll-dice.test.ts` "a huge count of digit dice that throw nothing is refused at once (Safeguard S1)"
+- **Where:** `src/limits.ts`, `src/evaluator/dice.ts`, `src/evaluator/outside.ts`, `src/evaluator/calls.ts`, `src/evaluator/symbols.ts`, `src/evaluator/tables.ts`, `src/evaluator/index.ts`, `src/parts/arrange.ts`, `docs/notations/index.md`
+- **Guarded by:** `tests/edit-calls.test.ts` "a list made by hand does not ask for more places than a roll may have dice (Safeguard S1)"; `tests/facade.test.ts` "the limit of dice is reached exactly at 10,000, and every saved formula used counts as one"; `tests/functions.test.ts` "the rolls of an argument use the dice of the limit one by one, up to exactly 10,000"; `tests/limits-work.test.ts` "a die of digits that are all 0 counts as a die, though it draws nothing (Safeguards S1 and S19)"; `tests/limits-work.test.ts` "the limit of dice is of the whole formula in every way that draws, in each notation of the package (Safeguard S1)"; `tests/roll.test.ts` "too many dice is refused before rolling them"; `tests/roll-dice.test.ts` "a huge count of digit dice that throw nothing is refused at once (Safeguard S1)"
 - **Changing it:** Measure again the time and the memory of the slowest formula that reaches the limit, in Node 22 and in a browser. A lower limit makes valid formulas fail, and a higher one lets more work through: both are a major version (`docs/versioning.md`).
-- **Decisions:** from the start; D16 and D34 make it configurable
+- **Decisions:** from the start; D16 and D34 make it configurable; D88 counts the dice that draw nothing
 - **Status:** active
 
 ### S2. At most 100 results in a list
@@ -49,13 +49,13 @@ Rules:
 ### S4. At most 10 saved formulas inside saved formulas
 
 - **Kind:** stability
-- **Rule:** Saved formulas, and tables inside table cells, nest at most 10 deep; the eleventh is `selfRef`. This also stops a cycle.
+- **Rule:** Saved formulas, and tables inside table cells, nest at most 10 deep; the eleventh is `namesTooDeep`. This also stops a cycle, and the error is `selfRef` when the name is inside itself.
 - **Why:** Without it, a saved formula that uses itself would never end, and a deep chain could overflow the stack of JavaScript.
 - **Evidence:** The stack of JavaScript overflows between about 1 000 and 2 500 levels in Node 22; 10 names of 100 levels each is 1 000 levels, already near the edge (measured 2026-12-20).
-- **Where:** `src/limits.ts`, `src/evaluator/index.ts`, `src/evaluator/tables.ts`
-- **Guarded by:** `tests/facade.test.ts` "ten names across the two notations are fine, and the eleventh is a self reference"
+- **Where:** `src/limits.ts`, `src/evaluator/index.ts`, `src/evaluator/saved.ts`, `src/evaluator/tables.ts`
+- **Guarded by:** `tests/facade.test.ts` "ten names across the two notations are fine, and the eleventh is too many"
 - **Changing it:** Measure the stack again with the product of this limit and S6. A higher limit can turn a message into a stack overflow, so it may only go down (D16).
-- **Decisions:** from the start; D16 makes it lower-only
+- **Decisions:** from the start; D16 makes it lower-only, D103
 - **Status:** active
 
 ### S5. A formula has at most 1 000 characters
@@ -73,7 +73,7 @@ Rules:
 ### S6. At most 100 levels of expressions
 
 - **Kind:** stability
-- **Rule:** A formula has at most 100 levels of expressions, signs included: the top expression is level 1, so 99 parentheses roll and 100 give `tooDeep`. 101 signs `-` also give `tooDeep`. The notations of the package count while they read, and the engine counts the levels of every tree that a notation gives, so the limit holds for a notation that does not count.
+- **Rule:** A formula has at most 100 levels of expressions, signs included: the top expression is level 1, so 99 parentheses roll and 100 give `tooDeep`. 101 signs `-` also give `tooDeep`. The notations of the package count while they read, and the engine counts the levels of every tree that a notation gives, so the limit holds for a notation that does not count. Two things are not the same everywhere: Dice Roller counts two levels for a sign before parentheses, so 50 pairs of `(-` are `tooDeep` there and roll in the others; and the engine does not count the right side of a power, so a chain of `^` in RPG Dice Roller has only the limit of the length, and the one of the stack (S22).
 - **Why:** Each level is a call of the reader and of the evaluator, so a deep formula could overflow the stack of JavaScript.
 - **Evidence:** The stack overflows between about 1 000 and 2 500 levels in Node 22 (measured 2026-12-20); a browser may have less.
 - **Where:** `src/limits.ts`, `src/check.ts`, `src/diceroller/parser.ts`, `src/rpgdiceroller/parser.ts`, `src/basic/parser.ts`
@@ -109,9 +109,9 @@ Rules:
 ### S9. A function or modifier that is asynchronous is refused
 
 - **Kind:** stability
-- **Rule:** An external function or modifier that returns a `Promise` is refused with `functionResult`, and the `Promise` gets `.then(undefined, () => undefined)`.
+- **Rule:** An external function (its `evaluate` or its `map`) or modifier that returns a `Promise` is refused with `functionResult`, and the `Promise` gets `.then(undefined, () => undefined)`.
 - **Why:** The evaluator is synchronous. A `Promise` it ignores could reject later, and a rejection nobody handles ends the Node process.
-- **Evidence:** A test rejects the promise on purpose and watches for `unhandledRejection` (2026-12-20).
+- **Evidence:** A test rejects the promise on purpose and watches for `unhandledRejection` (2026-12-20). The `map` of a function had no check, and its rejection ended the process (2026-12-31).
 - **Where:** `src/evaluator/custom.ts`, `src/evaluator/calls.ts`
 - **Guarded by:** `tests/functions.test.ts` "a Promise becomes functionResult, and a rejection is not left unhandled"; `tests/modifiers.test.ts` "a Promise becomes functionResult, and a rejection is not left unhandled"
 - **Changing it:** `rollAsync` is for tables and saved formulas only (D23). Functions stay synchronous; changing that is a decision of its own.
@@ -138,8 +138,8 @@ Rules:
 - **Evidence:** The test recomputes every hash on each run (2026-12-20).
 - **Where:** `tests/frozen.json`, `tests/frozen.test.ts`
 - **Guarded by:** `tests/frozen.test.ts` "every frozen file is where frozen.json says and has the same bytes"
-- **Changing it:** Only a parity fix, explained in the pull request and the CHANGELOG, with the list updated in the same commit.
-- **Decisions:** D44, D69
+- **Changing it:** Only a parity fix, explained in the pull request and the CHANGELOG, with the list updated in the same commit. A new file of recorded rolls takes a decision, as D109, and changes none of the others.
+- **Decisions:** D44, D69, D109
 - **Status:** active
 
 ### S12. A random number outside 0 up to 1 stops the roll
@@ -169,13 +169,13 @@ Rules:
 ### S14. The error of the source or of a callback reaches the caller unchanged
 
 - **Kind:** stability
-- **Rule:** An exception thrown by the random source, `resolve`, `table`, `pick` or `symbolName` reaches the caller of `roll` as it is, also through functions and modifiers, with or without a `try` in them. It never becomes `functionFailed`, and a function or a modifier that catches it cannot give a result: the roll stops at the end with the first such error. A `DiceError` thrown by a callback passes unchanged too.
+- **Rule:** An exception thrown by the random source, `resolve`, `table`, `pick` or `symbolName` reaches the caller of `roll` as it is, also through functions and modifiers, with or without a `try` in them. It never becomes `functionFailed`, and a function or a modifier that catches it cannot give a result: the roll stops at the end with the first such error. A `DiceError` thrown by a callback, by a loader or by an abort passes unchanged too: `tryRoll` throws it, and does not give it as a failure of the formula.
 - **Why:** An exception of the program is a mistake of the program. Hiding it in `functionFailed`, or swallowing it, shows the user a wrong result or a message that blames the formula.
 - **Evidence:** Before, the engine gave `functionFailed` inside `repeat(2, x)` and in a modifier without a `try`, and swallowed the error where there was a `try` (measured 2026-12-20).
-- **Where:** `src/evaluator/host.ts`, `src/evaluator/calls.ts`, `src/evaluator/custom.ts`, `src/evaluator/tables.ts`, `src/evaluator/index.ts`
-- **Guarded by:** `tests/host-errors.test.ts` "an exhausted sequence reaches the caller through every function and modifier"; `tests/host-errors.test.ts` "resolve, table and pick that throw give the same error on top and inside repeat"
+- **Where:** `src/evaluator/host.ts`, `src/evaluator/calls.ts`, `src/evaluator/custom.ts`, `src/evaluator/tables.ts`, `src/evaluator/index.ts`, `src/engine.ts`
+- **Guarded by:** `tests/host-errors.test.ts` "a DiceError of the program is thrown, and is never a failure of the formula (Safeguard S14)"; `tests/host-errors.test.ts` "an exhausted sequence reaches the caller through every function and modifier"; `tests/host-errors.test.ts` "resolve, table and pick that throw give the same error on top and inside repeat"
 - **Changing it:** Letting an exception become a result or a `functionFailed` again is a major version.
-- **Decisions:** D35
+- **Decisions:** D35, D98
 - **Status:** active
 
 ### S15. A callback that returns the wrong shape throws a TypeError that names it
@@ -193,13 +193,13 @@ Rules:
 ### S16. A random that is not a function or a source throws before the roll
 
 - **Kind:** stability
-- **Rule:** `RollRequest.random` is a function, or an object with a `next` method. `undefined` and `null` mean no source, and `Math.random` is used. Anything else throws a `TypeError` before the roll starts, even in a formula without dice (`1+2`).
+- **Rule:** `RollRequest.random` is a function, or an object with a `next` method. `undefined` and `null` mean no source, and `Math.random` is used. Anything else throws a `TypeError` when the configuration is made, or at the start of the call, even in a formula without dice (`1+2`).
 - **Why:** Without it, a wrong `random` gives an unclear `TypeError` only when a die was drawn, and `functionFailed` inside a function. A mistake of the program must show at once and in the same way.
 - **Evidence:** `random: 5` and `random: {}` throw `TypeError` in `1+2` and in `1d6`; `random: null` rolls with `Math.random` (2026-12-20).
-- **Where:** `src/evaluator/index.ts`, `src/attempts.ts`
-- **Guarded by:** `tests/random.test.ts` "a random that is neither a function nor a source throws a TypeError, even in a formula without dice"; `tests/random.test.ts` "a random of null or undefined is no random: Math.random is used"
+- **Where:** `src/types.ts`, `src/config/validate.ts`, `src/evaluator/index.ts`, `src/attempts.ts`
+- **Guarded by:** `tests/config-shape.test.ts` "a wrong value of a key is a TypeError in the config, in `with` and in a call"; `tests/random.test.ts` "a random that is neither a function nor a source throws a TypeError, even in a formula without dice"; `tests/random.test.ts` "a random of null or undefined is no random: Math.random is used"
 - **Changing it:** Accepting more kinds of source is a minor version. Refusing one that works today is a major version.
-- **Decisions:** none
+- **Decisions:** D100
 - **Status:** active
 
 ### S17. Every limit has a ceiling
@@ -229,25 +229,25 @@ Rules:
 ### S19. A roll does at most 200 000 steps of work
 
 - **Kind:** security, performance
-- **Rule:** A roll counts its work in steps (`limits.steps`, 200 000 by default, at most 1 000 000): every node of a formula that is worked out, every die drawn, and the nodes of each formula or table cell that is read (a text that comes again from the memo of readings, S25, is not counted again). Past the limit, the roll stops with `tooManySteps`.
-- **Why:** The limits on dice, names and length each look at one thing. Together they still let a stranger's formula spend seconds: a formula can be long, use many saved formulas, and each of those can be long too. Reading is work too, and without counting it, 3 000 different saved formulas of 10 000 characters (the ceilings of `names` and `length`) would only cost 3 000 steps.
-- **Evidence:** About 100 to 150 ns per node worked out in Node 22, so the ceiling is under 0.2 s. `repeat(100, max(repeat(100, 1+1+...)))` with a chain of 200 terms stops in about 40 ms. 29 saved formulas of 100 saved formulas each, every one a different chain of 4 990 terms, with `names` 3 000 and `length` 10 000, stop with `tooManySteps` in about 80 ms (before, with the limits raised by hand, they overflowed the stack) (2026-12-20).
-- **Where:** `src/evaluator/values.ts`, `src/evaluator/index.ts`, `src/evaluator/dice.ts`, `src/evaluator/symbols.ts`, `src/evaluator/calls.ts`, `src/evaluator/tables.ts`, `src/limits.ts`
-- **Guarded by:** `tests/limits.test.ts` "steps: a long chain inside two repeats stops with tooManySteps in under 2 seconds"; `tests/limits.test.ts` "steps: a fan of saved formulas, ten on each of four levels, ends with a message"; `tests/limits-config.test.ts` "3000 different saved formulas of 10 000 characters stop with tooManySteps in under 2 seconds"
+- **Rule:** A roll counts its work in steps (`limits.steps`, 200 000 by default, at most 1 000 000): every node of a formula that is worked out, every die drawn, every die that is made with no draw (an average, and digits that are all 0), half a step for each die that a step of a term goes over, half a step for each die of a group and for each piece that its steps after the first go over, and the nodes of each formula or table cell that is read (a text that comes again from the memo of readings, S25, is not counted again). A list of parts is work too: the size of all its lists is compared with the same limit before anything is read, and the work of `edit`, `preview` and the roll of a list grows with that size, and not with its square. Past the limit, the roll stops with `tooManySteps`.
+- **Why:** The limits on dice, names and length each look at one thing. Together they still let a stranger's formula spend seconds: a formula can be long, use many saved formulas, and each of those can be long too. Reading is work too, and without counting it, 3 000 different saved formulas of 10 000 characters (the ceilings of `names` and `length`) would only cost 3 000 steps. Each step of a term filters, and often sorts, all its dice: a chain of `k` on 10 000 dice took seconds and counted nothing.
+- **Evidence:** About 100 to 150 ns per node worked out in Node 22, so the ceiling is under 0.2 s. `repeat(100, max(repeat(100, 1+1+...)))` with a chain of 200 terms stops in about 40 ms. 29 saved formulas of 100 saved formulas each, every one a different chain of 4 990 terms, with `names` 3 000 and `length` 10 000, stop with `tooManySteps` in about 80 ms (before, with the limits raised by hand, they overflowed the stack) (2026-12-20). With the default limits, the slowest formulas found that still roll are 9 999 dice with 37 steps, in about 0.27 s, and 9 999 dice with 400 targets in one count, in about 0.25 s. 9 999 dice with a chain of steps as long as a formula may be took 1 to 2 s before, and stop now (2027-01-01).
+- **Where:** `src/parts/read.ts`, `src/parts/arrange.ts`, `src/parts/known.ts`, `src/parts/outcome.ts`, `src/evaluator/values.ts`, `src/evaluator/index.ts`, `src/evaluator/dice.ts`, `src/evaluator/symbols.ts`, `src/evaluator/steps.ts`, `src/evaluator/groups.ts`, `src/evaluator/calls.ts`, `src/evaluator/tables.ts`, `src/limits.ts`
+- **Guarded by:** `tests/edit-from-json.test.ts` "every list of a part counts in its size (Safeguard S19)"; `tests/edit-from-json.test.ts` "the explosions that wait for a place again are not quadratic: four times as many go over about four times the items"; `tests/edit-from-json.test.ts` "the names that a part read are looked up once, however many they are"; `tests/edit-from-json.test.ts` "a saved text longer than any formula can be is refused, and not read again for each node"; `tests/limits-work.test.ts` "the limit of steps stops every way of rolling, in each notation of the package (Safeguard S19)"; `tests/limits-work.test.ts` "a step of the dice costs half a step of work for each die, rounded up, and an average pays the same (Safeguard S19)"; `tests/limits-work.test.ts` "a group costs half a step for each of its dice, and so does each step after the first and each group around it"; `tests/limits.test.ts` "steps: a long chain inside two repeats stops with tooManySteps in under 2 seconds"; `tests/limits.test.ts` "steps: a fan of saved formulas, ten on each of four levels, ends with a message"; `tests/limits-config.test.ts` "1000 different saved formulas of 10 000 characters stop with tooManySteps in under 2 seconds"
 - **Changing it:** Measure again the slowest formula that stays under the limit, with every other limit at its ceiling. Not counting a part of the work (a new kind of node, a read) brings back the cost this limit stops.
-- **Decisions:** D34
+- **Decisions:** D34, D88
 - **Status:** active
 
 ### S20. A breakdown has at most 100 000 characters, checked while it is put together
 
 - **Kind:** memory
-- **Rule:** The breakdown, and the text of a table cell, have at most `limits.output` characters (100 000 by default, at most 1 000 000); more is `tooMuchOutput`. The size is checked while the text is put together: `render` gives each piece the room that is left, and stops at the first piece that goes over. A saved formula, an inline roll and each roll of the argument of a function use the room of the text around them, so nothing is counted twice and no join builds more than the limit before it is checked.
+- **Rule:** The breakdown, the text of a table cell, and each text in the result of a function have at most `limits.output` characters (100 000 by default, at most 1 000 000); more is `tooMuchOutput`. The size is checked while the text is put together: `render` gives each piece the room that is left, and stops at the first piece that goes over. A saved formula, an inline roll and each roll of the argument of a function use the room of the text around them, so nothing is counted twice and no join builds more than the limit before it is checked.
 - **Why:** A table cell of text that is long enough to pass the reading, rolled a hundred times, wrote a breakdown of 9.9 MB before; at the ceilings, a join would pass the largest text of V8 (536 870 888 characters) and throw a bare `RangeError`.
 - **Evidence:** `repeat(100, [[T]])` with a cell of 99 000 characters: 9 900 211 characters before; now it stops at the second roll. 1 000 pieces of 1 000 characters with room for 100 000 call `text()` at most 101 times, and 100 rolls of an argument with room for 10 000 at most 11 (2026-12-20).
-- **Where:** `src/evaluator/breakdown.ts`, `src/evaluator/tables.ts`, `src/evaluator/inline.ts`
-- **Guarded by:** `tests/limits.test.ts` "render checks the size while it puts the text together: 1 000 pieces of 1 000 characters stop after 101"; `tests/limits.test.ts` "the pieces of a function call stop at the room too: 100 rolls of 1 000 characters, with room for 10 000, stop after 11"; `tests/limits.test.ts` "output: a breakdown over the limit stops the roll, and a table cell of text over the limit too"
+- **Where:** `src/evaluator/breakdown.ts`, `src/evaluator/tables.ts`, `src/evaluator/inline.ts`, `src/evaluator/calls.ts`
+- **Guarded by:** `tests/functions.test.ts` "a text in the result of a function is as long as the breakdown may be, and no longer (Safeguard S20)"; `tests/limits.test.ts` "render checks the size while it puts the text together: 1 000 pieces of 1 000 characters stop after 101"; `tests/limits.test.ts` "the pieces of a function call stop at the room too: 100 rolls of 1 000 characters, with room for 10 000, stop after 11"; `tests/limits.test.ts` "output: a breakdown over the limit stops the roll, and a table cell of text over the limit too"
 - **Changing it:** Measure again the largest breakdown that is built, in memory and time, at the ceiling. Measuring after the text is built brings back the 9.9 MB.
-- **Decisions:** D34
+- **Decisions:** D34, D90
 - **Status:** active
 
 ### S21. A parser checks the length before any work
@@ -265,11 +265,11 @@ Rules:
 ### S22. The tree is walked without recursion
 
 - **Kind:** stability
-- **Rule:** What goes down a tree the length of a chain of operators (`1+1+1+...`) uses a loop and a list of what is left, never a call for each level: the evaluator (`binary`, and the total of a chain), `hasDiceOrCall`, and the names of a cell. The order in which the nodes are visited does not change, so neither do the draws. A `RangeError` of the stack that still gets out of the engine is `tooDeep`, unless it came from a callback of the program (`resolve`, `table`, `pick`, `symbolName` or the random source): that one reaches the caller as it is (S14).
+- **Rule:** What goes down a tree the length of a chain of operators (`1+1+1+...`) uses a loop and a list of what is left, never a call for each level: the evaluator (`binary`, and the total of a chain), `hasDiceOrCall`, and the names of a cell. The right side of a power is the exception: it is a call. With the limit of 1 000 characters that is at most 500 levels, and a longer chain ends in `tooDeep` when the stack does. The order in which the nodes are visited does not change, so neither do the draws. A `RangeError` of the stack that still gets out of the engine is `tooDeep`, unless it came from a callback of the program (`resolve`, `table`, `pick`, `symbolName` or the random source): that one reaches the caller as it is (S14).
 - **Why:** Before, each level of a chain was a call. With its limits, eight saved formulas of 400 terms inside each other already made `roll` throw a `RangeError`, and with the ceiling of `length`, one chain of 5 000 terms did too.
 - **Evidence:** Before, eight nested saved formulas of 400 terms (about 800 characters, all valid) throw a `RangeError` in Node 22; one chain of 4 990 terms with `length` 10 000 overflows in the evaluator and in the rest. Now both roll, and with `--stack-size` 120, 100, 80 and 65 the deep formula is `tooDeep` when the parser overflows (2026-12-20). The whole suite, with the test of the small stack, passes on Node 24.24.0 too, and the CI runs the tests on Node 24 as well as on the Node of `.nvmrc` (2026-12-21).
 - **Where:** `src/evaluator/index.ts`, `src/ast.ts`, `src/evaluator/tables.ts`, `src/engine.ts`
-- **Guarded by:** `tests/limits.test.ts` "a chain of operators is rolled with a loop: the limits that raise the length let 4 990 terms through"; `tests/limits.test.ts` "an overflow of the stack inside a callback of the program reaches the caller as it is, and one inside the package is tooDeep"; `tests/limits.test.ts` "every overflow of the stack with a small stack is tooDeep, never a RangeError"; `tests/limits-config.test.ts` "one chain of 4990 terms rolls alone, in a group, in repeat and in a table cell"
+- **Guarded by:** `tests/limits.test.ts` "a chain of operators is rolled with a loop: the limits that raise the length let 4 990 terms through"; `tests/limits.test.ts` "an overflow of the stack inside a callback of the program reaches the caller as it is"; `tests/limits.test.ts` "every overflow of the stack with a small stack is tooDeep, never a RangeError"; `tests/limits-config.test.ts` "one chain of 4990 terms rolls alone, in a group, in repeat and in a table cell"
 - **Changing it:** Measure the deepest chain that rolls with a small stack (`--stack-size`) in Node and, if you can, in a browser. A new walk over the tree has to be a loop too.
 - **Decisions:** D46
 - **Status:** active
@@ -317,7 +317,7 @@ Rules:
 - **Why:** A host that changes a config after handing it over, or a typo such as `notaton`, would otherwise change a roll in silence. A seeded source has to go on moving its own state, and a deep freeze would make it throw in an ES module.
 - **Evidence:** A config with a seeded source keeps rolling after it is frozen (2026-12-20).
 - **Where:** `src/config/validate.ts`, `src/config/merge.ts`, `src/engine.ts`
-- **Guarded by:** `tests/config.test.ts` "a key that is not known throws a TypeError with its name, at every level"; `tests/config.test.ts` "the merged config is frozen one level deep, and the objects inside it, but not random, functions or what table gives"; `tests/config.test.ts` "engine.config is frozen one level deep and has no defaults of the package; random keeps going"
+- **Guarded by:** `tests/notation-mistakes.test.ts` "a rule with a typo is a TypeError, and a right one is not (Safeguard S26)"; `tests/config-again.test.ts` "a key that an object of the config inherits counts as its own, and a typo in it is seen (Safeguard S26)"; `tests/config.test.ts` "a key that is not known throws a TypeError with its name, at every level"; `tests/config.test.ts` "the merged config is frozen one level deep, and the objects inside it, but not random, functions or what table gives"; `tests/config.test.ts` "engine.config is frozen one level deep and has no defaults of the package; random keeps going"
 - **Changing it:** A deeper freeze breaks the seeded sources, so it needs a new design for them. Accepting an unknown key is a major version.
 - **Decisions:** D68 takes out `dicerollerDefaults`
 - **Status:** active
@@ -373,13 +373,13 @@ Rules:
 ### S31. The detail of a roll is put together once, and the result has a size ceiling
 
 - **Kind:** memory, performance
-- **Rule:** `evaluateFormula` puts the breakdown together once, up to where the formula ends (`render(0, end)`). The `text` of the result uses it, and the `breakdown` is it plus the free text, which has no snippets. A second assembly, anywhere, is a mistake. The size of the whole stays within `limits.output`, free text included. The JSON of the result of the heaviest formulas that pass the limits is at most 10 MB with `detail: 'full'`, and a result of `10000d6` with `detail: 'none'` keeps at most 168 KB.
+- **Rule:** `evaluateFormula` puts the breakdown together once, up to where the formula ends (`render(0, end)`). The `text` of the result uses it, and the `breakdown` is it plus the free text, which has no snippets. A second assembly, anywhere, is a mistake. The size of the whole stays within `limits.output`, free text included. The JSON of the result of the heaviest formulas that pass the default limits, or the ceilings of `steps`, `output` and `results`, is at most 10 MB with `detail: 'full'`. With `dice` raised there is no ceiling of size: a die takes about 320 characters. Also, and a result of `10000d6` with `detail: 'none'` keeps at most 168 KB.
 - **Why:** The breakdown can be megabytes in the worst case (S20). To build it again for `text` would double that cost and the memory it holds at the end of the roll. A result bigger than that cannot be sent to a Worker or saved.
-- **Evidence:** `renderCalls` counts one assembly for `1d20+5: Attack`, `repeat(3, 1d6)`, `x+1` with a saved formula that has a die, `[[2d6]]+1` and `{3d6}kh2+x`; the pieces inside saved formulas, arguments and inline rolls are made by the assembly of the top and do not count (2026-12-20). The heaviest formula that passes the default limits has 1.1 MB of JSON with `detail: 'full'`, and the one that passes the ceilings has 2.9 MB (2026-12-20).
+- **Evidence:** `renderCalls` counts one assembly for `1d20+5: Attack`, `repeat(3, 1d6)`, `x+1` with a saved formula that has a die, `[[2d6]]+1` and `{3d6}kh2+x`; the pieces inside saved formulas, arguments and inline rolls are made by the assembly of the top and do not count (2026-12-20). The heaviest formula that passes the default limits has 1.1 MB of JSON with `detail: 'full'`, and the one that passes the ceilings has 2.9 MB (2026-12-20). With many dice: `9999d6` has 3.0 MB, and 5.0 MB inside 37 groups, the most that the default limits let through; `99999d6` has 30 MB with `dice` at its ceiling (2027-01-01).
 - **Where:** `src/evaluator/breakdown.ts`, `src/evaluator/index.ts`
-- **Guarded by:** `tests/results.test.ts` "the detail of a roll is put together once (renderCalls): free text, repeat and a saved formula with a die"; `tests/results-size.test.ts` "the heaviest results that pass the limits have at most 10 MB of JSON with detail full"; `tests/results-size.test.ts` "a result of 10000d6 with detail none keeps at most 168 KB"
+- **Guarded by:** `tests/results-size.test.ts` "the heaviest results with many dice have at most 10 MB of JSON with the default limits"; `tests/results.test.ts` "the detail of a roll is put together once (renderCalls): free text, repeat and a saved formula with a die"; `tests/results-size.test.ts` "the heaviest results that pass the limits have at most 10 MB of JSON with detail full"; `tests/results-size.test.ts` "a result of 10000d6 with detail none keeps at most 168 KB"
 - **Changing it:** Measure again the time and the heap of the heavy formulas of `scripts/bench.mjs`. A second assembly of the detail is a decision of its own, and so is a higher ceiling of size or of heap: the 168 KB are not to be raised.
-- **Decisions:** none
+- **Decisions:** D89
 - **Status:** active
 
 ### S32. A roll that is not asynchronous never takes a Promise or a `signal` in silence
@@ -517,13 +517,13 @@ Rules:
 ### S43. The floors of coverage and of the number of tests never go down
 
 - **Kind:** parity, stability
-- **Rule:** The coverage of `src/` (as a whole and per file) and the number of tests have a floor in `tests/floors.json`. `npm run test:coverage` fails below any of them. A change that raises one may raise its floor.
+- **Rule:** The coverage of `src/` (as a whole and per file) and the number of tests have a floor in `tests/floors.json`. `npm run test:coverage` fails below any of them. A change that raises one may raise its floor. The tests of the parity files (`parity-*.test.ts`) are not in the number, because S11 freezes those files.
 - **Why:** A test that is deleted, or code that stops being tested, would go unseen.
-- **Evidence:** The floors are the values measured on 2026-12-20: 99.5 % of lines, 97.5 % of branches and 99 % of functions as a whole. Node's own report merged the coverage of the test processes in the order the directory listed them, so the same tests gave different numbers (`src/evaluator/result.ts`: 100 % or 95 % of branches). Since 2026-12-21 `scripts/coverage.mjs` reads the coverage of V8 (`NODE_V8_COVERAGE`) and merges it with Node's rules in a fixed order: three runs gave the same numbers, all at or above the floors, and no floor changed. D69 changed the floor of the count, from 3,985 to 1,661, only because two notations moved with their tests: they have 3,431 and 38 in their repositories. No floor of a file that stays went down.
+- **Evidence:** The floors are the values measured on 2026-12-20: 99.5 % of lines, 97.5 % of branches and 99 % of functions as a whole. Node's own report merged the coverage of the test processes in the order the directory listed them, so the same tests gave different numbers (`src/evaluator/result.ts`: 100 % or 95 % of branches). Since 2026-12-21 `scripts/coverage.mjs` reads the coverage of V8 (`NODE_V8_COVERAGE`) and merges it with Node's rules in a fixed order: three runs gave the same numbers, all at or above the floors, and no floor changed. D69 changed the floor of the count, from 3,985 to 1,661, only because two notations moved with their tests: they have 3,431 and 38 in their repositories. No floor of a file that stays went down. D110 took the parity files out of the count. They were 804 of about 2,000 tests, one for each recorded formula, and the floor was 300 under the number of tests, so 300 could be deleted and nobody would know. The new floor, 1,191, is the number of the other tests on 2027-01-01.
 - **Where:** `scripts/coverage.mjs`, `tests/floors.json`
 - **Guarded by:** `scripts/coverage.mjs` "tests ran; the floor is"
 - **Changing it:** Only a new `D` decision that names S43. Merging two tests on purpose keeps the count with subtests.
-- **Decisions:** D45, D69
+- **Decisions:** D45, D69, D110
 - **Status:** active
 
 ### S44. The CI fails on an out-of-date API report, a missing comment or bad TSDoc
@@ -553,25 +553,25 @@ Rules:
 ### S46. The package is ESM only, with one entry and one type file
 
 - **Kind:** compatibility
-- **Rule:** `package.json` has `type: "module"`, `exports` with `"."` (`types` and `default`) and `"./package.json"`, `files` with `dist` and `docs`, and one `dist/index.d.ts`. `publint` and `attw --profile esm-only` pass in the CI. Raising the lowest Node (`.nvmrc`, 22.18) is a major version.
+- **Rule:** `package.json` has `type: "module"`, `exports` with `"."` (`types` and `default`) and `"./package.json"`, `files` with `dist`, `docs` and the example notation (D107), and one `dist/index.d.ts`. No file of `examples/` can be imported by the name of the package. `engines` says Node 22 or later. `publint` and `attw --profile esm-only` pass in the CI. Raising the lowest Node is a major version. The one of `.nvmrc`, 22.18, is for the tests.
 - **Why:** Users and bundlers read the package through these keys. A change in them can break an install without any code change.
 - **Evidence:** `npm run lint:package` passes on the package (2026-12-20).
 - **Where:** `package.json`, `build.mjs`
 - **Guarded by:** `tests/safeguards-cases.test.ts` "the package is ESM only with one entry and one type file"
 - **Changing it:** Run `npm run lint:package` again, with the new shape, and write the major version in the CHANGELOG.
-- **Decisions:** D4
+- **Decisions:** D4; D107 adds the example notation, and D112 adds `engines`
 - **Status:** active
 
 ### S47. Publishing is only through the workflow, with trusted publishing
 
 - **Kind:** security, compatibility
-- **Rule:** The package is published only by `.github/workflows/publish.yml`, with trusted publishing (no npm token) and provenance. The tag has to be `v` plus the version of `package.json`. A pre-release goes to the dist-tag `next`, never to `latest`. Nothing from 2.0.0 on is unpublished.
+- **Rule:** The package is published only by `.github/workflows/publish.yml`, with trusted publishing (no npm token) and provenance. The tag has to be `v` plus the version of `package.json`. A pre-release goes to the dist-tag `next`, never to `latest`. One job tests and packs, and another publishes that file. Nothing from 2.0.0 on is unpublished.
 - **Why:** A token in the repository can be stolen, and a wrong tag or a pre-release on `latest` reaches every user.
 - **Evidence:** The workflow reads the tag and the version before it publishes (2026-12-20).
 - **Where:** `.github/workflows/publish.yml`
 - **Guarded by:** `.github/workflows/publish.yml` "does not match the version"; `.github/workflows/publish.yml` "case "$VERSION" in"
 - **Changing it:** Do not add a token. A change in the workflow has to be tested with a release of a pre-release version. The versions before 2.0.0 were removed once (D72); npm never lets a number be used again.
-- **Decisions:** D4, D5, D72
+- **Decisions:** D4, D5, D72, D111
 - **Status:** active
 
 ### S48. Infinite explosions and rerolls stop at 100 in Dice Roller
@@ -605,7 +605,7 @@ Rules:
 - **Why:** The global config is shared by every module of a program. A library that took it would roll in another notation, with other limits or another random source, because of a call it never saw.
 - **Evidence:** A `configure({ notation: obsidiandiceroller })` changes the loose functions and leaves an instance of `createEngine` reading with its own notation (the test below).
 - **Where:** `src/engine.ts`
-- **Guarded by:** `tests/config.test.ts` "configure changes the loose functions and not an instance of createEngine, and gives back the config it replaced"
+- **Guarded by:** `tests/config-again.test.ts` "the config of any engine makes the same engine"; `tests/config.test.ts` "configure changes the loose functions and not an instance of createEngine, and gives back the config it replaced"
 - **Changing it:** It is a decision of its own: a library that wants the global config would have to ask for it by name.
 - **Decisions:** D2, D39
 - **Status:** active
@@ -661,13 +661,13 @@ Rules:
 ### S55. The playground and the CLI run on the built package
 
 - **Kind:** compatibility
-- **Rule:** The examples and the playground import `diceglot` by its name and run on the built package in `dist/`, never on `src/`. The notations of other packages that the playground offers are built from their source, with that same copy of `diceglot`. `paths` that point `diceglot` to `../src/index.ts` are only in `examples/tsconfig.json` (and `playground/tsconfig.json`), and only for the type check.
+- **Rule:** The examples and the playground import `diceglot` by its name and run on the built package in `dist/`, never on `src/`. In the root of the site, it is the `dist/` of the newest release (D114). The notations of other packages that the playground offers are built from their source, with that same copy of `diceglot`. `paths` that point `diceglot` to `../src/index.ts` are only in `examples/tsconfig.json`, `playground/tsconfig.json` and `tests/tsconfig.json`, and only for the type check.
 - **Why:** The demo has to test what goes to npm, not the source. It also has to fail, in the same way as a user, when the package is not built or its `exports` are wrong.
 - **Evidence:** `node examples/cli/main.ts` resolves `diceglot` through the `exports` of the package (self reference) and, without `dist/`, stops with the message "Run `npm run build` first" (2026-12-21).
-- **Where:** `examples/cli/main.ts`, `examples/my-notation/my-notation.ts`, `examples/tsconfig.json`, `playground/build.mjs`, `playground/tsconfig.json`
+- **Where:** `examples/cli/main.ts`, `examples/my-notation/my-notation.ts`, `examples/tsconfig.json`, `playground/build.mjs`, `playground/tsconfig.json`, `tests/tsconfig.json`
 - **Guarded by:** `tests/examples.test.ts` "Safeguard S55: the CLI imports the package by name and never reads src/"; `tests/examples.test.ts` "the CLI rolls with a seed and prints the text"; `tests/examples.test.ts` "the tests of the example notation pass on the built package"; `tests/examples.test.ts` "Safeguard S55: the playground bundle uses dist/ through an alias, and the paths to src/ are only for the types"
 - **Changing it:** A decision that names S55. Check that `npm run check` and `npm run lint` still work in a clone that has not been built (D41).
-- **Decisions:** D41
+- **Decisions:** D41, D92, D114
 - **Status:** active
 
 ### S56. The registry of safeguards is checked
@@ -697,25 +697,25 @@ Rules:
 ### S58. The package has no runtime dependencies
 
 - **Kind:** security, performance
-- **Rule:** `dependencies`, `peerDependencies` and `optionalDependencies` are empty or absent, and `sideEffects` is `false`. The `devDependencies` are only the ones of a closed list in the test; a new one enters only by a decision that names it. The CLI adds no dependency. The playground takes only the notations it offers from other packages, each one by the address of a commit, and `diceglot` as a link to this repository, so that they find the one copy of the engine (D69).
+- **Rule:** `dependencies`, `peerDependencies` and `optionalDependencies` are empty or absent, and `sideEffects` is `false`. The `devDependencies` are only the ones of a closed list in the test; a new one enters only by a decision that names it. The CLI adds no dependency. The playground takes only the notations it offers from other packages, each one by the address of a commit, and `diceglot` as a link to this repository, so that they find the one copy of the engine (D69). `overrides` keeps it so for a pre-release too (D113).
 - **Why:** Every dependency is code that runs in the program of every user, and a supply chain risk.
 - **Evidence:** The package has none, and the dev tools are the ones of the closed list (2026-12-20).
 - **Where:** `package.json`
 - **Guarded by:** `tests/safeguards-cases.test.ts` "the package has no runtime dependencies, no side effects and only the listed dev dependencies"
 - **Changing it:** A decision that names S58. A change that installs a new dev dependency adds its name to the list in the test in the same commit.
-- **Decisions:** D25, D69
+- **Decisions:** D25, D69, D113
 - **Status:** active
 
 ### S59. The contract of the extensions is checked
 
 - **Kind:** stability
-- **Rule:** An external modifier only receives and only changes the pieces of its own dice; a piece that is discarded is not drawn again; `reroll` and `score` after a group are refused. The return of a function is checked (`functionResult`, a number that is not finite, a die of another roll).
+- **Rule:** An external modifier only receives and only changes the pieces of its own dice; a piece that is discarded is not drawn again nor marked; `reroll`, `score` and `mark` after a group are refused. The return of a function is checked (`functionResult`, a number that is not finite, a die of another roll, a die whose `value` or `kept` the function changed).
 - **Why:** An extension is code of another author. Without the checks, it could break the totals, the highlight or the limits of the roll.
 - **Evidence:** The tests below try each wrong use (2026-12-20).
 - **Where:** `src/evaluator/custom.ts`, `src/evaluator/groups.ts`, `src/evaluator/calls.ts`
-- **Guarded by:** `tests/modifiers.test.ts` "a piece that is not one of the dice of the modifier is refused"; `tests/modifiers.test.ts` "a piece that is discarded cannot be drawn again, and discarding it twice is not an error"; `tests/modifiers.test.ts` "reroll and score after a group are errors of the modifier, and fail reaches the user"; `tests/functions.test.ts` "an invalid return becomes functionResult"
+- **Guarded by:** `tests/functions.test.ts` "a function that changes a die it received gives an invalid result (Safeguard S59)"; `tests/modifiers.test.ts` "a piece that is not one of the dice of the modifier is refused"; `tests/modifiers.test.ts` "a piece that is discarded cannot be drawn again, and discarding it twice is not an error"; `tests/modifiers.test.ts` "reroll and score after a group are errors of the modifier, and fail reaches the user"; `tests/modifiers.test.ts` "a modifier marks a die as a success or a failure, and only a die that is kept (Safeguard S59)"; `tests/functions.test.ts` "an invalid return becomes functionResult"
 - **Changing it:** A looser check can let a result through that is not a number: a major version if a formula that failed now rolls.
-- **Decisions:** from the start
+- **Decisions:** from the start; D90, D105
 - **Status:** active
 
 ### S60. The playground never turns text of the screen or of the link into HTML or code
@@ -733,13 +733,13 @@ Rules:
 ### S61. The workflows ask for the least permissions
 
 - **Kind:** security
-- **Rule:** `ci.yml` has only `contents: read`. `publish.yml` has only `contents: read` and `id-token: write`. `pages.yml` has only `contents: read`, `pages: write` and `id-token: write`. No workflow uses `pull_request_target`.
+- **Rule:** `ci.yml` has only `contents: read`. `publish.yml` has only `contents: read`, and its job `publish` has `id-token: write` too: it runs no code of a package, only `npm publish` of what another job packed. `pages.yml` has only `contents: read`, `pages: write` and `id-token: write`. No workflow uses `pull_request_target`.
 - **Why:** A workflow with more permissions could be used to change the repository or the package from a pull request.
-- **Evidence:** The permissions are at the top of each file, and none is inside a job (2026-12-20; `pages.yml`, 2026-12-21). Pages needs `pages: write` and `id-token: write` to deploy, and runs only on the main branch, on a release and by hand, never on a pull request.
+- **Evidence:** The permissions are at the top of each file (2026-12-20; `pages.yml`, 2026-12-21), and only the job `publish` has its own (2027-01-01). Before D111, the development dependencies and the tests ran with `id-token: write`, so any of them could publish. Pages needs `pages: write` and `id-token: write` to deploy, and runs only on the main branch: after a push, after the workflow `Publish` and by hand, never on a pull request.
 - **Where:** `.github/workflows/ci.yml`, `.github/workflows/publish.yml`, `.github/workflows/pages.yml`
 - **Guarded by:** `tests/safeguards-cases.test.ts` "the workflows ask for the least permissions"
 - **Changing it:** A decision that names S61, and a check of what the new permission can do from a pull request of a fork.
-- **Decisions:** D5
+- **Decisions:** D5, D111, D116
 - **Status:** active
 
 ### S62. The output of the playground makes only what is open
@@ -793,13 +793,13 @@ Rules:
 ### S66. A die that fell is used once, and only as a die of its type
 
 - **Kind:** stability, parity
-- **Rule:** In the roll of a list of parts, a face that fell goes only to a die of the same type, and to one place at most. A part that did not change replays its own random numbers; when a saved formula or a table in it is not what it was, the rest of its numbers is dropped and rolled again. When a number in it changed, each random number still goes only to a die of the type that had it: at the first one that would not, or when the part has dice of more than one type, the rest is dropped too. A die that waited for a number that was dropped is a new throw, with `reused: false`, and `rollDice` is asked for it. `preview` and the roll give the dice with the same function, and what `preview` calls `discarded` is in no die of the result. A face that the die does not have throws a `TypeError` before anything is rolled.
+- **Rule:** In the roll of a list of parts, a face that fell goes only to a die of the same type, and to one place at most. When a part is in the list twice, the first one has its dice, and the other one is new (D95). A part that did not change replays its own random numbers; when a saved formula or a table in it is not what it was, the rest of its numbers is dropped and rolled again. When a number in it changed, each random number still goes only to a die of the type that had it: at the first one that would not, the rest is dropped too. When the part has dice of more than one type, the types are known only when an order of the dice is proved: each number gives the face that the result shows. Without that, the rest is dropped (D87). A digit of a `d66%` is a type of its own. A die that waited for a number that was dropped is a new throw, with `reused: false`, and `rollDice` is asked for it. When one call of a function rolls more than one part, nobody can tell which part asks for a die: only the parts at the start that did not change give their numbers again, and only while the type of each one can be told. That type is always compared there. `preview` and the roll give the dice with the same function, and what `preview` calls `discarded` is in no die of the result. A face that the die does not have throws a `TypeError` before anything is rolled.
 - **Why:** A person sees the dice they threw and trusts that they are the ones in the new total. A 5 of a d6 that counts as a 5 of a d20, or a die that counts twice, is a wrong result that looks right.
-- **Evidence:** The first prototype counted the die of an explosion twice, in the die it came from and in its new place, and only a fuzz with this rule found it. In the final code, 80 000 formulas of the three notations, with four seeds, each one that rolls edited in the four values of `redistribute`, showed no die used twice, no die that `preview` did not foresee, and the same roll in `roll`, in `rollAsync` and with a `rollDice` that answers null. The same fuzz found, on the way, a letter of dice of symbols that kept its face when the rest of the formula made it another die (2026-12-22). In 2.5.0, a `1d(n)` or a function that throws a die of `n` faces gave the number of a d6 to a d20 when `n` changed: a 6 became a 19 with `reused: true`. The fuzz did not see it, because it never changed a name. Now it does, and 80 000 more formulas of each kind, with ten new seeds, showed no old die with a face that did not fall on its type (2026-12-31).
+- **Evidence:** The first prototype counted the die of an explosion twice, in the die it came from and in its new place, and only a fuzz with this rule found it. In the final code, 80 000 formulas of the three notations, with four seeds, each one that rolls edited in the four values of `redistribute`, showed no die used twice, no die that `preview` did not foresee, and the same roll in `roll`, in `rollAsync` and with a `rollDice` that answers null. The same fuzz found, on the way, a letter of dice of symbols that kept its face when the rest of the formula made it another die (2026-12-22). In 2.5.0, a `1d(n)` or a function that throws a die of `n` faces gave the number of a d6 to a d20 when `n` changed: a 6 became a 19 with `reused: true`. The fuzz did not see it, because it never changed a name. Now it does, and 80 000 more formulas of each kind, with ten new seeds, showed no old die with a face that did not fall on its type (2026-12-31). For a sum that is one call, 38 000 lists of three notations, with three new seeds, showed the same. The first version failed there: the face of a d6 became a digit of a `d36%`, which the program throws as a d6 (2026-12-31). In 2.5.2 the same happened in one part, when a number chose between a `1d66%` and a `2d6`. Of 11,877 parts with dice of more than one type, 98.9 % pass one of the two orders (2026-12-31).
 - **Where:** `src/attempts.ts`, `src/parts/arrange.ts`, `src/parts/known.ts`, `src/parts/read.ts`, `src/parts/terms.ts`
-- **Guarded by:** `tests/edit.test.ts` "a die never becomes a die of another type"; `tests/edit.test.ts` "when the saved formula itself changed, its dice are rolled: no face goes to another die (Safeguard S66)"; `tests/edit.test.ts` "when a saved formula is now a number, its dice go to no other die (Safeguard S66)"; `tests/function-resolve.test.ts` "an edit keeps the dice while the name is the same, and rolls them when it changed (Safeguard S66)"; `tests/function-resolve.test.ts` "an edit keeps the dice of a function when a number that it asked for changed, while they are of the same type (Safeguard S66)"; `tests/edit.test.ts` "a number that changed and is the faces of a die gives no face to a die of another type (Safeguard S66)"; `tests/edit.test.ts` "a number that changed gives the number of a die to no table, and the one of a table to no die (Safeguard S66)"; `tests/edit.test.ts` "a saved die with a list of faces is not the die of the same ends when a number changes (Safeguard S66)"; `tests/edit.test.ts` "the digits of a d36% keep their places when a number changes (Safeguard S66)"; `tests/edit.test.ts` "a new explosion of a number that changed takes no number of an old die"; `tests/edit.test.ts` "when a part stops being the same, the dice that waited for its numbers are thrown now, by the program too (Safeguard S66)"; `tests/edit.test.ts` "a letter of signs dice that is another die in the new formula does not keep its face (Safeguard S66)"; `tests/edit.test.ts` "a list that edit did not make is refused, with the place of the part"; `tests/edit-fuzz.test.ts` "after a change, the roll does what preview said"; `tests/edit-fuzz.test.ts` "when a number changed, an old die shows a face that fell on a die of its type (Safeguard S66)"
+- **Guarded by:** `tests/edit.test.ts` "a part that is twice in a list has its dice once (Safeguard S66)"; `tests/edit.test.ts` "a die never becomes a die of another type"; `tests/edit.test.ts` "when the saved formula itself changed, its dice are rolled: no face goes to another die (Safeguard S66)"; `tests/edit.test.ts` "when a saved formula is now a number, its dice go to no other die (Safeguard S66)"; `tests/function-resolve.test.ts` "an edit keeps the dice while the name is the same, and rolls them when it changed (Safeguard S66)"; `tests/function-resolve.test.ts` "an edit keeps the dice of a function when a number that it asked for changed, while they are of the same type (Safeguard S66)"; `tests/edit.test.ts` "a number that changed and is the faces of a die gives no face to a die of another type (Safeguard S66)"; `tests/edit.test.ts` "a number that changed gives the number of a die to no table, and the one of a table to no die (Safeguard S66)"; `tests/edit.test.ts` "a saved die with a list of faces is not the die of the same ends when a number changes (Safeguard S66)"; `tests/edit.test.ts` "the digits of a d36% keep their places when a number changes (Safeguard S66)"; `tests/edit.test.ts` "a number that changed keeps the dice of a part with more than one type, each on its type (Safeguard S66)"; `tests/edit.test.ts` "a part with dice of more than one type is rolled again when its numbers do not say whose they are (Safeguard S66)"; `tests/edit.test.ts` "in one part too, a digit of a d36% is not a d3 or a d6 (Safeguard S66)"; `tests/edit-fuzz.test.ts` "when a number changed that says nothing about the dice, they all stay (Safeguard S66)"; `tests/edit.test.ts` "a new explosion of a number that changed takes no number of an old die"; `tests/edit.test.ts` "when a part stops being the same, the dice that waited for its numbers are thrown now, by the program too (Safeguard S66)"; `tests/edit.test.ts` "a letter of signs dice that is another die in the new formula does not keep its face (Safeguard S66)"; `tests/edit.test.ts` "a list that edit did not make is refused, with the place of the part"; `tests/edit-fuzz.test.ts` "after a change, the roll does what preview said"; `tests/edit-fuzz.test.ts` "when a number changed, an old die shows a face that fell on a die of its type (Safeguard S66)"; `tests/edit.test.ts` "in a list that is one call, a die takes no number of a die of another type (Safeguard S66)"; `tests/edit.test.ts` "a part whose numbers may be of any die is rolled again in a list that is one call, and preview says so (Safeguard S66)"; `tests/edit-fuzz.test.ts` "a list that is one call follows the same rules"
 - **Changing it:** Run the fuzz of `tests/edit-fuzz.test.ts` with more formulas and new seeds (`FUZZ_COUNT`, `FUZZ_SEED`), in the four values of `redistribute`. A new kind of dice needs its own type in `src/parts/terms.ts`: two dice with the same type must have the same faces in the same order.
-- **Decisions:** D61, D85
+- **Decisions:** D61, D85, D87, D95
 - **Status:** active
 
 ### S67. Explosions and rerolls stop at 1000 in RPG Dice Roller
@@ -821,7 +821,7 @@ Rules:
 - **Why:** A notation can be code of another author. A node in two places is walked twice at each level above it, so a tree of 30 nodes could cost a thousand million steps with no limit seeing it; and the evaluator does not check what it is given.
 - **Evidence:** The tests try each wrong use, and a tree that doubles 30 times is refused at once. The check takes the place of the count of the nodes that the limit of steps (S19) already made, so a roll walks the tree as many times as before. A first version kept every node in one `WeakSet` and made a common roll 45 % slower and a sum of 300 terms 3.4 times slower; with a `Set` for each reading, in Node 22, a common roll takes 0.4 to 1.3 µs more, 10 to 17 % (2026-12-22).
 - **Where:** `src/build.ts`, `src/check.ts`, `src/readers.ts`
-- **Guarded by:** `tests/build.test.ts` "build refuses what the engine could not roll, with a TypeError that says what it is (Safeguard S68)"; `tests/build.test.ts` "the tree of a notation is checked before it is rolled: made by build, each node once, inside the text (Safeguard S68)"; `tests/boundary.test.ts` "every file of the package imports only what its group may import"
+- **Guarded by:** `tests/notation-mistakes.test.ts` "read has to give an object with a tree (Safeguard S68)"; `tests/maths-and-dice.test.ts` "build refuses a new throw of digits and stunts (Safeguard S68)"; `tests/notes.test.ts` "the notes of a reading are messages, or the notation is wrong (Safeguard S68)"; `tests/build.test.ts` "build refuses what the engine could not roll, with a TypeError that says what it is (Safeguard S68)"; `tests/build.test.ts` "the tree of a notation is checked before it is rolled: made by build, each node once, inside the text (Safeguard S68)"; `tests/boundary.test.ts` "every file of the package imports only what its group may import"
 - **Changing it:** A new node, step or kind of faces needs its check in `src/build.ts` and its children in `childrenOf` (`src/ast.ts`). A looser check lets a notation of another author break the limits.
 - **Decisions:** D67
 - **Status:** active
@@ -848,4 +848,16 @@ Rules:
 - **Guarded by:** `tests/error-codes.test.ts` "Safeguard S70: no error of the package is only a text"; `tests/error-codes.test.ts` "Safeguard S70: every code is in the guide of the errors, with its values and its text"; `tests/function-resolve.test.ts` "a message with the code of another package reaches the program as it is (D86)"; `eslint.config.mjs` "An error needs a code of its own"
 - **Changing it:** Only a decision that names S70. The one text left, in `src/evaluator/host.ts`, never leaves the engine.
 - **Decisions:** D82, D86
+- **Status:** active
+
+### S71. A wrong formula is read at most 8 more times to find a hint
+
+- **Kind:** performance
+- **Rule:** To say what to write in the place of a character, the notation reads the formula again with the other character. It does so at most 8 times for a formula, and it stops when the next error is not further ahead. The hint is given only when the formula is read to the end of what was wrong.
+- **Why:** A text full of `×` would be read once for each one of them, and the cost would be the square of its length.
+- **Evidence:** Without the limit, a text of 1 000 characters with 500 of them would be read 500 times.
+- **Where:** `src/readers.ts`
+- **Guarded by:** `tests/hints.test.ts` "a formula with many wrong characters is read at most 9 times (Safeguard S71)"
+- **Changing it:** The test has the number. A higher one makes a wrong formula slower, and no person writes a formula like that.
+- **Decisions:** D104
 - **Status:** active

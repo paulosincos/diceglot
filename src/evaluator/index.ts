@@ -8,21 +8,21 @@ import type { DieTrace, Highlight, Outcome, Settings } from '../types.ts';
 import { addNumberSnippet, render } from './breakdown.ts';
 import { call } from './calls.ts';
 import { rollDice } from './dice.ts';
-import { keepHostError, resolveName, stopForLoad } from './host.ts';
+import { fromProgram, keepHostError, resolveName, stopForLoad } from './host.ts';
 import { rollGroup } from './groups.ts';
 import { commonHighlight, highlightAll, joinHighlights } from './highlight.ts';
 import { rollInline } from './inline.ts';
 import { withPlan } from './outside.ts';
 import type { Outside } from './outside.ts';
 import { nodeValue, resultItems, valueOfItems } from './result.ts';
-import { rollSaved } from './saved.ts';
+import { insideKey, rollSaved, tooDeepIn } from './saved.ts';
 import { commentOf, lineOf, totalOf, totalsOf, valueText } from './summary.ts';
 import { rollSymbols } from './symbols.ts';
 import { rollTable } from './tables.ts';
 import { branch, chainTrace, deeper, enter, REACH, formulaTrace, nameTrace, numberTrace, omitted, parenTrace, textIndex, unaryTrace } from './trace.ts';
 import type { Branch, Link } from './trace.ts';
 import type { Die, Evaluated, Pool, ReadCell, ReadFormula, Run, Scope, Unit } from './types.ts';
-import { chargeRead, fixedTotal, numberValue, numeric, plainNumber, spendSteps } from './values.ts';
+import { addNote, chargeRead, fixedTotal, numberValue, numeric, plainNumber, spendSteps } from './values.ts';
 
 export type { Outside, Work } from './outside.ts';
 export type { ReadCell, ReadFormula } from './types.ts';
@@ -218,7 +218,7 @@ function rollName(node: Extract<FormulaNode, { type: 'name' }>, scope: Scope, al
   // Safeguard S3 (docs/safeguards.md): count each use of a saved formula.
   // Safeguard S1 (docs/safeguards.md): a saved formula counts as a die, when the notation of the formula says so.
   const { limits } = run;
-  if (run.nameDepth >= limits.nameDepth) throw new DiceError(message('selfRef', { name: node.name }));
+  if (run.inside.length >= limits.nameDepth) throw tooDeepIn(run, 'name', node.name);
   if (++run.names > limits.names) throw new DiceError(message('tooManyNames', { max: limits.names }));
   // Where the rules say so, each saved formula used counts as one die.
   if (rules.countsSavedFormulas && ++run.rolled > limits.dice) throw new DiceError(message('tooManyDice', { max: limits.dice }));
@@ -232,9 +232,10 @@ function rollName(node: Extract<FormulaNode, { type: 'name' }>, scope: Scope, al
   }
   // Safeguard S19 (docs/safeguards.md): what was read is counted in steps.
   chargeRead(run, parsed);
+  for (const note of parsed.notes ?? []) addNote(run, message('savedFormula', { name: node.name, message: note }));
   // The text is read before the formula is rolled, so `texts` keeps the order the texts were first read.
   const text = traced ? textIndex(run, found.formula) : 0;
-  const saved = rollSaved(parsed, found.formula, node, scope, alone, level);
+  const saved = rollSaved(parsed, found.formula, node, scope, alone, level, insideKey('name', node.name));
   return { ...saved, trace: traced ? nameNode(node, saved, text, found.notation) : null, nodes: 1 + saved.nodes };
 }
 
@@ -250,11 +251,9 @@ function nameNode(node: Extract<FormulaNode, { type: 'name' }>, saved: Evaluated
  * need its `this`). Without one (`undefined` or `null`), `Math.random`.
  */
 export function sourceOf(input: Settings['random'] | null): () => number {
-  // Safeguard S16 (docs/safeguards.md): anything that is not a function or a source throws a TypeError before the roll, even for `1+2`.
+  // Safeguard S16 (docs/safeguards.md): the config refused what is not a function or a source (`checkSource`).
   if (input === undefined || input === null) return Math.random;
-  if (typeof input === 'function') return input;
-  if (typeof input === 'object' && typeof (input as { next?: unknown }).next === 'function') return () => input.next();
-  throw new TypeError('random must be a function that returns a number from 0 up to 1, or a source with a next() method (see the random namespace).');
+  return typeof input === 'function' ? input : () => input.next();
 }
 
 /**
@@ -335,7 +334,7 @@ export function evaluateFormula(formula: Formula, text: string, settings: Settin
       // Safeguard S35 (docs/safeguards.md): the source of an attempt of `rollAsync` says with this that it waits for a load. It gives no number, and the roll stops as for a table that is not loaded.
       if (e === NOT_LOADED) throw stopForLoad(run, 'The random source');
       // Safeguard S14 (docs/safeguards.md): an exception of the source reaches the caller as it is.
-      keepHostError(run, e);
+      keepHostError(run, fromProgram(e));
       throw e;
     }
     if (typeof value !== 'number' || Number.isNaN(value) || value < 0 || value >= 1) {
@@ -380,8 +379,8 @@ export function evaluateFormula(formula: Formula, text: string, settings: Settin
     steps: 0,
     charged: new Set(),
     names: 0,
-    notes: [],
-    nameDepth: 0,
+    notes: [...(formula.notes ?? [])],
+    inside: [],
     symbolNames: new Map(),
     symbolWords: [],
     notLoaded: null,

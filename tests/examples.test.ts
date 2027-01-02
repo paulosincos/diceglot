@@ -6,7 +6,8 @@
  * run: `publish.yml` runs `npm test` before the build.
  */
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -56,6 +57,27 @@ test('a mistake in the command exits with 2 and one line on stderr', needsDist, 
   assert.equal(cli().stderr, 'missing formula; see --help\n');
 });
 
+test('a seed below zero says how to write it, and one that is too large for a number is a text', needsDist, () => {
+  const run = cli('1d6', '--seed', '-5');
+  assert.deepEqual([run.status, run.stderr], [2, 'a value that starts with "-" needs "=", as in --seed=-5; see --help\n']);
+  assert.equal(cli('1d6', '--seed=-5').status, 0);
+  const big = '99999999999999999999';
+  const [one, other] = [cli('9d100', '--seed', big), cli('9d100', '--seed', big + '0')];
+  assert.deepEqual([one.status, one.stderr], [0, '']);
+  assert.notEqual(one.stdout, other.stdout);
+});
+
+test('--json writes one result at a time, as one list, and a reader that stops early is no error', needsDist, async () => {
+  const text = cli('2d6', '--times', '3', '--json', '--seed', '1').stdout;
+  assert.equal(text, `${JSON.stringify(JSON.parse(text), null, 2)}\n`);
+  const child = spawn(process.execPath, ['examples/cli/main.ts', '5000d6', '--times', '5', '--json'], { cwd: new URL('.', ROOT), stdio: ['ignore', 'pipe', 'pipe'] });
+  let errors = '';
+  child.stderr.on('data', (chunk) => (errors += String(chunk)));
+  child.stdout.once('data', () => child.stdout.destroy());
+  const [code] = (await once(child, 'exit')) as [number | null];
+  assert.deepEqual([code, errors], [0, '']);
+});
+
 test('--times rolls many times on one source, in text, with a trace for each, or as a JSON array', needsDist, () => {
   assert.equal(cli('1d6', '--times', '3', '--seed', '1').stdout.trimEnd().split('\n').length, 3);
   assert.equal(cli('1d1000', '--times', '1000', '--seed', '1').stdout.trimEnd().split('\n').length, 1000);
@@ -86,7 +108,7 @@ test('the same seed and algorithm give the same roll; another algorithm gives an
 test('the tests of the example notation pass on the built package', needsDist, () => {
   const run = spawnSync(process.execPath, ['--test', 'examples/my-notation/my-notation.test.ts'], { cwd: new URL('.', ROOT), encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
   assert.equal(run.status, 0, run.stdout);
-  assert.match(run.stdout, /pass 6/);
+  assert.match(run.stdout, /pass 7/);
   // It is written as a notation of another package is: with what `diceglot` exports, and nothing else.
   for (const file of ['my-notation.ts', 'my-notation.test.ts']) assert.doesNotMatch(read(`examples/my-notation/${file}`), /from '[^']*(?:src|dist)\//);
 });
@@ -151,8 +173,10 @@ test('Safeguard S38: a file that the page and the Worker do not share is found',
 
 test('Safeguard S55: the playground bundle uses dist/ through an alias, and the paths to src/ are only for the types', () => {
   const script = read('playground/build.mjs');
-  assert.match(script, /alias: \{ diceglot: dist, 'diceglot-roll20': source\('diceglot-roll20'\), 'diceglot-fvtt': source\('diceglot-fvtt'\), 'diceglot-avrae': source\('diceglot-avrae'\), 'diceglot-rollem': source\('diceglot-rollem'\), 'diceglot-narrative': source\('diceglot-narrative'\) \}/);
-  assert.match(script, /const dist = join\(root, 'dist', 'index\.js'\)/);
+  assert.match(script, /const alias = \{ diceglot: dist, 'diceglot-roll20': source\('diceglot-roll20'\), 'diceglot-fvtt': source\('diceglot-fvtt'\), 'diceglot-avrae': source\('diceglot-avrae'\), 'diceglot-rollem': source\('diceglot-rollem'\), 'diceglot-narrative': source\('diceglot-narrative'\) \}/);
+  assert.match(script, /const engine = resolve\(process\.argv\[3\] \?\? root\);\nconst dist = join\(engine, 'dist', 'index\.js'\)/);
+  assert.equal(script.match(/^ {2}alias,$/gm)?.length, 1, 'the page');
+  assert.match(script, /'try\.ts'\)\], outfile: file, bundle: true, format: 'esm', alias,/, 'the examples');
   const config = JSON.parse(read('playground/tsconfig.json').replace(/^\/\/.*$/gm, '')) as { compilerOptions: { paths: Record<string, string[]>; noEmit: boolean } };
   const external = (name: string): string[] => [`../node_modules/${name}/src/index.ts`];
   assert.deepEqual(config.compilerOptions.paths, { diceglot: ['../src/index.ts'], 'diceglot-roll20': external('diceglot-roll20'), 'diceglot-fvtt': external('diceglot-fvtt'), 'diceglot-avrae': external('diceglot-avrae'), 'diceglot-rollem': external('diceglot-rollem'), 'diceglot-narrative': external('diceglot-narrative') });

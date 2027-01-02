@@ -13,7 +13,7 @@ import type { Outcome, PartPreview, Redistribute, RollPart } from './all.ts';
 import { answerWith } from '../playground/src/answer.ts';
 import { codeFor } from '../playground/src/code.ts';
 import { parseNames, parseTables } from '../playground/src/config.ts';
-import { faceOf, fateOf, isChanged, limitDice, MAX_PARTS, moveRow, newRow, partsOf, placesOf, rowsOf, stepOf, summaryOf } from '../playground/src/edit.ts';
+import { faceOf, fateOf, isChanged, limitDice, MAX_PARTS, moveRow, newRow, partsOf, placesOf, rowsOf, stepOf, summaryOf, whyFixed } from '../playground/src/edit.ts';
 import type { EditStep, Row } from '../playground/src/edit.ts';
 import { decodeHash, DEFAULT_STATE, encodeHash } from '../playground/src/state.ts';
 import type { Source, State } from '../playground/src/state.ts';
@@ -130,6 +130,40 @@ test('a die that is pressed leaves, and it is the one of that place, even when a
   assert.deepEqual(places.filter((place) => place !== null).map((place) => place.index).sort(), [0, 1, 2]);
   assert.equal(places.filter((place) => place === null).length, 1, 'the new die has no place');
   assert.equal(fateOf(preview[0].dice[at], 0, true), 'taken out');
+});
+
+test('the place of each die of a large roll is found in a moment, and is the one of that die', () => {
+  const of = state({ formula: '9999d6', notation: 'rpgdiceroller' });
+  const rows = opened(of);
+  const out = new Set([0, 7, 9998]);
+  const preview = previewed(of, change(rows, 0, { out }));
+  const start = performance.now();
+  const [places] = placesOf(change(rows, 0, { out }), preview);
+  // It took 1.8 s or more when it looked for each die from the first one.
+  assert.ok(performance.now() - start < 500, `${performance.now() - start} ms`);
+  const found = places.flatMap((place) => (place === null ? [] : [place.index]));
+  assert.deepEqual([...found].sort((a, b) => a - b), Array.from({ length: 9999 }, (_, i) => i));
+  preview[0].dice.forEach((die, i) => {
+    const place = places[i];
+    if (die.from === null || place === null) return;
+    assert.deepEqual(rows[0].part?.dice?.[place.index].thrownIds, die.thrownIds);
+    assert.equal(out.has(place.index), die.state === 'discarded');
+  });
+});
+
+test('a die that was an explosion has no place of its own, and the screen says why, and it leaves with its first die', () => {
+  const of = state({ formula: '3d6!', notation: 'obsidiandiceroller' });
+  const outcome = [...Array(50).keys()].map((seed) => rolled(of, seed)).find(({ dice }) => dice.length === 4);
+  assert.ok(outcome);
+  const rows = change(opened(of, outcome), 0, { text: '4d6' });
+  const preview = previewed(of, rows, 'all');
+  const [places] = placesOf(rows, preview);
+  const why = preview[0].dice.map((die, i) => whyFixed(die, places[i]));
+  assert.equal(why.filter((text) => text.startsWith('It is an explosion of another die')).length, 1);
+  assert.equal(why.filter((text) => text === '').length, 3);
+  const first = rows[0].part?.dice?.findIndex(({ explosions }) => explosions.length > 0) ?? -1;
+  const without = previewed(of, change(rows, 0, { out: new Set([first]) }), 'all');
+  assert.equal(without[0].dice.filter(({ state: fate }) => fate === 'new').length, 2);
 });
 
 test('what a die shows: its last face, its explosions, and symbols', () => {

@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { message, random, tryRoll } from './all.ts';
+import { message, random, tryRoll, tryRollAsync } from './all.ts';
 import type { DiceModifier, FunctionArg, RollFunction, RollOptions, TableSource } from './all.ts';
 import { BUILT_IN } from '../src/functions/registry.ts';
 import { DiceError } from '../src/errors.ts';
@@ -109,7 +109,7 @@ test('resolve, table and pick that throw give the same error on top and inside r
     ['pick', { table: () => ({ pick: throwing }) }],
   ];
   for (const [name, extra] of cases) {
-    const inner = name === 'resolve' ? 'forca+1' : '[[Armas]]';
+    const inner = name === 'resolve' ? 'power+1' : '[[Items]]';
     for (const formula of [inner, `repeat(2, ${inner})`, `safe(${inner})`]) {
       assert.throws(() => tryRoll(formula, request({ random: random.seeded(1), ...extra })), (e: unknown) => e === boom, `${name}: ${formula}`);
     }
@@ -131,23 +131,43 @@ test('symbolName that throws gives the same error on top of a signs formula', ()
   );
 });
 
-test('a DiceError of a callback is not changed', () => {
+test('a DiceError of the program is thrown, and is never a failure of the formula (Safeguard S14)', async () => {
   const failing = new DiceError(message('divZero'));
   const resolve = (): never => {
     throw failing;
   };
-  for (const formula of ['forca+1', 'repeat(2, forca+1)']) {
-    const result = tryRoll(formula, request({ random: random.seeded(1), resolve }));
-    assert.deepEqual(result, { ok: false, error: failing.detail, notation: 'plain' }, formula);
+  for (const formula of ['power+1', 'repeat(2, power+1)']) {
+    assert.throws(() => tryRoll(formula, request({ random: random.seeded(1), resolve })), (e) => e === failing, formula);
+    // A loader that rejects later, and one that throws at once.
+    for (const loader of [() => Promise.reject(failing), resolve]) {
+      await assert.rejects(tryRollAsync(formula, request({ random: random.seeded(1), resolve: loader as never })), (e) => e === failing, formula);
+    }
   }
+  const thrower = resolve;
+  assert.throws(() => tryRoll('1d6', { notation: 'plain', random: thrower }), (e) => e === failing);
+  assert.throws(() => tryRoll('[[T]]', { notation: 'plain', table: thrower }), (e) => e === failing);
+  assert.throws(() => tryRoll('[[T]]', { notation: 'plain', table: () => ({ pick: thrower }) }), (e) => e === failing);
+  assert.throws(() => tryRoll('2g1y', { notation: 'signs', random: random.sequence([0.3, 0.3, 0.3]), symbolName: thrower }), (e) => e === failing);
+  assert.throws(() => tryRoll('1d6', { notation: 'plain', rollDice: thrower }), (e) => e === failing);
+  // An abort with a DiceError as its reason, before and while it waits.
+  const before = new AbortController();
+  before.abort(failing);
+  await assert.rejects(tryRollAsync('1d6', { notation: 'plain', signal: before.signal }), (e) => e === failing);
+  const during = new AbortController();
+  const waiting = tryRollAsync('power', { notation: 'plain', signal: during.signal, resolve: () => new Promise(() => undefined) });
+  during.abort(failing);
+  await assert.rejects(waiting, (e) => e === failing);
+  // The failure that the program gives on purpose, and the ones of the engine, are failures as before.
+  assert.equal(tryRoll('power', { notation: 'plain', resolve: () => ({ error: 'no' }) }).ok, false);
+  assert.equal(tryRoll('9999d6+9999d6', { notation: 'plain', rollDice: (dice) => dice.map(() => 1) }).ok, false);
 });
 
 test('a table cell that fails in a callback is not wrapped as a cell error', () => {
   const boom = new Error('a callback broke in a cell');
-  const table: RollOptions['table'] = () => ({ pick: () => ({ text: 'forca', formula: { formula: 'forca+1', notation: 'plain' } }) });
+  const table: RollOptions['table'] = () => ({ pick: () => ({ text: 'power', formula: { formula: 'power+1', notation: 'plain' } }) });
   assert.throws(
     () =>
-      tryRoll('[[Armas]]', {
+      tryRoll('[[Items]]', {
         notation: 'plain',
         random: random.seeded(1),
         table,
@@ -159,34 +179,34 @@ test('a table cell that fails in a callback is not wrapped as a cell error', () 
   );
 });
 
-test('a DiceError of a callback inside a table cell is not wrapped as a cell error', () => {
+test('a DiceError of a callback inside a table cell is thrown as it is', () => {
   const failing = new DiceError(message('divZero'));
-  const result = tryRoll('[[Armas]]', {
+  const options: RollOptions = {
     notation: 'plain',
     random: random.seeded(1),
-    table: () => ({ pick: () => ({ text: 'forca', formula: { formula: 'forca+1', notation: 'plain' } }) }),
+    table: () => ({ pick: () => ({ text: 'power', formula: { formula: 'power+1', notation: 'plain' } }) }),
     resolve: () => {
       throw failing;
     },
-  });
-  assert.deepEqual(result, { ok: false, error: failing.detail, notation: 'plain' });
+  };
+  assert.throws(() => tryRoll('[[Items]]', options), (e) => e === failing);
 });
 
 // Safeguard S15: the shape of what a callback returns
 
 test('a callback that returns the wrong shape throws a TypeError that names it', () => {
   const wrong: [string, Partial<RollOptions>, RegExp][] = [
-    ['forca', { resolve: (() => ({ notation: 'plain' })) as never }, /^resolve returned \{"notation":"plain"\} for "forca"; it must return a number, \{ formula, notation \}, \{ error \} or undefined\.$/],
-    ['forca', { resolve: (() => '1d6') as never }, /^resolve returned "1d6" for "forca"/],
-    ['forca', { resolve: () => ({ formula: '1d6', notation: 'x' }) }, /^resolve, for "forca": There is no notation with the name "x" here; there is "plain", "obsidiandiceroller", "rpgdiceroller", "signs", "basic"\. Import it/],
-    ['[[Armas]]', { table: (() => 5) as never }, /^table returned 5 for "Armas"/],
-    ['[[Armas]]', { table: (() => 'Armas') as never }, /^table returned "Armas" for "Armas"/],
-    ['[[Armas]]', { table: () => ({ pick: () => 7 }) as never }, /^pick returned 7 for "Armas"/],
-    ['[[Armas]]', { table: () => ({ pick: () => ({ text: 5 }) }) as never }, /^pick returned \{"text":5\} for "Armas"/],
-    ['[[Armas]]', { table: () => ({ pick: () => 'a cell' }) as never }, /^pick returned "a cell"/],
+    ['power', { resolve: (() => ({ notation: 'plain' })) as never }, /^resolve returned \{"notation":"plain"\} for "power"; it must return a number, \{ formula, notation \}, \{ error \} or undefined\.$/],
+    ['power', { resolve: (() => '1d6') as never }, /^resolve returned "1d6" for "power"/],
+    ['power', { resolve: () => ({ formula: '1d6', notation: 'x' }) }, /^resolve, for "power": There is no notation with the name "x" here; there is "plain", "obsidiandiceroller", "rpgdiceroller", "signs", "basic"\. Import it/],
+    ['[[Items]]', { table: (() => 5) as never }, /^table returned 5 for "Items"/],
+    ['[[Items]]', { table: (() => 'Items') as never }, /^table returned "Items" for "Items"/],
+    ['[[Items]]', { table: () => ({ pick: () => 7 }) as never }, /^pick returned 7 for "Items"/],
+    ['[[Items]]', { table: () => ({ pick: () => ({ text: 5 }) }) as never }, /^pick returned \{"text":5\} for "Items"/],
+    ['[[Items]]', { table: () => ({ pick: () => 'a cell' }) as never }, /^pick returned "a cell"/],
     // The name of a notation before D65.
-    ['forca', { resolve: (() => ({ formula: '1d6', notation: 'diceroller' })) as never }, /^resolve, for "forca": There is no notation with the name "diceroller"/],
-    ['[[Armas]]', { table: () => ({ pick: () => ({ text: '1d6', formula: { formula: '1d6', notation: 'diceroller' } }) }) as never }, /^pick, for "Armas": There is no notation with the name "diceroller"/],
+    ['power', { resolve: (() => ({ formula: '1d6', notation: 'diceroller' })) as never }, /^resolve, for "power": There is no notation with the name "diceroller"/],
+    ['[[Items]]', { table: () => ({ pick: () => ({ text: '1d6', formula: { formula: '1d6', notation: 'diceroller' } }) }) as never }, /^pick, for "Items": There is no notation with the name "diceroller"/],
   ];
   for (const [formula, extra, text] of wrong) {
     for (const wrapped of [formula, `repeat(2, ${formula})`]) {
@@ -199,33 +219,42 @@ test('a callback that returns the wrong shape throws a TypeError that names it',
   );
 });
 
+test('with a Map, as in the guide, a name of every object of JavaScript is only a name that is not known', () => {
+  const saved = new Map([['dex', 2]]);
+  const resolve = (name: string): number | undefined => saved.get(name);
+  for (const name of [...Object.getOwnPropertyNames(Object.prototype), 'prototype']) {
+    const result = tryRoll(`dex+${name}`, request({ resolve }));
+    assert.ok(!result.ok && result.error.code === 'unknownName', name);
+  }
+});
+
 test('what a callback returned is shown short, and also when it cannot be written as JSON', () => {
   const circular: Record<string, unknown> = {};
   circular.self = circular;
   for (const [given, text] of [
-    [circular, /^pick returned \[object Object\] for "Armas"/],
-    ['x'.repeat(100), /^pick returned "x{56}\.\.\. for "Armas"/],
-    [undefined, /^pick returned undefined for "Armas"/],
+    [circular, /^pick returned \[object Object\] for "Items"/],
+    ['x'.repeat(100), /^pick returned "x{56}\.\.\. for "Items"/],
+    [undefined, /^pick returned undefined for "Items"/],
   ] as const) {
     assert.throws(
-      () => tryRoll('[[Armas]]', request({ random: random.seeded(1), table: () => ({ pick: () => given }) as never })),
+      () => tryRoll('[[Items]]', request({ random: random.seeded(1), table: () => ({ pick: () => given }) as never })),
       (e: unknown) => e instanceof TypeError && text.test(e.message),
     );
   }
 });
 
 test('the shapes that worked before still work', () => {
-  const ok = tryRoll('[[Armas]]', request({ random: random.seeded(1), table: () => ({ pick: () => ({ text: '3' }) }) }));
+  const ok = tryRoll('[[Items]]', request({ random: random.seeded(1), table: () => ({ pick: () => ({ text: '3' }) }) }));
   assert.ok(ok.ok);
-  const error = tryRoll('[[Armas]]', request({ random: random.seeded(1), table: () => ({ error: 'broken table' }) }));
+  const error = tryRoll('[[Items]]', request({ random: random.seeded(1), table: () => ({ error: 'broken table' }) }));
   assert.ok('error' in error);
-  const cellError = tryRoll('[[Armas]]', request({ random: random.seeded(1), table: () => ({ pick: () => ({ error: 'broken cell' }) }) }));
+  const cellError = tryRoll('[[Items]]', request({ random: random.seeded(1), table: () => ({ pick: () => ({ error: 'broken cell' }) }) }));
   assert.ok('error' in cellError);
   const named = tryRoll('2g1y', { notation: 'signs', random: random.seeded(1), symbolName: (symbol) => symbol.toUpperCase() });
   assert.ok(named.ok);
   for (const given of [{ error: 'bad' }, { formula: '1d6', notation: 'obsidiandiceroller' as const }, 3, undefined]) {
-    assert.doesNotThrow(() => tryRoll('forca', request({ random: random.seeded(1), resolve: () => given })));
+    assert.doesNotThrow(() => tryRoll('power', request({ random: random.seeded(1), resolve: () => given })));
   }
-  const forty = tryRoll('forca', request({ resolve: () => 42 }));
+  const forty = tryRoll('power', request({ resolve: () => 42 }));
   assert.deepEqual(forty.ok && forty.value, { kind: 'number', value: 42 });
 });

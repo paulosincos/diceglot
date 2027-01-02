@@ -3,15 +3,24 @@
  * fell for it (decision D61). A result says everything this needs: the tree (`trace`) says which dice each term rolled,
  * and the faces say how many random numbers each part took, so each part gets its own piece of `draws`.
  */
-import type { Formula, FormulaNode, Symbols } from '../ast.ts';
+import type { Formula, FormulaNode, Rules, Symbols } from '../ast.ts';
+import { DiceError } from '../errors.ts';
 import type { ReadFormula } from '../evaluator/index.ts';
 import type { Notation } from '../notation.ts';
 import { nodeText, traceChildren } from '../trace.ts';
 import type { DieTrace, Outcome, PartDie, RollPart, TraceNode } from '../types.ts';
+import { isOutcome } from './outcome.ts';
+import { MixedParts, signed } from './read.ts';
 import { flat, listType, positionsOf, rangeType, sumOf, typesIn, writtenIn } from './terms.ts';
 import type { WrittenTerm } from './terms.ts';
 
 type Op = '+' | '-';
+
+/** What a part has of the formula. */
+interface Piece {
+  readonly op: Op;
+  readonly text: string;
+}
 
 /** A die that was thrown first, and not made by an explosion, with the ones its explosions made. */
 interface Head {
@@ -42,10 +51,16 @@ interface Fallen {
 /** Why a result cannot be edited: a mistake of the program, not of the formula. */
 const refuse = (why: string): TypeError => new TypeError(`This result cannot be edited: ${why}`);
 
+/** What is not a result, or has another shape. */
+const notOne = (): TypeError => new TypeError('edit takes the result of a roll.');
+
 /** A position in the order the dice were rolled. */
 const byId = (a: DieTrace, b: DieTrace): number => a.id - b.id;
 
-/** The digits of a `d66%` in the text of a term, or null. */
+/** The digits of a `d66%`, by its type, or null. */
+const digitsOf = (type: string): string | null => /^d(\d+)%$/.exec(type)?.[1] ?? null;
+
+/** The same by the text of a term, when nobody can tell its type. */
 const digitsIn = (text: string): string | null => /^[^%]*d(\d+)%/i.exec(text.replace(/\s/g, ''))?.[1] ?? null;
 
 /**
@@ -75,7 +90,8 @@ export function fallenIn(outcome: Outcome, root: TraceNode, terms: readonly Writ
       const turn = term === null ? 0 : (turns.get(term) ?? 0);
       if (term !== null) turns.set(term, turn + 1);
       const here = node.dice.map(({ id }) => outcome.dice[id]).sort(byId);
-      const digits = digitsIn(nodeText(node, text ?? outcome.formula));
+      const type = term !== null ? terms[term].type : next.types?.get(node.start);
+      const digits = type === undefined ? digitsIn(nodeText(node, text ?? outcome.formula)) : digitsOf(type);
       const explosions = new Map<number, DieTrace[]>();
       for (const die of here) {
         dice.push(die);
@@ -88,7 +104,6 @@ export function fallenIn(outcome: Outcome, root: TraceNode, terms: readonly Writ
         }
         const own: DieTrace[] = [];
         explosions.set(die.id, own);
-        const type = term !== null ? terms[term].type : next.types?.get(node.start);
         heads.push({ term, turn, type: type ?? (digits === null ? rangeType(die.min, die.max) : `d${digits}%`), die, explosions: own });
       }
     } else if (node.kind === 'call') {
@@ -170,27 +185,112 @@ function unsigned(op: Op, text: string): { op: Op; text: string } {
   return { op: sign, text: rest };
 }
 
-/** Is it a chain of `*`, `/` and `%` with a remainder in it? */
-function hasRemainder(node: FormulaNode): boolean {
-  let left = node;
-  while (left.type === 'binary' && left.op !== '%') left = left.left;
-  return left.type === 'binary';
+/**
+ * Is `-` and the text of `node` the same as `-(…)`? A sign belongs to the first thing after it, so with `-7%3` and a remainder
+ * with the sign of the divisor, or with `-7//2` where `//` is a call of the notation, it is not.
+ */
+function takesSign(node: FormulaNode, rules: Rules): boolean {
+  let first = node;
+  while (first.type === 'binary' && (first.op === '*' || first.op === '/' || (first.op === '%' && rules.remainderSign === 'dividend'))) first = first.left;
+  // A call that starts with its first argument is an operator that the notation has, and not a name with parentheses.
+  return first.type === 'binary' ? false : first.type !== 'call' || first.args.length === 0 || first.args[0].start > first.start;
 }
 
-/** The sign and the text of each part of the sum, with its labels. */
-function textsOf(formula: string, { end, rules }: Formula, nodes: readonly FormulaNode[]): { op: Op; text: string }[] {
-  let op: Op = '+';
+/** The place of the sign before `next`, from the end of the term before it: the first one that is not in a note, or the last one. */
+function signBefore(text: string, from: number, next: { start: number; op: Op }, way: 'first' | 'last'): number {
+  const at = way === 'first' ? after(text, from, next.start).at : text.lastIndexOf(next.op, next.start - 1);
+  return at >= from && at < next.start && text[at] === next.op ? at : -1;
+}
+
+/** The sign and the text of each part of the sum, with its labels; null when a sign is not where `way` looks for it. */
+function cut(formula: string, { end, rules }: Formula, nodes: readonly FormulaNode[], ops: readonly Op[], way: 'first' | 'last'): Piece[] | null {
+  const pieces: Piece[] = [];
   let from = 0;
-  return nodes.map((node) => {
-    const { notes, at } = after(formula, node.end, end);
+  for (const [i, node] of nodes.entries()) {
+    const at = i + 1 < nodes.length ? signBefore(formula, node.end, { start: nodes[i + 1].start, op: ops[i + 1] }, way) : end;
+    if (at < 0) return null;
+    const notes = way === 'first' || i + 1 === nodes.length ? after(formula, node.end, at).notes : formula.slice(node.end, at);
     const text = formula.slice(from, node.end).trim();
-    // With this remainder, `-3%7` is 4 and `-(3%7)` is -3: the sign cannot change places, so the parentheses keep it where it is.
-    const fixed = rules.remainderSign === 'divisor' && (op === '-' || text[0] === '-') && hasRemainder(node);
-    const part = fixed ? { op, text: (`(${text})` + notes).trim() } : unsigned(op, text + notes);
-    op = formula[at] as Op;
+    // The parentheses keep the sign where it is.
+    const fixed = (ops[i] === '-' || text[0] === '-') && !takesSign(node, rules);
+    pieces.push(fixed ? { op: ops[i], text: (`(${text})` + notes).trim() } : unsigned(ops[i], text + notes));
     from = at + 1;
-    return part;
-  });
+  }
+  return pieces;
+}
+
+/** What is not compared: where a node was written, and the modifier of a step, which a notation may make again each time it reads. Its name is compared. */
+const SKIPPED = new Set(['start', 'end', 'stepsStart', 'modifier']);
+
+/**
+ * Is `part`, a term of the sum of the parts, the same as `node`, the one of the formula? The sign at the start of `node` may
+ * have left it, and it may be in parentheses now. Safeguard S22 (docs/safeguards.md): a list of what is left, not recursion.
+ */
+function sameTerm(node: FormulaNode, part: FormulaNode): boolean {
+  let first = node;
+  let other = part;
+  // Down to where the sign was.
+  const todo: [unknown, unknown][] = [];
+  if (other.type === 'paren' && first.type !== 'paren' && first.type !== 'sign') other = other.expr;
+  else {
+    while (first.type === 'binary' && other.type === 'binary' && first.op === other.op) {
+      todo.push([first.right, other.right]);
+      first = first.left;
+      other = other.left;
+    }
+    while (first.type === 'sign' && other.type !== 'sign') first = first.expr;
+    if (first.type === 'number' && other.type === 'number' && first.value === -other.value) other = first;
+  }
+  todo.push([first, other]);
+  for (let pair = todo.pop(); pair !== undefined; pair = todo.pop()) {
+    const [a, b] = pair;
+    if (Object.is(a, b)) continue;
+    if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+    const one = a as Record<string, unknown>;
+    const two = b as Record<string, unknown>;
+    for (const key of new Set([...Object.keys(one), ...Object.keys(two)])) if (!SKIPPED.has(key)) todo.push([one[key], two[key]]);
+  }
+  return true;
+}
+
+/** Reads a list of parts as a roll of it does. */
+export type JoinParts = (parts: readonly Piece[], notation: string) => { readonly tree: Formula };
+
+/** Do the pieces, read as a roll reads them, give the terms of the formula again? */
+function giveAgain(pieces: readonly Piece[], nodes: readonly FormulaNode[], join: (parts: readonly Piece[]) => { readonly tree: Formula }): boolean {
+  let terms: FormulaNode[];
+  try {
+    terms = sumOf(join(pieces).tree.node);
+  } catch (e) {
+    if (e instanceof DiceError || e instanceof MixedParts) return false;
+    throw e;
+  }
+  return terms.length === nodes.length && terms.every((term, i) => sameTerm(nodes[i], term));
+}
+
+/**
+ * The pieces of the formula, one for each term of its sum. The tree says where each term is, and the text between two of
+ * them has the sign. A notation may write anything there, so the pieces are read again: when they are not the same formula,
+ * it is null, and the whole formula is one part (decision D93).
+ */
+function piecesOf(formula: string, tree: Formula, nodes: readonly FormulaNode[], ops: readonly Op[], join: (parts: readonly Piece[]) => { readonly tree: Formula }): Piece[] | null {
+  for (const way of ['first', 'last'] as const) {
+    const pieces = cut(formula, tree, nodes, ops, way);
+    if (pieces && giveAgain(pieces, nodes, join)) return pieces;
+  }
+  return null;
+}
+
+/** The sign of each term of a sum, in the order of the terms. */
+function signsOf(root: FormulaNode): Op[] {
+  const ops: Op[] = [];
+  let node = root;
+  while (node.type === 'binary' && (node.op === '+' || node.op === '-')) {
+    ops.push(node.op);
+    node = node.left;
+  }
+  ops.push('+');
+  return ops.reverse();
 }
 
 /** The parts of the sum in the trace, which has the shape of the tree. */
@@ -207,6 +307,7 @@ function sumOfTrace(root: TraceNode): TraceNode[] {
 
 /** The dice of symbols: `draws` has the position of each face. They are one part, because they have no signs. */
 function symbolDice(outcome: Outcome, terms: readonly WrittenTerm[], symbols: Symbols): PartDie[] {
+  if (terms.reduce((sum, { count }) => sum + count, 0) > outcome.draws.length) throw notOne();
   let at = 0;
   const dice = terms.map(({ type, count }, term) => {
     const faces = symbols.dice[type];
@@ -220,14 +321,16 @@ function symbolDice(outcome: Outcome, terms: readonly WrittenTerm[], symbols: Sy
 
 /** Refuses what is not a whole result of a roll. */
 function checkOutcome(outcome: unknown): asserts outcome is Outcome & { trace: TraceNode } {
-  const { ok, formula, trace, dice, draws, average } = (typeof outcome === 'object' && outcome !== null ? outcome : {}) as Partial<Outcome>;
-  if (ok !== true || typeof formula !== 'string' || !Array.isArray(dice) || !Array.isArray(draws)) throw new TypeError('edit takes the result of a roll.');
-  if (average) throw refuse('it is an average, so no die was rolled.');
-  if (!trace) throw refuse("it has no trace. Roll with detail: 'full'.");
+  if (!isOutcome(outcome)) throw notOne();
+  if (outcome.average) throw refuse('it is an average, so no die was rolled.');
+  if (!outcome.trace) throw refuse("it has no trace. Roll with detail: 'full'.");
 }
 
-/** The parts of `outcome`. `read` reads its formula with the notation that read it, one of `notations`, and `readSaved` a formula that it used. */
-export function partsOf(outcome: Outcome, notations: readonly Notation[], read: (outcome: Outcome) => Formula, readSaved: ReadFormula): RollPart[] {
+/**
+ * The parts of `outcome`. `read` reads its formula with the notation that read it, one of `notations`, `readSaved` a formula
+ * that it used, and `join` a list of parts.
+ */
+export function partsOf(outcome: Outcome, notations: readonly Notation[], read: (outcome: Outcome) => Formula, readSaved: ReadFormula, join: JoinParts): RollPart[] {
   checkOutcome(outcome);
   const { formula, notation, rollId, draws } = outcome;
   const tree = read(outcome);
@@ -235,18 +338,27 @@ export function partsOf(outcome: Outcome, notations: readonly Notation[], read: 
   if (node.type === 'symbols') {
     const { terms } = writtenIn(node, formula);
     const dice = symbolDice(outcome, terms, tree.rules.symbols as Symbols);
+    const text = formula.slice(0, tree.end).trim();
     return [
       {
         op: '+',
-        text: formula.trim(),
+        text,
         dice,
-        rolled: { text: formula.trim(), notation, rollId, terms: terms.map((term) => term.text), draws: [...draws], faces: facesOf(dice), thrown: [], free: 0, names: [], tables: [], block: false },
+        rolled: { text, notation, rollId, terms: terms.map((term) => term.text), draws: [...draws], faces: facesOf(dice), thrown: [], free: 0, names: [], tables: [], block: false },
       },
     ];
   }
-  const nodes = sumOf(node);
-  const traces = sumOfTrace(outcome.trace);
+  let nodes = sumOf(node);
+  let traces = sumOfTrace(outcome.trace);
   if (traces.length !== nodes.length) throw refuse('its trace does not have the shape of its formula. Was it rolled with other functions or modifiers, or was its trace too big?');
+  let pieces = piecesOf(formula, tree, nodes, signsOf(node), (list) => join(list, notation));
+  if (pieces === null) {
+    // With its sign apart, as the roll of the part takes it. In a closed formula the sign is of its first term, so it stays.
+    const text = formula.slice(0, tree.end);
+    pieces = [tree.closed === true ? { op: '+', text: text.trim() } : signed({ text })];
+    nodes = [node];
+    traces = [outcome.trace];
+  }
   let free = 0;
   for (const die of outcome.dice) for (const id of die.thrownIds) free = Math.max(free, id + 1);
   const types = typesIn(node);
@@ -267,7 +379,7 @@ export function partsOf(outcome: Outcome, notations: readonly Notation[], read: 
     return found;
   };
   let at = 0;
-  const parts = textsOf(formula, tree, nodes).map(({ op, text }, i): RollPart => {
+  const parts = pieces.map(({ op, text }, i): RollPart => {
     const { terms } = writtenIn(nodes[i], formula);
     const fallen = fallenIn(outcome, traces[i], terms, types, typesOf);
     const dice = fallen.heads.map((head) => partDie(head, notations));

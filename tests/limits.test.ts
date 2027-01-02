@@ -222,9 +222,7 @@ test('a name does not start with a letter that is not ASCII, and an absent chara
 
 test('the rolls of an argument that fill the room to the last character but one stop at the next "; "', () => {
   const settings = settingsOf({ limits: { output: 10 } });
-  const scope = { run: { limits: settings.limits } } as unknown as Scope;
-  scope.snippets = [];
-  scope.text = 'f(a)';
+  const scope = { run: { limits: settings.limits }, snippets: [], text: 'f(a)' } as unknown as Scope;
   const node = { type: 'call', name: 'f', start: 0, end: 4, args: [{ start: 2, end: 3, expr: { type: 'number', value: 1, start: 2, end: 3 } }] } as unknown as Extract<FormulaNode, { type: 'call' }>;
   addCallSnippets(scope, node, [[[counted(2, 3, 9, { n: 0 })], [counted(2, 3, 1, { n: 0 })]]], []);
   const [piece] = scope.snippets;
@@ -234,9 +232,7 @@ test('the rolls of an argument that fill the room to the last character but one 
 test('the pieces of a function call stop at the room too: 100 rolls of 1 000 characters, with room for 10 000, stop after 11', () => {
   const calls = { n: 0 };
   const settings = settingsOf({ limits: { output: 10_000 } });
-  const scope = { run: { limits: settings.limits } } as unknown as Scope;
-  scope.snippets = [];
-  scope.text = 'f(a)';
+  const scope = { run: { limits: settings.limits }, snippets: [], text: 'f(a)' } as unknown as Scope;
   const node = { type: 'call', name: 'f', start: 0, end: 4, args: [{ start: 2, end: 3, expr: { type: 'number', value: 1, start: 2, end: 3 } }] } as unknown as Extract<FormulaNode, { type: 'call' }>;
   const rollings = [Array.from({ length: 100 }, () => [counted(2, 3, 1000, calls)])];
   addCallSnippets(scope, node, rollings, []);
@@ -312,7 +308,7 @@ test('the keep and drop of a group is not quadratic: four times the dice go over
   assert.ok(times < 5, `${times.toFixed(1)} times the items`);
 });
 
-test('an overflow of the stack inside a callback of the program reaches the caller as it is, and one inside the package is tooDeep', () => {
+test('an overflow of the stack inside a callback of the program reaches the caller as it is', () => {
   const error = new RangeError('Maximum call stack size exceeded');
   assert.throws(
     () =>
@@ -379,4 +375,15 @@ test('a fan of saved formulas with long leaves does not keep the trees it rolled
   const { value } = timed(() => inside(Array.from({ length: 10 }, (_, i) => `n0_${i}`).join('+'), { resolve, limits: { steps: 1_000_000 } }));
   assert.equal(value.code, 'tooManyNames');
   assert.ok(peak < 30 * 1024 * 1024, `${Math.round(peak / 1024 / 1024)} MB`);
+});
+
+test('what the levels do not count in the same way in every notation: a sign before parentheses, and the right side of a power (Safeguard S6)', () => {
+  const code = (notation: 'obsidiandiceroller' | 'rpgdiceroller' | 'basic', formula: string): string => {
+    const result = tryRoll(formula, { notation });
+    return result.ok ? 'ok' : result.error.code;
+  };
+  const signs = (pairs: number): string => '(-'.repeat(pairs) + '1' + ')'.repeat(pairs);
+  assert.deepEqual([49, 50].map((pairs) => code('obsidiandiceroller', signs(pairs))), ['ok', 'tooDeep']);
+  for (const notation of ['rpgdiceroller', 'basic'] as const) assert.deepEqual([99, 100].map((pairs) => code(notation, signs(pairs))), ['ok', 'tooDeep']);
+  assert.equal(code('rpgdiceroller', '1' + '^1'.repeat(499)), 'ok');
 });

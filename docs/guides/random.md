@@ -60,6 +60,8 @@ roll('4d6kh3', { random: random.seeded(42, 'mulberry32') }).total; // → 9
 
 A source is a stream: each roll takes the next numbers. To repeat a roll, make a new source with the same seed, or save the state (below).
 
+**`'mulberry32'` is small.** It has 2^32 states, so two seeds can give the same numbers from some point on, and a long chain of forks ends up going around. Use it for a few seeds, and the default for one seed for each user, room or message.
+
 ## Saving the state, and `fork`
 
 A seeded source can save its place and go on later, even in another program. The state is plain JSON:

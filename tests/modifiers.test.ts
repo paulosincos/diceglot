@@ -7,7 +7,8 @@ import { BUILT_IN } from '../src/functions/registry.ts';
 import { check, message } from './all.ts';
 import { NO_MODIFIERS } from '../src/modifiers/registry.ts';
 // The modifiers of these tests see nothing but the contract, as an external one would.
-import type { DiceModifier, ModifierArg, ModifierDice, ModifierRegistry, Piece } from './all.ts';
+import type { DiceModifier, ModifierArg, ModifierDice, Piece } from './all.ts';
+import type { ModifierRegistry } from '../src/modifiers/types.ts';
 import { plain } from './plain.ts';
 import { createModifiers, parse } from './read.ts';
 import { english, faces, mods, ranged, rollFormula, script, fields } from './helpers.ts';
@@ -362,9 +363,9 @@ test('the Dice Roller notation does not use the registry: top stays unknown', ()
 });
 
 test('a saved formula is read with the registry of the request', () => {
-  const resolve = (name: string) => (name === 'ataque' ? { formula: '4d6top3', notation: 'plain' as const } : undefined);
-  assert.deepEqual(roll('ataque+1', { resolve, random: seeded(5) }).value, roll('4d6kh3+1', { random: seeded(5) }).value);
-  assert.throws(() => rollFormula('ataque+1', { resolve }), { message: english('savedFormula', { name: 'ataque', message: english('unknownModifier', { name: 'top3', pos: 4 }) }) });
+  const resolve = (name: string) => (name === 'attack' ? { formula: '4d6top3', notation: 'plain' as const } : undefined);
+  assert.deepEqual(roll('attack+1', { resolve, random: seeded(5) }).value, roll('4d6kh3+1', { random: seeded(5) }).value);
+  assert.throws(() => rollFormula('attack+1', { resolve }), { message: english('savedFormula', { name: 'attack', message: english('unknownModifier', { name: 'top3', pos: 4 }) }) });
 });
 
 // An external modifier gives what kh gives
@@ -785,4 +786,37 @@ test('a saved formula and a name can be the target of a modifier', () => {
   const resolve = (name: string) => (name === 'limit' ? 5 : undefined);
   const { value } = roll('4d6lose<(limit)', { resolve, random: script(faces(6, 5, 3, 2, 6)) });
   assert.deepEqual(value, number(6));
+});
+
+test('a modifier marks a die as a success or a failure, and only a die that is kept (Safeguard S59)', () => {
+  const marking = (apply: (dice: ModifierDice) => void, over: Partial<DiceModifier> = {}) => ({ modifiers: mods([['tag', modifier(apply, over)]]) });
+  const evens = marking((dice) => {
+    for (const piece of dice.kept) {
+      dice.mark(piece, piece.value % 2 === 0 ? 'success' : 'failure');
+      // A second time changes nothing.
+      if (piece.value === 4) dice.mark(piece, 'success');
+    }
+  }, { average: true });
+  const outcome = rollFormula('3d6dl1tag', { random: script(faces(6, 1, 4, 5)), ...evens });
+  assert.equal(outcome.breakdown, '[1d, 4*, 5-]');
+  assert.deepEqual(outcome.value, number(9));
+  assert.deepEqual(outcome.dice.map(({ success, failure }) => [success, failure]), [[false, false], [true, false], [false, true]]);
+  // An average has no faces to mark.
+  assert.equal(rollFormula('2d6tag', { average: true, ...evens }).breakdown, '[3.5, 3.5]');
+
+  const fails = (formula: string, apply: (dice: ModifierDice) => void, text: string) =>
+    assert.throws(() => rollFormula(formula, { random: () => 0, ...marking(apply) }), { message: text });
+  fails('2d6tag', (dice) => {
+    const [piece] = dice.kept;
+    dice.discard(piece);
+    dice.mark(piece, 'success');
+  }, english('functionFailed', { name: 'tag', message: 'A piece that is discarded cannot be marked.' }));
+  fails('2d6tag', (dice) => dice.mark({ value: 1, min: 1, max: 6 }, 'success'), english('functionFailed', { name: 'tag', message: 'That piece was not given by the dice of this modifier.' }));
+  fails('2d6tag', (dice) => dice.mark(dice.kept[0], 'good' as 'success'), english('functionFailed', { name: 'tag', message: 'A piece is marked as a success or as a failure.' }));
+  fails('{2d6, 1d4}tag', (dice) => dice.mark(dice.kept[0], 'success'), english('modifierGroup', { name: 'tag' }));
+});
+
+test('the codes for the notations of other packages have their text', () => {
+  assert.equal(message('modifierDice', { name: 'cs', pos: 4, dice: '4df' }).text, '"cs" at position 4 does not work on 4df.');
+  assert.equal(message('neverMatches', { text: 'x10', pos: 4 }).text, '"x10" at position 4 does nothing: these dice have no such face.');
 });

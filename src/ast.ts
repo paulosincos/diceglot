@@ -7,6 +7,7 @@
  * text, and only a `FormulaArg` remembers the label that names its results.
  */
 
+import type { DiceMessage } from './messages.ts';
 import type { RollFunction } from './functions/types.ts';
 import type { DiceModifier } from './modifiers/types.ts';
 
@@ -68,7 +69,10 @@ export type Faces =
 export interface Explode {
   /** The new throws are added to the same die, and are not dice of their own. */
   merge: boolean;
-  /** Each new throw is worth 1 less than its face, and the face is what the targets look at. */
+  /**
+   * Each new throw is worth 1 less than its face, and the face is what the targets look at. With `merge: false`, a die that a
+   * reroll throws again is a new throw of the chain too, and so it is worth 1 less.
+   */
   penetrate: boolean;
   /** At most this many times for each die. `Infinity`, only in `draw`, leaves it to the limits of the roll. */
   times: number;
@@ -405,4 +409,8 @@ export interface Formula {
   rules: Rules;
   /** How many nodes the tree has, when it was counted. */
   size?: number;
+  /** What the notation says of the reading. */
+  notes?: readonly DiceMessage[];
+  /** It takes nothing beside it without parentheses. */
+  closed?: boolean;
 }

@@ -1,6 +1,6 @@
 # Errors
 
-A formula that cannot be read or rolled is not a bug in your program, so diceglot gives you a failure to look at. Every failure is a message with a **code** that a program can test, the **values** that go with it, and a complete English **text** that you can show as it is. This guide says how a failure arrives, what is in it, and how to show it in your own words.
+A formula that cannot be read or rolled is not a bug in your program, so diceglot gives you a failure to look at. Every failure is a message with a **code** that a program can test, the **values** that go with it, and a complete English **text** for a person. It can have a piece of the formula in it, as it was typed, so [show it as a text](results.md#show-a-text-with-care), and never as HTML. This guide says how a failure arrives, what is in it, and how to show it in your own words.
 
 ## In short
 
@@ -36,7 +36,7 @@ Use `roll` when a wrong formula is a mistake of the program, and `tryRoll` when 
 
 - `error` (in a `Failure`) or `detail` (in a `DiceError`) is the `DiceMessage`. `DiceError.code` is `detail.code`, and its `message` is the English text;
 - `notation` is the notation that read the formula (what `'auto'` chose);
-- `otherNotation` is set when the notation of the roll could not read the formula and **another** one can, and the formula has dice, a table or a function. Only a notation that you gave to the engine is suggested, and, of the ones of the package, only `'obsidiandiceroller'`. Offer it to the person, with a name that tells Dice Roller from RPG Dice Roller: "Did you mean the notation of Dice Roller (Obsidian)?" A formula that is too long, or that comes from a saved formula, never gets the suggestion.
+- `otherNotation` is set when the notation of the roll could not read the formula and **another** one can, and the formula has dice, a table or a function. Only a notation that you gave to the engine is suggested, and only one that says it can be: of the ones of the package, `'obsidiandiceroller'`. The page of a notation in another package says if it can. Offer it to the person, with a name that tells Dice Roller from RPG Dice Roller: "Did you mean the notation of Dice Roller (Obsidian)?" A formula that is too long, or that comes from a saved formula, never gets the suggestion.
 
 ```ts
 import { configure, obsidiandiceroller, rpgdiceroller, tryRoll } from 'diceglot';
@@ -51,6 +51,8 @@ if (!result.ok) {
 ```
 
 Only the formula can fail. A mistake in the **configuration** (a `random` that is not a function or a source, a limit out of range, a function named like a die, no notation at all) is a mistake of the program: `createEngine`, `configure` and the calls throw an `Error` (`TypeError` for an unknown key or a wrong type, `RangeError` for a value out of range) and never give a failure. The exceptions of your own callbacks (`resolve`, `table`, `pick`, `symbolName`, `rollDice`, the random source) reach the caller of `roll` as they are ([S14](../safeguards.md#s14-the-error-of-the-source-or-of-a-callback-reaches-the-caller-unchanged)), and a callback that returns the wrong shape throws a `TypeError` that names it ([S15](../safeguards.md#s15-a-callback-that-returns-the-wrong-shape-throws-a-typeerror-that-names-it)).
+
+**A `DiceError` does not go to a Worker as it is.** `structuredClone` and `postMessage` make a plain `Error` of every class of error, with no `code` and no `detail`. Send `error.detail`, or use `tryRoll`: both are plain JSON.
 
 ## A message
 
@@ -120,7 +122,7 @@ new DiceError('Give an even number.').code; // → 'text'
 
 Each code, the values it carries, and its English text, in groups. A value written as `<name>` is replaced by the text, and a number by the number.
 
-The codes are the same for every notation, and some of them come only from notations of other packages: `usePower`, `textLooksLikeDice`, `repeatedModifier`, `unknownCondition`, `failureAlone`, `tableShape`, `afterCalculation`, `onlyNumber`, `neverEnds`, `writtenNumber`, `timesRange`, `comparisonLast`, `twoResults`, `onlyDiceBefore`, `diceAtLeast` and `diceExactly`.
+The codes are the same for every notation, and some of them come only from notations of other packages: `modifierDice`, `neverMatches`, `usePower`, `textLooksLikeDice`, `repeatedModifier`, `failureAlone`, `tableShape`, `afterCalculation`, `onlyNumber`, `neverEnds`, `writtenNumber`, `timesRange`, `comparisonLast`, `twoResults`, `onlyDiceBefore`, `diceAtLeast`, `diceExactly` and, in the notes, `notRolled`. Nothing gives `unknownCondition` today: it is there because a code never goes out before a major version.
 
 A notation in another package can have codes that are only its own. They start with its name, as in `'pool/tooFew'`, they are in the documentation of that package, and they are in `MessageCode` only in a program that imports it ([how to write one](writing-a-notation.md#a-code-of-your-own)).
 
@@ -137,6 +139,7 @@ Every error of the engine, and of the notations of its author, has a code of its
 | `missingClose` | | A "(" was not closed. |
 | `missingBracket` | | A "[" was not closed. |
 | `missing` | `close` | Missing "`<close>`". |
+| `useInstead` | `char`, `pos`, `instead` | "`<char>`" does not fit at position `<pos>`. Write "`<instead>`" in its place. |
 | `usePower` | `pos` | Write ** for powers, not ^ (position `<pos>`). |
 | `tooLarge` | `number` | `<number>` is over the largest number allowed. |
 | `wholeDice` | | Use a whole number of dice. |
@@ -160,6 +163,7 @@ Every error of the engine, and of the notations of its author, has a code of its
 | `failureAlone` | `pos` | "f" at position `<pos>` only works with a success target, such as 3d6>4f1. |
 | `groupShape` | | A group can only count successes for one set of dice. Separate the others with commas. |
 | `modifierGroup` | `name` | `<name>` only works on dice, not on a group. |
+| `modifierDice` | `name`, `pos`, `dice` | "`<name>`" at position `<pos>` does not work on `<dice>`. |
 | `afterCalculation` | `name`, `pos` | "`<name>`" at position `<pos>` is after a calculation. It works on dice and on sets: for a set of one, write a comma before the ")". |
 | `onlyNumber` | `text`, `name`, `pos` | "`<text>`" at position `<pos>`: "`<name>`" takes only a number, such as `<name>`2. |
 | `neverEnds` | `text`, `pos`, `once` | "`<text>`" at position `<pos>` would never end: there is always a highest and a lowest die. Use "`<once>`" to roll it again once. |
@@ -206,6 +210,7 @@ Every error of the engine, and of the notations of its author, has a code of its
 | --- | --- | --- |
 | `unknownName` | `name` | "`<name>`" is not a known name. |
 | `selfRef` | `name` | "`<name>`" is used inside itself. |
+| `namesTooDeep` | `name`, `max` | "`<name>`" is inside too many other names: at most `<max>` can be one inside the other. |
 | `savedFormula` | `name`, `message` | In the saved formula "`<name>`": and the message of the failure. |
 | `part` | `index`, `message` | Part `<index>`: and the message of the failure. Only for a [list of parts](editing-a-roll.md). |
 | `noTables` | | Tables cannot be used here. |
@@ -231,6 +236,8 @@ Each one comes from a limit ([Configuration](configuration.md#limits)).
 
 | Code | Values | English text |
 | --- | --- | --- |
+| `notRolled` | `text`, `pos` | "`<text>`" at position `<pos>` is in the comment, and it was not rolled. |
+| `neverMatches` | `text`, `pos` | "`<text>`" at position `<pos>` does nothing: these dice have no such face. |
 | `stuntPoints` | `points` | `<points>` Stunt Points |
 | `criticalFailure` | | Critical failure |
 | `criticalSuccess` | | Critical success |

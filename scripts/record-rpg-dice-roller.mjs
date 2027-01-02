@@ -4,9 +4,12 @@
 //   npm install --prefix ../rdr @dice-roller/rpg-dice-roller@5.5.4
 //   node scripts/record-rpg-dice-roller.mjs ../rdr/node_modules/@dice-roller/rpg-dice-roller
 //
-// It writes `tests/fixtures/rpgdiceroller/recorded.json`, and the same version gives the same file. The formulas are
-// ours: the ones written below, and random ones. Each case has the seed of its random numbers (see `numbers`), how
-// many of them the library used, and its total, which the library rounds to two decimals.
+// It writes `recorded.json` and `recorded-more.json` in `tests/fixtures/rpgdiceroller/`, and the same version gives the
+// same files. The formulas are ours: the ones written below, and random ones. Each case has the seed of its random
+// numbers, how many of them the library used, and its total, which the library rounds to two decimals.
+//
+// The first file has the numbers of `numbers`, whose first one is always low for the seeds it uses, so the first die of a
+// formula never shows a high face (C7). The second has the ones of `mulberry32`, which go over the whole range (D109).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -22,15 +25,30 @@ function numbers(seed) {
   return () => (state = (state * 48271) % 2147483647) / 2147483647;
 }
 
+/** The random numbers of a seed for the second file (mulberry32). Its test has the same function. */
+function mulberry32(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 let next;
 let used;
+let source = numbers;
 NumberGenerator.generator.integer = (min, max) => {
   used++;
-  return min + Math.floor(next() * (max - min + 1));
+  // As the generator of the library does: `1d(5/2)` has two faces.
+  const first = Math.floor(min);
+  return first + Math.floor(next() * (Math.floor(max) - first + 1));
 };
 
 function roll(formula, seed) {
-  next = numbers(seed);
+  next = source(seed);
   used = 0;
   try {
     return { total: new DiceRoll(formula).total, used };
@@ -93,7 +111,7 @@ const DIFFERENCES = [
 ];
 
 // Random formulas. They stay away from what is in the list above, so every one of them must give the same here.
-const rnd = numbers(20261222);
+let rnd = numbers(20261222);
 const pick = (list) => list[Math.floor(rnd() * list.length)];
 const int = (from, to) => from + Math.floor(rnd() * (to - from + 1));
 const maybe = (chance, make) => (rnd() < chance ? make() : '');
@@ -143,7 +161,7 @@ function formula() {
 }
 
 const listOf = (text) => text.trim().split(/\s*(?: \||\n)\s*/).map((form) => form.replaceAll('\\n', '\n').replaceAll('\\\\', '\\'));
-const cases = [];
+let cases = [];
 const refused = listOf(REFUSED);
 for (const text of refused) if (!roll(text, 1).error) throw new Error(`The library reads ${JSON.stringify(text)}.`);
 /** Keeps what the library gives; false when it refuses the formula. */
@@ -173,3 +191,15 @@ const lines = (list) => list.map((item) => `    ${JSON.stringify(item)}`).join('
 const file = join(import.meta.dirname, '../tests/fixtures/rpgdiceroller/recorded.json');
 writeFileSync(file, `{\n  "library": "@dice-roller/rpg-dice-roller",\n  "version": ${JSON.stringify(version)},\n  "cases": [\n${lines(cases)}\n  ],\n  "refused": [\n${lines(refused)}\n  ],\n  "differences": [\n${lines(differences)}\n  ]\n}\n`);
 console.log(`${cases.length} cases, ${refused.length} refused, ${differences.length} differences.`);
+
+// The second file: the same formulas written by hand, and other random ones, with the other numbers.
+source = mulberry32;
+rnd = mulberry32(20270101);
+cases = [];
+listOf(FORMS).forEach((text, i) => {
+  for (let k = 0; k < 3; k++) if (!record(text, 1000 + i * 3 + k)) throw new Error(`The library refuses ${JSON.stringify(text)}.`);
+});
+for (let i = 0; i < 1500; i++) record(formula(), 100000 + i);
+const more = join(import.meta.dirname, '../tests/fixtures/rpgdiceroller/recorded-more.json');
+writeFileSync(more, `{\n  "library": "@dice-roller/rpg-dice-roller",\n  "version": ${JSON.stringify(version)},\n  "cases": [\n${lines(cases)}\n  ]\n}\n`);
+console.log(`${cases.length} more cases.`);

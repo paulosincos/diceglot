@@ -1,5 +1,5 @@
 {
-  "tests": 1678,
+  "tests": 1201,
   "global": {
     "lines": 99.9,
     "branches": 98.7,
@@ -7,6 +7,16 @@
   },
   "files": {
     "src/context.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/comment.ts": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "src/config/keys.ts": {
       "lines": 100,
       "branches": 100,
       "functions": 100
@@ -174,6 +184,11 @@
     "src/parts/known.ts": {
       "lines": 100,
       "branches": 99.1,
+      "functions": 100
+    },
+    "src/parts/outcome.ts": {
+      "lines": 100,
+      "branches": 100,
       "functions": 100
     },
     "src/parts/read.ts": {

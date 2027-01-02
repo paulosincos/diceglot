@@ -109,7 +109,7 @@ const newPage = async (url = base) => {
 
 /** Waits until a roll is done: the Roll button works again and the summary has something. */
 async function rolled(page) {
-  await page.waitForFunction(() => !document.getElementById('roll').disabled && document.getElementById('summary').textContent.trim() !== '', null, { timeout: 8000 });
+  await page.waitForFunction(() => !document.getElementById('result').hasAttribute('aria-busy') && document.getElementById('summary').textContent.trim() !== '', null, { timeout: 8000 });
 }
 const summaryText = (page) => page.locator('#summary').innerText();
 const seedShown = (page) => page.locator('#meta code').first().innerText();
@@ -304,6 +304,47 @@ await step('a link with names does not roll by itself', async () => {
   await other.click('#roll');
   await other.waitForFunction(() => document.getElementById('summary').textContent.includes('a+1 = 3+1 = 4'), null, { timeout: 5000 });
   await other.close();
+});
+
+await step('a link that waits takes the old result away, and an example rolls its own dice', async () => {
+  const other = await newPage();
+  const of = (text) => Buffer.from(text).toString('base64url');
+  await other.evaluate((hash) => (location.hash = hash), `v=1&f=${of('a+1')}&d=0.1&names=${of('a = 3')}`);
+  await other.waitForFunction(() => document.getElementById('summary').textContent.trim() === '', null, { timeout: 2000 });
+  expect(await other.locator('#actions').isHidden(), 'the buttons of the old roll are still there');
+  await other.locator('button.example').first().click();
+  await other.waitForFunction(() => document.getElementById('summary').textContent.trim() !== '', null, { timeout: 5000 });
+  expect((await other.locator('#summary .error').count()) === 0, await summaryText(other));
+  expect((await other.locator('#notices').innerText()).trim() === '', 'the notice of the link is still there');
+  // The names are of the person (here, of the link), and this example has none.
+  expect((await other.inputValue('#names')) === 'a = 3', 'the names are gone');
+  await other.close();
+});
+
+await step('the focus stays on Roll after a roll, and goes to it after Pin', async () => {
+  await page.fill('#seed', '');
+  await page.focus('#roll');
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(50);
+  await rolled(page);
+  const focused = () => page.evaluate(() => document.activeElement?.id);
+  expect((await focused()) === 'roll', `after Roll: ${await focused()}`);
+  await page.click('#meta button');
+  expect((await focused()) === 'roll', `after Pin: ${await focused()}`);
+  await page.fill('#seed', '');
+});
+
+await step('on a phone, the result is on the screen after Roll', async () => {
+  const phone = await context.newPage();
+  await phone.setViewportSize({ width: 375, height: 812 });
+  await phone.goto(base);
+  await rolled(phone);
+  await phone.click('#roll');
+  await phone.waitForTimeout(100);
+  await rolled(phone);
+  const top = await phone.evaluate(() => document.getElementById('summary').getBoundingClientRect().bottom);
+  expect(top > 0 && top <= 812, `the summary ends at ${top}`);
+  await phone.close();
 });
 
 await step('on a phone screen the page does not scroll sideways', async () => {

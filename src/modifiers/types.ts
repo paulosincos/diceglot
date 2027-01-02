@@ -65,12 +65,22 @@ export interface Piece {
 export interface ModifierDice {
   /** The dice (or pieces of a group) still kept, in the order they were rolled. It is a new list each time. */
   readonly kept: readonly Piece[];
+  /**
+   * Is the roll an average? Only a modifier with `average: true` runs in one. The value of each die is then the average of its
+   * faces, so a modifier that counts dice fails with `dice.fail(message('noAverage'))`.
+   */
+  readonly average: boolean;
   /** Takes the piece out of the total. Doing it again for the same piece changes nothing. */
   discard(piece: Piece): void;
   /** Draws the die again, from its own faces, and takes the whole value in place. It counts toward the limit of dice. Only for a die that is still kept. */
   reroll(piece: Piece): void;
   /** The total becomes the sum of `points` for each die kept, in place of its value. The last call wins. */
   score(points: (value: number) => number): void;
+  /**
+   * Marks a die that is still kept as a success (`*`) or as a failure (`-`), as a count does, in the breakdown and in `Outcome.dice`. It
+   * changes no total: that is for `score`. Nothing is marked in an average.
+   */
+  mark(piece: Piece, as: 'success' | 'failure'): void;
   /** A message the user can read. */
   fail(message: string | DiceMessage): never;
 }

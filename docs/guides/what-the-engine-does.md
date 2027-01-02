@@ -30,7 +30,7 @@ The dice of a term are thrown first, with their explosions and rerolls. What com
 A group joins expressions, to keep, drop or count them. With no step, it adds. The steps act one after the other, as they do on dice, and a count comes last.
 
 - **With many expressions**, the steps act on the total of each one.
-- **With one expression that has dice**, they act on its dice, and the calculation around them is done again with the ones that stayed.
+- **With one expression that has dice**, they act on its dice, and the calculation around them is done again with the ones that stayed. For a count, the notation says if it looks at each die or at the total of the expression (`counts`).
 - **A group inside a group** of one expression is one piece, worth its total.
 - **With an expression that gives a list**, they act on each result of the list.
 - **To sort** changes only the breakdown: the dice of each expression go in order, and the expressions stay where they were written.

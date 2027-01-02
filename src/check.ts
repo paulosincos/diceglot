@@ -8,8 +8,8 @@ import { childrenOf } from './ast.ts';
 import type { FormulaNode, Rules } from './ast.ts';
 import type { Builder } from './build.ts';
 import { DiceError } from './errors.ts';
-import { message } from './messages.ts';
-import type { Reading } from './notation.ts';
+import { isMessage, message } from './messages.ts';
+import type { NotedReading } from './notation.ts';
 
 /** Does this node count a level for what is in it, by itself? */
 const opens = ({ type }: FormulaNode): boolean => type === 'paren' || type === 'inline' || type === 'call' || type === 'group';
@@ -27,6 +27,18 @@ function deeper(node: FormulaNode, child: FormulaNode): number {
   return node.type === 'dice' && calculated(child) ? 1 : 0;
 }
 
+/** Is `found` the first node that is in two places of the tree? It goes in the order of `checkReading`, and stops there, because a tree with such a node can be very large. */
+function isTwice(root: FormulaNode, found: FormulaNode): boolean {
+  const seen = new Set<FormulaNode>();
+  const todo = [root];
+  for (let next = todo.pop(); next !== undefined; next = todo.pop()) {
+    if (seen.has(next)) return next === found;
+    seen.add(next);
+    for (const child of childrenOf(next)) if (child) todo.push(child);
+  }
+  return false;
+}
+
 /**
  * Checks what a notation with these rules read with `builder` in a text of this length, and gives how many nodes the tree has. Throws a
  * `TypeError`: a mistake here is of the notation. Each node leaves `builder.made` when it is found, so the second time it is not there.
@@ -34,12 +46,17 @@ function deeper(node: FormulaNode, child: FormulaNode): number {
  * Safeguard S6 (docs/safeguards.md): a tree with more than `depth` levels is a `DiceError`, so the limit holds for a notation that does not
  * look at it. The levels are never more than the ones the notations of the package count while they read.
  */
-export function checkReading(reading: Reading, builder: Builder, length: number, { notation, symbols }: Pick<Rules, 'notation' | 'symbols'>, depth: number): number {
+export function checkReading(reading: NotedReading, builder: Builder, length: number, { notation, symbols }: Pick<Rules, 'notation' | 'symbols'>, depth: number): number {
   const wrong = (what: string): never => {
     throw new TypeError(`The notation "${notation}" gave a wrong tree: ${what}.`);
   };
+  if (typeof reading !== 'object' || reading === null || typeof reading.tree !== 'object' || reading.tree === null) {
+    throw new TypeError(`The notation "${notation}" must give an object with a \`tree\` from \`read\`. What it gave has none.`);
+  }
   const { tree: node, end = length } = reading;
   if (!Number.isInteger(end) || end < 0 || end > length) wrong(`the formula ends at ${end}, and the text has ${length} characters`);
+  if (reading.notes !== undefined && !(Array.isArray(reading.notes) && reading.notes.every(isMessage))) wrong('its `notes` are not a list of messages');
+  if (reading.closed !== undefined && typeof reading.closed !== 'boolean') wrong('its `closed` is not true or false');
   let count = 0;
   let tooDeep = false;
   // Safeguard S22 (docs/safeguards.md): a list of what is left, so a long chain cannot overflow the stack. The levels are in a list beside it, and not in an object for each node.
@@ -48,7 +65,7 @@ export function checkReading(reading: Reading, builder: Builder, length: number,
   while (todo.length > 0) {
     const next = todo.pop() as FormulaNode;
     const level = levels.pop() as number;
-    if (!builder.made.delete(next)) wrong(`${next ? `the node "${next.type}" at ${next.start}` : 'a node that is missing'} was not made by \`build\` in this reading, or is in two places`);
+    if (!builder.made.delete(next)) wrong(next ? `the node "${next.type}" at ${next.start} ${isTwice(node, next) ? 'is in two places: read the piece again to use it twice' : 'was not made by `build` in this reading'}` : 'a node is missing');
     if (next.end > length) wrong(`the node "${next.type}" ends at ${next.end}, and the text has ${length} characters`);
     if (level > depth) tooDeep = true;
     count++;

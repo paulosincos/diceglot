@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createEngine, random, readContext } from 'diceglot';
+import type { DiceModifier } from 'diceglot';
 import { myNotation } from './my-notation.ts';
 
 const engine = createEngine({ notation: myNotation });
@@ -24,6 +25,21 @@ test('it reads names, tables, functions and modifiers', () => {
   assert.equal(engine.roll('max(d6, d6)', { random: faces(6, 2, 5) }).total, 5);
   const top = { takes: 'number', required: true, groups: false, average: false, apply() {} } as const;
   assert.equal(engine.roll('2d6top3', { modifiers: { add: { top } }, random: faces(6, 2, 5) }).total, 7);
+});
+
+test('a modifier of the program can take a condition', () => {
+  const top: DiceModifier = {
+    takes: 'target',
+    required: true,
+    groups: false,
+    average: false,
+    apply(dice, { test }) {
+      for (const piece of dice.kept) if (!test?.(piece.value)) dice.discard(piece);
+    },
+  };
+  const total = (formula: string) => engine.roll(formula, { modifiers: { add: { top } }, random: faces(6, 2, 5, 4) }).total;
+  assert.deepEqual(['3d6top>4', '3d6top>=4', '3d6top<3', '3d6top=4', '3d6top4'].map(total), [5, 9, 2, 4, 4]);
+  for (const wrong of ['3d6top', '3d6top>']) assert.throws(() => total(wrong), { code: 'conditionNumber' });
 });
 
 test('a wrong formula says what is wrong', () => {

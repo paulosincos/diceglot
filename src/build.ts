@@ -119,11 +119,38 @@ function checkNumber(value: number, where: string, name: string): void {
   if (!Number.isFinite(value)) wrong(where, `${name} must be a number; it is ${value}`);
 }
 
+/** A node that a field needs. Whether `build` made it is seen when the reading ends. */
+function checkNode(node: unknown, where: string, name: string): void {
+  if (typeof node !== 'object' || node === null) wrong(where, `it has no ${name}`);
+}
+
+/** A list that a field needs. */
+function checkList(list: unknown, where: string, name: string): void {
+  if (!Array.isArray(list)) wrong(where, `${name} must be a list`);
+}
+
+/** Safeguard S68 (docs/safeguards.md): what is not a node of its own has a position too, and the breakdown is cut with it. */
+function checkSpan({ start, end }: Span, where: string): void {
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start) wrong(where, `it goes from ${start} to ${end}`);
+}
+
+/** The arguments of a call, or the expressions of a group. */
+function checkArgs(args: readonly FormulaArg[], where: string): void {
+  checkList(args, where, 'args');
+  for (const arg of args) {
+    checkNode(arg?.expr, `argument of a ${where}`, 'expr');
+    checkSpan(arg, `argument of a ${where}`);
+  }
+}
+
 function checkTarget(target: Target, where: string): void {
   if (!OPS.includes(target.op)) wrong(where, `a target has the comparison ${JSON.stringify(target.op)}`);
+  if (target.op !== 'never') checkNode(target.value, `target of a ${where}`, 'value');
+  checkSpan(target, `target of a ${where}`);
 }
 
 function checkTargets(targets: readonly Target[], where: string): void {
+  checkList(targets, where, 'a list of targets');
   for (const target of targets) checkTarget(target, where);
 }
 
@@ -217,7 +244,24 @@ function stepOf(given: StepInput, ofGroup: boolean): Step {
   }
 }
 
+/** The steps of a group: the others act on dice, and a group has pieces. */
+const OF_GROUP: readonly string[] = ['keep', 'drop', 'custom', 'count', 'sort'];
+
+/** Safeguard S68 (docs/safeguards.md): a step that a group does not do is refused, and not left out in silence. */
+function checkGroupSteps(steps: readonly StepInput[]): void {
+  for (const step of steps) {
+    if (!OF_GROUP.includes(step.type)) wrong('group', `a group does not take the step "${step.type}"`);
+    if (step.type === 'count' && step.rollTargets === 'perDie') wrong('group', 'the targets of its count are rolled once');
+    if ((step.type === 'keep' || step.type === 'drop') && step.skipLone) wrong('group', '`skipLone` is only for dice');
+  }
+  if (steps.filter(({ type }) => type === 'count').length > 1) wrong('group', 'it has more than one count');
+}
+
+/** The steps that throw a die again, or one more. */
+const THROWS_AGAIN: readonly string[] = ['explode', 'reroll', 'unique', 'uniqueInTurn'];
+
 function checkFaces(faces: Faces): void {
+  checkNode(faces, 'dice', 'faces');
   switch (faces.type) {
     case 'range':
       if (!Number.isInteger(faces.min) || !Number.isInteger(faces.max)) wrong('dice', `its faces go from ${faces.min} to ${faces.max}`);
@@ -248,8 +292,8 @@ export class Builder implements Build {
   }
 
   private done<T extends FormulaNode>(node: T): T {
-    const { type, start, end } = node;
-    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start) wrong(type, `it goes from ${start} to ${end}`);
+    const { type } = node;
+    checkSpan(node, type);
     this.made.add(node);
     return node;
   }
@@ -260,15 +304,19 @@ export class Builder implements Build {
   }
 
   paren({ expr, start, end }: Given<'paren'>) {
+    checkNode(expr, 'paren', 'expr');
     return this.done({ type: 'paren', expr, start, end });
   }
 
   sign({ sign, expr, start, end }: Given<'sign'>) {
     checkChoice(sign, 'sign', 'sign', ['+', '-']);
+    checkNode(expr, 'sign', 'expr');
     return this.done({ type: 'sign', sign, expr, start, end });
   }
 
-  binary({ op, left, right, start = left.start, end = right.end }: Given<'binary'>) {
+  binary({ op, left, right, start = left?.start, end = right?.end }: Given<'binary'>) {
+    checkNode(left, 'binary', 'left');
+    checkNode(right, 'binary', 'right');
     if (!BINARY.includes(op)) wrong('binary', `there is no operator ${JSON.stringify(op)}`);
     return this.done({ type: 'binary', op, left, right, start, end });
   }
@@ -282,6 +330,7 @@ export class Builder implements Build {
     // Safeguard S69 (docs/safeguards.md): the number of arguments that a function says it takes holds in every notation.
     const fn = this.functions.get(name);
     if (!fn) throw new DiceError(message('unknownFunction', { name, pos: start + 1 }));
+    checkArgs(args, 'call');
     const { min, max } = fn.args;
     if (args.length < min || (max !== null && args.length > max)) throw new DiceError(message('functionArgs', { name }));
     return this.done({ type: 'call', name, args, start, end });
@@ -289,6 +338,8 @@ export class Builder implements Build {
 
   group({ args, steps = [], stepsStart = null, start, end }: Given<'group'>) {
     if (stepsStart !== null && (!Number.isInteger(stepsStart) || stepsStart < start || stepsStart > end)) wrong('group', `stepsStart is ${stepsStart}, and the group goes from ${start} to ${end}`);
+    checkArgs(args, 'group');
+    checkGroupSteps(steps);
     return this.done({ type: 'group', args, steps: steps.map((step) => stepOf(step, true)), stepsStart: stepsStart === end ? null : stepsStart, start, end });
   }
 
@@ -303,6 +354,11 @@ export class Builder implements Build {
     checkFaces(faces);
     checkTargets(successes, 'dice');
     checkTargets(failures, 'dice');
+    if (faces.type === 'digits' || faces.type === 'stunt') {
+      // A new throw of one is not one number: each digit is a throw, and the three dice of a stunt go together.
+      const again = explode ? 'explode' : rerolls.length > 0 ? 'reroll' : steps.find(({ type }) => THROWS_AGAIN.includes(type))?.type;
+      if (again) wrong('dice', `dice of the type "${faces.type}" do not take "${again}"`);
+    }
     return this.done({
       type: 'dice',
       count,
@@ -325,11 +381,16 @@ export class Builder implements Build {
   }
 
   inline({ expr, start, end }: Given<'inline'>) {
+    checkNode(expr, 'inline', 'expr');
     return this.done({ type: 'inline', expr, start, end });
   }
 
   symbols({ dice, start, end }: Given<'symbols'>) {
-    for (const { count } of dice) checkWhole(count, 'symbols', 'count');
+    checkList(dice, 'symbols', 'dice');
+    for (const die of dice) {
+      checkWhole(die.count, 'symbols', 'count');
+      checkSpan(die, 'die of symbols');
+    }
     return this.done({ type: 'symbols', dice, start, end });
   }
 }
