@@ -57,6 +57,8 @@ const LAST_NUMBER = 2 ** 52;
 export const isThrownId = (value: unknown): value is number => isPlace(value) && value < LAST_NUMBER;
 const isThrow = (value: unknown): boolean => isObject(value) && typeof value.id === 'number' && value.id >= 0 && all(value.rolls, Number.isInteger) && (value.rolls as unknown[]).length > 0 && all(value.thrownIds, isThrownId);
 const isPair = (value: unknown): boolean => Array.isArray(value) && value.length === 2 && typeof value[0] === 'string' && (typeof value[1] === 'string' || typeof value[1] === 'number');
+/** A name, as `PartRolled.names` has it. A formula of a version before 2.7.0 has no notation. */
+const isNameRead = (value: unknown): boolean => isPair(value) || (Array.isArray(value) && value.length === 3 && typeof value[0] === 'string' && typeof value[1] === 'string' && (value[2] === null || typeof value[2] === 'string'));
 
 const isDie = (value: unknown): boolean =>
   isThrow(value) &&
@@ -85,7 +87,7 @@ const isRolled = (value: unknown): boolean =>
   areDistinct(flat(value.thrown as number[][])) &&
   isPlace(value.free) &&
   value.free <= LAST_NUMBER &&
-  all(value.names, isPair) &&
+  all(value.names, isNameRead) &&
   all(value.tables, isPair) &&
   typeof value.block === 'boolean';
 

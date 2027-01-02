@@ -177,3 +177,19 @@ A limit of a notation that is in another package is in the documentation of that
 - **What we did:** `explode` and `reroll` have `'all'` when `among` is left out (D84).
 - **To change it:** make it `'kept'` in the next major version.
 - **Status:** open
+
+### C22. The parts of 2.6.0 do not say the notation of a saved formula
+
+- **We wanted:** an edit that always sees when only the notation of a saved formula changed, as now (D117).
+- **What stopped it:** a program may have parts of 2.6.0 saved as JSON, and they have only the text. To roll their dice again when nothing changed would break what works, and to refuse them would too.
+- **What we did:** the same text is taken as the same formula, and the type of each die is compared when it can be told (S66). What is left is a part with dice of more than one type whose numbers do not say whose they are, and dice of symbols. A result of 2.6.0 has the notation in its `trace`, so it has no limit.
+- **To change it:** refuse a formula with no notation in the next major version.
+- **Status:** open
+
+### C23. An `{ error }` that is not a text is taken in a name of the formula
+
+- **We wanted:** the `TypeError` of S15 for `{ error: 5 }`, which says what `resolve` has to return.
+- **What stopped it:** it works today: the formula fails with `savedFormula`. To refuse a shape that works is a major version (S15).
+- **What we did:** only `ctx.resolve`, which is new, refuses it (D85).
+- **To change it:** refuse it everywhere in the next major version.
+- **Status:** open

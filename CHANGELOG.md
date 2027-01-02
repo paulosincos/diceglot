@@ -5,6 +5,8 @@
 - For who writes a function or a notation: `ctx.resolve(name)` says what a name is, a number or a saved formula, and rolls nothing. The `trace` of a call has the names that its function asked for, in `names` (D85), and an edit of the roll sees when one of them changed. The [guide](docs/guides/extending.md) explains it.
 - For who writes a notation in another package: its errors can have codes of its own, such as `'pool/tooFew'`, with their types (D86). The [guide](docs/guides/writing-a-notation.md#a-code-of-your-own) says how.
 - `message()` with a code that the package does not have, which the types already refuse, throws a `TypeError` that says so. Before, the error was an internal one.
+- Fixed: when a roll is edited and only the notation of a saved formula changed, its dice are rolled again (S66, D117). Before, the same text in a notation where it is another die kept the old face, such as a 6 of a d6 on a d8. Results and parts saved with 2.6.0 can still be edited; their parts do not say the notation, so there the type of the dice is what is compared (C22). 2.6.0 does not take the new parts that have a saved formula.
+- Fixed: when a roll is edited and a name of the formula now has an error, a function that catches it does not get the old die for another one (S66). Before, a d6 could become a d12 with the same number.
 
 ## 2.6.0
 

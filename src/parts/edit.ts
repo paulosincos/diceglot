@@ -6,7 +6,8 @@
 import type { Formula, FormulaNode, Rules, Symbols } from '../ast.ts';
 import { DiceError } from '../errors.ts';
 import type { ReadFormula } from '../evaluator/index.ts';
-import { askedValue } from '../evaluator/trace.ts';
+import { nothingRead } from '../evaluator/trace.ts';
+import type { NameRead } from '../evaluator/trace.ts';
 import type { Notation } from '../notation.ts';
 import { nodeText, traceChildren } from '../trace.ts';
 import type { DieTrace, Outcome, PartDie, RollPart, TraceNode } from '../types.ts';
@@ -43,7 +44,7 @@ interface Fallen {
   readonly dice: readonly DieTrace[];
   /** How many random numbers it took. */
   readonly draws: number;
-  readonly names: [string, number | string][];
+  readonly names: NameRead[];
   readonly tables: [string, string][];
   /** Does it have dice, or a table, that no written term can take? */
   readonly block: boolean;
@@ -85,7 +86,7 @@ export function fallenIn(outcome: Outcome, root: TraceNode, terms: readonly Writ
     const { node, text } = next;
     let inside = text;
     let typesInside = next.types;
-    if (node.kind === 'omitted') throw refuse('its trace left nodes out, because the roll was too big (see limits.traceNodes).');
+    if (node.kind === 'omitted') throw refuse('its trace left nodes out, because the roll was too big (see limits.traceNodes and limits.output).');
     if (node.kind === 'dice') {
       const term = text === null ? (places.get(node.start) ?? null) : null;
       const turn = term === null ? 0 : (turns.get(term) ?? 0);
@@ -108,7 +109,7 @@ export function fallenIn(outcome: Outcome, root: TraceNode, terms: readonly Writ
         heads.push({ term, turn, type: type ?? (digits === null ? rangeType(die.min, die.max) : `d${digits}%`), die, explosions: own });
       }
     } else if (node.kind === 'call') {
-      for (const asked of node.names ?? []) names.push([asked.name, askedValue(asked, asked.formula === null ? null : outcome.texts[asked.formula])]);
+      for (const { name, value, formula, error } of node.names ?? []) names.push(value !== null ? [name, value] : formula ? [name, outcome.texts[formula.text], formula.notation] : nothingRead(name, error));
       for (const { id } of node.dice) {
         const die = outcome.dice[id];
         dice.push(die);
@@ -121,7 +122,7 @@ export function fallenIn(outcome: Outcome, root: TraceNode, terms: readonly Writ
       block = true;
     } else if (node.kind === 'name') {
       if (node.formula) inside = outcome.texts[node.formula.text];
-      names.push([node.name, node.formula ? outcome.texts[node.formula.text] : (node.value as { value: number }).value]);
+      names.push(node.formula ? [node.name, outcome.texts[node.formula.text], node.formula.notation] : [node.name, (node.value as { value: number }).value]);
     } else if (node.kind === 'table') {
       tables.push([node.target, outcome.texts[node.cell]]);
       // Picking the row takes one number.

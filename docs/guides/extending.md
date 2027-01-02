@@ -80,7 +80,7 @@ The `FunctionContext` (`ctx`) has:
 - `fail(message)`: fails the formula with a text or a `DiceMessage`. It never returns;
 - `rollDie(faces)`: rolls one die with the random source of the roll. It counts in the limits, and it is a draw that a replay keeps;
 - `throwDice(faces)`: rolls dice together, one for each item of the list: how many faces it has, or the numbers on them. It gives the dice, as `RolledDie`. A die that is in no result of the function shows as dropped, and [dice from outside](dice-from-outside.md) are asked for in one group;
-- `resolve(name)`: what [`resolve`](names-and-tables.md) knows about a name, with nothing rolled: its number, its saved formula (`{ formula, notation }`), `{ error }`, which your function gives to `fail`, or undefined when nobody knows it. To roll the name, use an argument that has it. What your `resolve` throws leaves the roll, as for a name of the formula, and a saved formula over `limits.length` is a failure;
+- `resolve(name)`: what [`resolve`](names-and-tables.md) knows about a name, with nothing rolled: its number, its saved formula (`{ formula, notation }`), `{ error }`, which your function gives to `fail`, or undefined when nobody knows it. To roll the name, use an argument that has it. What your `resolve` throws leaves the roll, as for a name of the formula, and a saved formula over `limits.length` is a failure. The text of `{ error }` has to be a text, or the roll throws a `TypeError`;
 - `average`: true when the roll is an average. `arg.roll()` gives averages then, but `rollDie` and `throwDice` still roll, so look at it before you use them ([below](#functions-and-modifiers-in-an-average));
 - `limits`: the limits of the roll ([Configuration](configuration.md#limits)).
 

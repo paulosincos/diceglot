@@ -36,8 +36,9 @@ function isNode(node: unknown, { dice, texts }: { dice: readonly unknown[]; text
   const isRef = (die: unknown): boolean => isObject(die) && isIn(dice)(die.id);
   // No formula is longer than this ceiling, so a longer text was never read. Safeguard S19 (docs/safeguards.md): it may be looked at once for each node.
   const isShort = (at: unknown): at is number => isIn(texts)(at) && texts[at as number].length <= MAX_LIMITS.length;
-  const isFormula = (formula: unknown): boolean => isObject(formula) && isShort(formula.text) && isText(formula.notation) && isObject(formula.root);
-  const isAsked = (asked: unknown): boolean => isObject(asked) && isText(asked.name) && orNull(asked.value, Number.isFinite) && orNull(asked.formula, isShort) && orNull(asked.error, isText);
+  const isSaved = (formula: unknown): formula is Thing => isObject(formula) && isShort(formula.text) && isText(formula.notation);
+  const isFormula = (formula: unknown): boolean => isSaved(formula) && isObject(formula.root);
+  const isAsked = (asked: unknown): boolean => isObject(asked) && isText(asked.name) && orNull(asked.value, Number.isFinite) && orNull(asked.formula, isSaved) && orNull(asked.error, isText);
   switch (node.kind) {
     case 'number':
       return true;

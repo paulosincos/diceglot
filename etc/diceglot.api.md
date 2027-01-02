@@ -841,7 +841,7 @@ export interface PartRolled {
     draws: number[];
     faces: number[];
     free: number;
-    names: [name: string, value: number | string][];
+    names: [name: string, value: number | string, notation?: string | null][];
     notation: string;
     rollId: string;
     tables: [target: string, cell: string][];
@@ -1353,7 +1353,7 @@ export type TraceNode =
     names?: {
         name: string;
         value: number | null;
-        formula: number | null;
+        formula: Pick<TraceFormula, 'text' | 'notation'> | null;
         error: string | null;
     }[];
 })

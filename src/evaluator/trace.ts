@@ -12,7 +12,7 @@
  * roll alive until the end (Safeguard S30, docs/safeguards.md).
  */
 import type { Operator, FormulaNode, SymbolId } from '../ast.ts';
-import type { DieRef, ResultValue, TraceFormula, TraceNode } from '../types.ts';
+import type { DieRef, PartRolled, ResultValue, TraceFormula, TraceNode } from '../types.ts';
 import type { Die, Run } from './types.ts';
 
 /** Something that makes a node of the trace, once, at the end of the roll. */
@@ -182,16 +182,17 @@ export interface ArgTrace {
   omitted: number;
 }
 
-/** A name that a function asked for: its number, or the place of the text of its formula in `outcome.texts`. */
+/** A name that a function asked for: its number, its formula or its error. */
 export type AskedName = NonNullable<Extract<TraceNode, { kind: 'call' }>['names']>[number];
 
+/** What a roll read in a name, as the parts of an edit keep it. */
+export type NameRead = PartRolled['names'][number];
+
 /**
- * What an edit compares to know if a name that a function asked for is still what it was: its number, its formula, the error that
- * `resolve` gave for it, or an empty text when nobody knew it (Safeguard S66, docs/safeguards.md).
+ * What a name was when it was no number and no formula: the error that `resolve` gave for it, or null when nobody knew it. With no
+ * notation, it is never the same as a formula, whatever the text is (Safeguard S66, docs/safeguards.md).
  */
-export function askedValue({ value, error }: Pick<AskedName, 'value' | 'error'>, formula: string | null): number | string {
-  return value ?? formula ?? (error === null ? '' : JSON.stringify({ error }));
-}
+export const nothingRead = (name: string, error: string | null): NameRead => [name, JSON.stringify({ error }), null];
 
 export function callTrace(start: number, end: number, value: ResultValue, name: string, args: readonly ArgTrace[], dice: DieRef[], names: readonly AskedName[] = []): Branch {
   return () => ({

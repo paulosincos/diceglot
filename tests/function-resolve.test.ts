@@ -121,7 +121,7 @@ test('edit refuses a result whose names do not have the shape of the ones of a r
   const good = { name: 'level', value: 3, formula: null, error: null };
   const withNames = (names: unknown): Outcome => ({ ...outcome, trace: { ...outcome.trace, names } as never });
   assert.equal(engineOf(own).edit(withNames([good])).length, 1);
-  for (const names of [5, [null], [{ ...good, name: 1 }], [{ ...good, value: 'x' }], [{ ...good, formula: 0 }], [{ ...good, error: 1 }]]) {
+  for (const names of [5, [null], [{ ...good, name: 1 }], [{ ...good, value: 'x' }], [{ ...good, formula: 0 }], [{ ...good, formula: { text: 0, notation: 'plain' } }], [{ ...good, error: 1 }]]) {
     assert.throws(() => engineOf(own).edit(withNames(names)), /edit takes the result of a roll/, JSON.stringify(names));
   }
 });
@@ -133,7 +133,7 @@ test('the trace of the call has each name once, and nothing when no name was ask
   });
   const { trace, texts } = rollOwn(own, { detail: 'full' });
   assert.ok(trace?.kind === 'call');
-  assert.deepEqual(trace.names, [{ name: 'attack', value: null, formula: 0, error: null }, { name: 'level', value: 3, formula: null, error: null }, { name: 'nobody', value: null, formula: null, error: null }]);
+  assert.deepEqual(trace.names, [{ name: 'attack', value: null, formula: { text: 0, notation: 'plain' }, error: null }, { name: 'level', value: 3, formula: null, error: null }, { name: 'nobody', value: null, formula: null, error: null }]);
   assert.deepEqual(texts, ['1d20+level']);
   assert.ok(!('names' in (rollOwn(asking(() => 1), { detail: 'full' }).trace as object)));
   assert.deepEqual(rollOwn(own, { detail: 'dice' }).texts, []);
@@ -160,6 +160,97 @@ test('an edit keeps the dice while the name is the same, and rolls them when it 
     assert.equal(again.dice[0].reused, same, what);
     if (!same) assert.equal(again.total, 1, what);
   }
+});
+
+test('an edit sees that a name changed when the function caught the error that it gives (Safeguard S66)', () => {
+  const own: RollFunction = {
+    args: { min: 0, max: null },
+    evaluate: (_, ctx) => {
+      let sides = 12;
+      try {
+        sides = ctx.resolve('x') as number;
+      } catch {
+        // The name cannot be used, so the die is another one.
+      }
+      const dice = ctx.throwDice([sides]);
+      return { items: [{ value: { kind: 'number', value: dice[0].value }, dice }] };
+    },
+  };
+  const parts = engineOf(own).edit(rollOwn(own, { resolve: () => 6, random: script(faces(6, 6)) }));
+  for (const after of [Infinity, NaN, { formula: '1'.repeat(1001), notation: 'plain' }]) {
+    const again = engineOf(own).roll(parts, { resolve: () => after, random: script(faces(12, 1)) });
+    assert.deepEqual(again.dice.map((die) => [die.max, die.value, die.reused]), [[12, 1, false]]);
+    // With the same error in the two rolls nothing changed, and then the name is a number: the die is another one.
+    const caught = JSON.parse(JSON.stringify(engineOf(own).edit(rollOwn(own, { resolve: () => after, random: script(faces(12, 9)) })))) as typeof parts;
+    assert.deepEqual(engineOf(own).roll(caught, { resolve: () => after, random: script([]) }).dice.map((die) => [die.value, die.reused]), [[9, true]]);
+    assert.deepEqual(engineOf(own).roll(caught, { resolve: () => 6, random: script(faces(6, 1)) }).dice.map((die) => [die.value, die.reused]), [[1, false]]);
+  }
+});
+
+test('an edit tells apart a name that nobody knew, an empty formula, an error, and a formula of another notation (Safeguard S66, D117)', () => {
+  const formula = (text: string, notation = 'plain'): Resolved => ({ formula: text, notation });
+  const sidesOf = (found: Resolved | undefined): number => {
+    if (found === undefined) return 4;
+    if (typeof found === 'number') return found;
+    return 'error' in found ? 6 : found.notation === 'plain' ? 8 : 20;
+  };
+  const own: RollFunction = {
+    args: { min: 0, max: null },
+    evaluate: (_, ctx) => {
+      const dice = ctx.throwDice([sidesOf(ctx.resolve('x'))]);
+      return { items: [{ value: { kind: 'number', value: dice[0].value }, dice }] };
+    },
+  };
+  const engine = createEngine({ notation: [plain, { ...plain, name: 'other' }], functions: { add: { own } } });
+  const values = [undefined, formula(''), { error: '' }, { error: 'a' }, formula('{"error":"a"}'), formula('{"error":null}'), formula('1d6'), formula('1d6', 'other')];
+  for (const [i, before] of values.entries()) {
+    const parts = engine.edit(engine.roll('own(1)', { resolve: () => before, random: script([0.99]) }));
+    for (const [k, after] of values.entries()) {
+      const again = engine.roll(JSON.parse(JSON.stringify(parts)) as typeof parts, { resolve: () => after, random: script(i === k ? [] : [0]) });
+      assert.equal(again.dice[0].reused, i === k, JSON.stringify([before, after]));
+    }
+  }
+});
+
+test('an error that is not a text is a mistake of the program when a function asks for the name (Safeguard S15)', () => {
+  const own = asking((ctx) => {
+    try {
+      ctx.resolve('x');
+    } catch {
+      // The roll stops anyway.
+    }
+    return 1;
+  });
+  for (const error of [5, undefined, null, new Error('no')]) {
+    assert.throws(() => rollOwn(own, { resolve: () => ({ error }) as never }), /^TypeError: resolve returned .+ for "x"; it must return a number, \{ formula, notation \}, \{ error \} with a text or undefined\.$/);
+    // A name of the formula gives a failure, as it always did.
+    const result = engineOf(own).tryRoll('x', { resolve: () => ({ error }) as never });
+    assert.ok(!result.ok);
+    assert.equal(result.error.code, 'savedFormula');
+  }
+});
+
+test('the names that functions ask for have as much text in the trace as a breakdown, and then the call is left out (Safeguard S31)', () => {
+  const ask = (names: readonly string[]) => asking((ctx) => (names.forEach((name) => ctx.resolve(name)), 7));
+  const traceOf = (names: readonly string[], found: Resolved | undefined, text = 'own(1)') => engineOf(ask(names)).roll(text, { resolve: () => found, limits: { output: 100 } }).trace;
+  const cut = { kind: 'omitted', count: 1 };
+  // The name, its formula and its error count.
+  assert.equal(traceOf(['a'.repeat(100)], undefined)?.kind, 'call');
+  assert.deepEqual(traceOf(['a'.repeat(101)], undefined), cut);
+  assert.equal(traceOf(['a'], { error: 'e'.repeat(99) })?.kind, 'call');
+  assert.deepEqual(traceOf(['a'], { error: 'e'.repeat(100) }), cut);
+  // A formula counts for each name that has it.
+  assert.equal(traceOf(['a', 'b'], { formula: '1'.repeat(49), notation: 'plain' })?.kind, 'call');
+  assert.deepEqual(traceOf(['a', 'b'], { formula: '1'.repeat(50), notation: 'plain' }), cut);
+  // The limit is of the whole roll, and asking again costs nothing.
+  const sum = traceOf(['a'.repeat(60), 'a'.repeat(60)], 1, 'own(1)+own(1)');
+  assert.ok(sum?.kind === 'binary');
+  assert.deepEqual([sum.left.kind, sum.right], ['call', cut]);
+  // The roll gives the same, and only an edit needs the trace.
+  const big = engineOf(ask(['a'.repeat(101)]));
+  const outcome = big.roll('own(1)', { resolve: () => 1, limits: { output: 100 } });
+  assert.equal(outcome.total, 7);
+  assert.throws(() => big.edit(outcome), /its trace left nodes out, because the roll was too big \(see limits\.traceNodes and limits\.output\)/);
 });
 
 test('an edit keeps the dice of a function when a number that it asked for changed, while they are of the same type (Safeguard S66)', () => {

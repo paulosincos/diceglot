@@ -104,6 +104,9 @@ const isResolved = (value: unknown): boolean =>
   typeof value === 'number' ||
   (isObject(value) && ('error' in value || isSaved(value)));
 
+/** What a function may get for a name. An `error` is a text there, as the types say: it goes to the trace, and an edit reads it. */
+const isAsked = (value: unknown): boolean => isResolved(value) && !(isObject(value) && 'error' in value && typeof value.error !== 'string');
+
 const isTableResult = (value: unknown): value is TableSource | { error: string } | undefined =>
   value === undefined ||
   value === NOT_LOADED || (isObject(value) && ('error' in value || typeof value.pick === 'function'));
@@ -124,11 +127,14 @@ function checkSaved(run: Run, where: string, notation: string): void {
   throw error;
 }
 
-/** What `settings.resolve` knows about a name; `undefined` when it does not know it or there is no `resolve`. */
-export function resolveName(run: Run, name: string): Resolved | undefined {
+/**
+ * What `settings.resolve` knows about a name; `undefined` when it does not know it or there is no `resolve`. `asked`: does a
+ * function ask for it? A name of the formula takes an `error` that is not a text, as it always did (D85).
+ */
+export function resolveName(run: Run, name: string, asked = false): Resolved | undefined {
   const { resolve } = run.settings;
   if (!resolve) return undefined;
-  const found = callHost<Resolved | undefined | typeof NOT_LOADED>(run, 'resolve', name, () => resolve(name, NO_CONTEXT), isResolved, 'a number, { formula, notation }, { error } or undefined');
+  const found = callHost<Resolved | undefined | typeof NOT_LOADED>(run, 'resolve', name, () => resolve(name, NO_CONTEXT), asked ? isAsked : isResolved, `a number, { formula, notation }, { error }${asked ? ' with a text' : ''} or undefined`);
   if (found === NOT_LOADED) throw stopForLoad(run, `The name "${name}"`);
   if (typeof found === 'object' && 'formula' in found) checkSaved(run, `resolve, for "${name}"`, found.notation);
   return found;

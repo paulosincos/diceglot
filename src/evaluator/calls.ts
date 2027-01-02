@@ -17,7 +17,7 @@ import { asDiceError, refusePromise } from './custom.ts';
 import { functionDice, withPlan } from './outside.ts';
 import { nodeValue } from './result.ts';
 import { discard } from './steps.ts';
-import { askedValue, branch, callTrace, deeper, IN_CALL, NOT_IN_TREE, omitted, refsOf, textIndex } from './trace.ts';
+import { branch, callTrace, deeper, IN_CALL, NOT_IN_TREE, nothingRead, omitted, refsOf, textIndex } from './trace.ts';
 import type { ArgTrace, AskedName, Branch } from './trace.ts';
 import type { Die, Evaluated, Pool, Run, Scope, Snippet, Unit } from './types.ts';
 import { addNote, fixedTotal, numberValue, numeric, spendSteps, uniqueDice } from './values.ts';
@@ -257,16 +257,22 @@ function facesOf(faces: unknown): number | readonly number[] {
   return list ? Object.freeze([...(faces as number[])]) : (faces as number);
 }
 
-/** Keeps a name that the function asked for, for the trace. Safeguard S28 (docs/safeguards.md): each one counts as a node. */
-function askedFor(run: Run, rolling: Rolling, asked: Omit<AskedName, 'formula'>, formula: string | null): void {
+/**
+ * Keeps a name that the function asked for, for the trace. Safeguard S28 (docs/safeguards.md): each one counts as a node.
+ * Safeguard S31 (docs/safeguards.md): the names, their formulas and their errors have, in the whole roll, as many characters as a
+ * breakdown may have. A formula counts each time, because an edit writes it for each name.
+ */
+function askedFor(run: Run, rolling: Rolling, { name, value, error }: Omit<AskedName, 'formula'>, saved: { formula: string; notation: string } | null): void {
   const { names } = rolling;
-  if (!names || names.has(asked.name)) return;
-  if (run.traceCount >= run.limits.traceNodes) {
+  if (!names || rolling.tooManyNames || names.has(name)) return;
+  const size = name.length + (saved?.formula.length ?? 0) + (error?.length ?? 0);
+  if (run.traceCount >= run.limits.traceNodes || run.asked + size > run.limits.output) {
     rolling.tooManyNames = true;
     return;
   }
   run.traceCount++;
-  names.set(asked.name, { ...asked, formula: formula === null ? null : textIndex(run, formula) });
+  run.asked += size;
+  names.set(name, { name, value, formula: saved && { text: textIndex(run, saved.formula), notation: saved.notation }, error });
 }
 
 /** What the function may do besides its arguments. The dice it rolls by itself go to `thrown`, and the ones that it can drop to `received` too. */
@@ -322,16 +328,19 @@ function functionContext(scope: Scope, thrown: Shown[], rolling: Rolling): Funct
     resolve: (name) => {
       // Safeguard S19 (docs/safeguards.md): each name asked for is a step of work.
       spendSteps(run);
-      const found = resolveName(run, name);
+      const found = resolveName(run, name, true);
       const value = typeof found === 'number' ? (found === 0 ? 0 : found) : null;
-      if (value !== null && !Number.isFinite(value)) throw new DiceError(message('notFinite'));
-      const formula = typeof found === 'object' && 'formula' in found ? found.formula : null;
       const error = typeof found === 'object' && 'error' in found ? found.error : null;
+      const saved = typeof found === 'object' && !('error' in found) ? found : null;
+      let wrong: DiceMessage | null = null;
+      if (value !== null && !Number.isFinite(value)) wrong = message('notFinite');
       // Safeguard S5 (docs/safeguards.md): the function is going to read it, so it has the length of any other formula.
-      if (formula !== null && formula.length > run.limits.length) throw new DiceError(message('savedFormula', { name, message: message('tooLong', { max: run.limits.length }) }));
-      // Safeguard S66 (docs/safeguards.md): an edit has to know when a name is not what it was, also when it had nothing.
-      run.outside?.saw('name', name, askedValue({ value, error }, formula));
-      askedFor(run, rolling, { name, value, error }, formula);
+      if (saved && saved.formula.length > run.limits.length) wrong = message('savedFormula', { name, message: message('tooLong', { max: run.limits.length }) });
+      // Safeguard S66 (docs/safeguards.md): an edit has to know when a name is not what it was, also when it had nothing, and
+      // before an error that the function may catch. The trace does not have a name with such an error.
+      run.outside?.saw('name', wrong ? [name, wrong.code, null] : value !== null ? [name, value] : saved ? [name, saved.formula, saved.notation] : nothingRead(name, error));
+      if (wrong) throw new DiceError(wrong);
+      askedFor(run, rolling, { name, value, error }, saved);
       return found;
     },
     fail: (given) => {

@@ -117,6 +117,8 @@ export interface Run {
   readonly tracing: boolean;
   /** The nodes of the trace so far, the ones that are part of the tree (Safeguard S28, docs/safeguards.md). */
   traceCount: number;
+  /** How many characters the names that functions asked for put in the trace (Safeguard S31, docs/safeguards.md). */
+  asked: number;
   /** The texts the roll read besides the formula, once each, in the order they were first read; only when `tracing`. */
   readonly texts: string[];
   /** The place of each text of `texts`. */

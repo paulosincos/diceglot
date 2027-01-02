@@ -11,7 +11,7 @@ import { runInNewContext } from 'node:vm';
 
 import { BUILT_IN } from '../src/functions/registry.ts';
 import { random, tryRoll } from './all.ts';
-import type { Outcome, RollOptions } from './all.ts';
+import type { FunctionContext, Outcome, RollOptions } from './all.ts';
 import { fns } from './helpers.ts';
 
 // `npm test` runs without --expose-gc: the flag is set here, and the function comes from a new context.
@@ -81,6 +81,21 @@ test('the heaviest results with many dice have at most 10 MB of JSON with the de
   }
   const more = tryRoll(grouped(38));
   assert.ok(!more.ok && more.error.code === 'tooManySteps');
+});
+
+test('the names that a function asks for keep the result within 10 MB of JSON, with many dice too', () => {
+  const ask = (names: number, name: (i: number) => string) => ({ args: { min: 0, max: null }, evaluate: (_: unknown, ctx: FunctionContext) => (Array.from({ length: names }, (__, i) => ctx.resolve(name(i))), 1) });
+  const long = (i: number): string => String(i).padEnd(MB, 'x');
+  const cases: [string, ReturnType<typeof ask>, RollOptions['resolve']][] = [
+    ['20 names of 1 MB', ask(20, long), () => 1],
+    ['an error of 20 MB', ask(1, String), () => ({ error: 'x'.repeat(20 * MB) })],
+    ['9 000 long formulas', ask(9000, String), (name) => ({ formula: name.padEnd(1000, '1'), notation: 'plain' })],
+    ['what fits', ask(99, String), (name) => ({ formula: name.padEnd(990, '1'), notation: 'plain' })],
+  ];
+  for (const [what, own, resolve] of cases) {
+    const size = JSON.stringify(worked(`own(1)+${'{'.repeat(25)}9999d6${'}'.repeat(25)}`, { detail: 'full', resolve, functions: fns([...BUILT_IN, ['own', own]] as never) })).length;
+    assert.ok(size <= 10 * MB, `${what}: ${size} characters`);
+  }
 });
 
 test('the heaviest formulas keep at most 200 MB alive with detail full, and 20 MB with detail none', () => {

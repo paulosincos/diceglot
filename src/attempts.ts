@@ -14,7 +14,7 @@ import type { FormulaNode } from './ast.ts';
 import type { Known } from './parts/known.ts';
 import { readersOf } from './readers.ts';
 import { isThenable, NOT_LOADED } from './types.ts';
-import type { DieRequest, LoadContext, Outcome, Settings } from './types.ts';
+import type { DieRequest, LoadContext, Outcome, PartRolled, Settings } from './types.ts';
 
 /** The sum of the steps of every attempt of a call is at most this many times `limits.steps` (Safeguard S34, docs/safeguards.md). */
 const STEPS_FACTOR = 4;
@@ -188,8 +188,8 @@ class Table implements Outside {
     this.known?.enter(node, nextDie);
   }
 
-  saw(kind: 'name' | 'table', key: string, value: number | string): void {
-    this.known?.saw(kind, key, value);
+  saw(kind: 'name' | 'table', read: PartRolled['names'][number]): void {
+    this.known?.saw(kind, read);
   }
 
   takes(thrownId: number | null): void {

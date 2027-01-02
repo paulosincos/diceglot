@@ -132,7 +132,7 @@ export function rollTable(node: TableNode, scope: Scope, alone: boolean, level: 
   if (++run.rolled > run.limits.dice) throw new DiceError(message('tooManyDice', { max: run.limits.dice }));
   const cell = pickCell(run, source, node.name, node.column, () => drawOther(run));
   if ('error' in cell) throw new DiceError(textMessage(cell.error));
-  run.outside?.saw('table', node.name, cell.text);
+  run.outside?.saw('table', [node.name, cell.text]);
   // The text of the cell is read first, then the one of the formula in it.
   const cellText = traced ? textIndex(run, cell.text) : 0;
   const { evaluated, formula } = valueOf(cell, node, scope, alone, level, traced);

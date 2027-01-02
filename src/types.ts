@@ -239,8 +239,11 @@ export interface PartRolled {
   thrown: number[][];
   /** The first number that no thrown die of the whole result has: a new die gets a number from here on. */
   free: number;
-  /** The names it read, each with its number or the text of its formula. */
-  names: [name: string, value: number | string][];
+  /**
+   * The names it read, each with its number, or with the text of its formula and the notation of it. The notation is null when
+   * the name had no formula, and `value` then says why. A formula with no notation is from a version before 2.7.0.
+   */
+  names: [name: string, value: number | string, notation?: string | null][];
   /** The tables it used, each with the text of its cell. */
   tables: [target: string, cell: string][];
   /** Does it have dice, or a table, that only exist while its text does not change? */
@@ -394,8 +397,8 @@ export type TraceNode =
         name: string;
         /** The number; null when the name is not one. */
         value: number | null;
-        /** The saved formula: its text is `outcome.texts[formula]`. Null when the name has none. */
-        formula: number | null;
+        /** The saved formula, which the engine did not roll: its text is `outcome.texts[formula.text]`. Null when the name has none. */
+        formula: Pick<TraceFormula, 'text' | 'notation'> | null;
         /** The text of the `{ error }` that `resolve` gave. Null when there was none. */
         error: string | null;
       }[];
