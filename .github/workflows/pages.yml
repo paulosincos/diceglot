@@ -8,8 +8,11 @@ name: Pages
 on:
   push:
     branches: [main]
-  release:
-    types: [published]
+  # A release, after npm has it. Not the event `release`: it runs on the tag, and GitHub Pages ignores its deploy when
+  # the same commit had one already, which is the one of the merge of the version (D116).
+  workflow_run:
+    workflows: [Publish]
+    types: [completed]
   workflow_dispatch:
 
 # Safeguard S61 (docs/safeguards.md): the least permissions. Do not add `permissions` to a job, and
@@ -23,15 +26,18 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
-# The build and the deploy are two jobs, so "Re-run failed jobs" can repeat only the deploy.
+# The build and the deploy are two jobs because an artifact can be missing from the list for some
+# seconds after its upload, and the deploy then finds nothing. A job of its own starts later, and
+# "Re-run failed jobs" repeats only the deploy: to upload again in the same run gives two artifacts
+# with the same name, which also fails. See https://github.com/actions/deploy-pages/issues/451.
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     outputs:
-      artifact: ${{ steps.upload.outputs.artifact_id }}
+      build: ${{ steps.name.outputs.build }}
     steps:
-      # The main branch, with every tag. On a `release` event the default checkout is the tag, and
-      # `/next/` would be made from the tag.
+      # The main branch, with every tag.
       - uses: actions/checkout@v6
         with:
           ref: main
@@ -69,8 +75,16 @@ jobs:
             printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=./next/"><a href="./next/">Playground</a>' > site/index.html
           fi
 
-      - id: upload
-        uses: actions/upload-pages-artifact@v5
+      # The last job looks for it on the site.
+      - name: Name the build
+        id: name
+        env:
+          BUILD: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          echo "$BUILD" > site/build.txt
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
@@ -79,15 +93,26 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      # The second try comes first: a first try that failed late can have an address too.
+      url: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}
     steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      # One more try, for when the artifact is still not in the list. If this one fails, the job fails.
+      - name: Wait before the second try
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+      # A deploy can be called a success and change nothing (D116).
       - uses: actions/checkout@v6
         with:
           ref: main
           sparse-checkout: scripts
-      # Not `actions/deploy-pages`: it names the deploy by the commit, and a second one of the same commit does nothing (D115).
-      - id: deployment
-        run: node scripts/pages-deploy.mjs
+      - name: Check that the site is the one of this build
+        run: node scripts/pages-check.mjs "$SITE" "$BUILD"
         env:
-          ARTIFACT_ID: ${{ needs.build.outputs.artifact }}
-          GITHUB_TOKEN: ${{ github.token }}
+          SITE: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}
+          BUILD: ${{ needs.build.outputs.build }}
