@@ -12,6 +12,7 @@
  */
 import { DiceError } from '../errors.ts';
 import { evalCounts, evaluateFormula } from '../evaluator/index.ts';
+import type { Read } from '../evaluator/trace.ts';
 import { message } from '../messages.ts';
 import type { Notation } from '../notation.ts';
 import { readersOf } from '../readers.ts';
@@ -475,11 +476,21 @@ export function typesOfDraws({ dice, rolled }: ReadPart, notations: readonly Not
 }
 
 /** Did the part read another saved formula in a name that a part before it read? A name is one thing in a roll, so one of the two changed: the parts come from two results. */
-function contradicts({ rolled }: ReadPart, names: ReadonlyMap<string, string | number>): boolean {
-  return (rolled as NonNullable<typeof rolled>).names.some(([name, value]) => {
-    const before = names.get(name);
-    return before !== undefined && before !== value && (typeof before === 'string' || typeof value === 'string');
+function contradicts({ rolled }: ReadPart, names: ReadonlyMap<string, Read>): boolean {
+  return (rolled as NonNullable<typeof rolled>).names.some((read) => {
+    const before = names.get(read[0]);
+    return before !== undefined && compareReads(before, read) === 'other' && (typeof before[1] === 'string' || typeof read[1] === 'string');
   });
+}
+
+/**
+ * Did two reads of a name, or of a table, find the same thing? A formula is its text and its notation. `maybe`: one of them is of
+ * 2.6.0 or before, which kept only the text, and the texts are the same.
+ */
+export function compareReads([, value, formula, notation]: Read, [, other, otherFormula, otherNotation]: Read): 'same' | 'maybe' | 'other' {
+  if (value !== other) return 'other';
+  if (formula === otherFormula && notation === otherNotation) return 'same';
+  return formula === undefined || otherFormula === undefined ? 'maybe' : 'other';
 }
 
 /** Counts the dice written in the parts that are rolled. Safeguard S1 (docs/safeguards.md): no list is made for dice that the roll cannot have. */
@@ -499,14 +510,14 @@ function counter({ limits }: Settings): (part: ReadPart) => void {
 function arrangeJoined({ parts, settings }: ReadParts): Arranged[] {
   const shapes = new Shapes(settings, parts, 1);
   const count = counter(settings);
-  const names = new Map<string, string | number>();
+  const names = new Map<string, Read>();
   let start = true;
   return parts.map((read, i): Arranged => {
     // A part that is out of the formula changes nothing for the others.
     const out = read.text === '';
     start &&= out || (unchanged(read, settings) && typesOfDraws(read, settings.notations) !== null && !contradicts(read, names));
     if (start && !out) {
-      for (const [name, value] of (read.rolled as NonNullable<typeof read.rolled>).names) names.set(name, value);
+      for (const one of (read.rolled as NonNullable<typeof read.rolled>).names) names.set(one[0], one);
       return { read, whole: true, seats: [], turns: [], varies: false, own: [], joined: true, discarded: [] };
     }
     count(read);
@@ -586,7 +597,7 @@ export function previewOf(arranged: readonly Arranged[]): PartPreview[] {
       if (die === null) return missing(term.type);
       return shown(stayed || (die.part === i && die.place === place) ? 'kept' : 'moved', die);
     });
-    const numbers = new Map(rolled?.names ?? []);
+    const numbers = new Map(rolled?.names.map(([name, value]) => [name, value]));
     const unknown = joined || varies || written.calculated || written.names.some((name) => typeof numbers.get(name) !== 'number');
     return { op, text, dice: [...placed, ...(unknown ? [] : own.map(missing)), ...discarded], unknown };
   });

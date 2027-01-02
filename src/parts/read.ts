@@ -56,7 +56,11 @@ const all = (value: unknown, test: (item: unknown) => boolean): boolean => Array
 const LAST_NUMBER = 2 ** 52;
 export const isThrownId = (value: unknown): value is number => isPlace(value) && value < LAST_NUMBER;
 const isThrow = (value: unknown): boolean => isObject(value) && typeof value.id === 'number' && value.id >= 0 && all(value.rolls, Number.isInteger) && (value.rolls as unknown[]).length > 0 && all(value.thrownIds, isThrownId);
-const isPair = (value: unknown): boolean => Array.isArray(value) && value.length === 2 && typeof value[0] === 'string' && (typeof value[1] === 'string' || typeof value[1] === 'number');
+const isText = (value: unknown): boolean => typeof value === 'string';
+/** What was read in a name. The notation of a formula is not there in the parts of 2.6.0 or before. */
+const isNameRead = (value: unknown): boolean => Array.isArray(value) && isText(value[0]) && (value.length === 2 ? isText(value[1]) || typeof value[1] === 'number' : value.length === 3 && isText(value[1]) && isText(value[2]));
+/** What was read in a table: the cell, and its formula with its notation, or null. The parts of 2.6.0 or before have only the cell. */
+const isTableRead = (value: unknown): boolean => Array.isArray(value) && (value.length === 3 ? value[2] === null && value.slice(0, 2).every(isText) : (value.length === 2 || value.length === 4) && value.every(isText));
 
 const isDie = (value: unknown): boolean =>
   isThrow(value) &&
@@ -85,8 +89,8 @@ const isRolled = (value: unknown): boolean =>
   areDistinct(flat(value.thrown as number[][])) &&
   isPlace(value.free) &&
   value.free <= LAST_NUMBER &&
-  all(value.names, isPair) &&
-  all(value.tables, isPair) &&
+  all(value.names, isNameRead) &&
+  all(value.tables, isTableRead) &&
   typeof value.block === 'boolean';
 
 /** How many things there are in the lists of a part, for the size of the list: the work of reading it. */

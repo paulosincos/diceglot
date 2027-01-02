@@ -21,7 +21,7 @@ import { lookupTable, pickCell, resolveName } from './host.ts';
 import { drawOther } from './outside.ts';
 import { insideKey, rollSaved, tooDeepIn } from './saved.ts';
 import { nodeValue } from './result.ts';
-import { branch, formulaTrace, tableTrace, textIndex } from './trace.ts';
+import { branch, formulaTrace, noCell, tableTrace, textIndex } from './trace.ts';
 import type { Evaluated, Scope } from './types.ts';
 import { chargeRead, plainNumber } from './values.ts';
 
@@ -84,8 +84,12 @@ function plainEvaluated(text: string, node: Span, scope: Scope): Evaluated {
 /** The value of the cell that was picked, and the formula it was rolled as (its text and notation), or null when it is a number or a text. */
 function valueOf(cell: TableCell, node: TableNode, scope: Scope, alone: boolean, level: number, traced: boolean): { evaluated: Evaluated; formula: { text: string; notation: string } | null } {
   const { run } = scope;
+  // Safeguard S66 (docs/safeguards.md): an edit has to know what the cell is rolled as, before it is rolled. The same text may
+  // have another formula, or be a formula only while its names are known.
+  const saw = (formula: string | null, notation?: string): void => run.outside?.saw('table', [node.name, cell.text, formula, notation]);
   const inline = cell.formula;
   if (inline) {
+    saw(inline.formula, inline.notation);
     // The text goes into `texts` before the formula is rolled, so the texts come in the order they were first read.
     const formula = { text: inline.formula, notation: inline.notation };
     if (traced) textIndex(run, formula.text);
@@ -93,6 +97,7 @@ function valueOf(cell: TableCell, node: TableNode, scope: Scope, alone: boolean,
   }
   const text = cell.text.trim();
   if (NUMBER.test(text)) {
+    saw(null);
     const value = Number(text);
     scope.snippets.push({ start: node.start, end: node.end, text: () => formatNumber(value) });
     return { evaluated: plainNumber(value), formula: null };
@@ -101,9 +106,11 @@ function valueOf(cell: TableCell, node: TableNode, scope: Scope, alone: boolean,
   const { notation } = scope.rules;
   const read = run.readCell(text, notation);
   if (read && namesIn(read.node).every((name) => resolveName(run, name) !== undefined)) {
+    saw(text, notation);
     if (traced) textIndex(run, text);
     return { evaluated: rollCell(() => read, text, node, scope, alone, level), formula: { text, notation } };
   }
+  saw(null);
   return { evaluated: plainEvaluated(text, node, scope), formula: null };
 }
 
@@ -126,13 +133,21 @@ export function rollTable(node: TableNode, scope: Scope, alone: boolean, level: 
     run.notLoaded ??= new DiceError(message('tableNotLoaded', { target: node.name }));
     throw run.notLoaded;
   }
-  if ('error' in source) throw new DiceError(textMessage(source.error));
+  if ('error' in source) {
+    // Safeguard S66 (docs/safeguards.md): a function may catch this error, and an edit has to know that the table changed.
+    run.outside?.saw('table', noCell(node.name));
+    throw new DiceError(textMessage(source.error));
+  }
   // Picking the row is one die.
   // Safeguard S1 (docs/safeguards.md): a table drawn counts as a die.
   if (++run.rolled > run.limits.dice) throw new DiceError(message('tooManyDice', { max: run.limits.dice }));
+  // Safeguard S66 (docs/safeguards.md): the number of a die does not pick a row.
+  run.outside?.picks(node.name);
   const cell = pickCell(run, source, node.name, node.column, () => drawOther(run));
-  if ('error' in cell) throw new DiceError(textMessage(cell.error));
-  run.outside?.saw('table', node.name, cell.text);
+  if ('error' in cell) {
+    run.outside?.saw('table', noCell(node.name));
+    throw new DiceError(textMessage(cell.error));
+  }
   // The text of the cell is read first, then the one of the formula in it.
   const cellText = traced ? textIndex(run, cell.text) : 0;
   const { evaluated, formula } = valueOf(cell, node, scope, alone, level, traced);

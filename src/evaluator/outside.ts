@@ -23,6 +23,7 @@ import { NOT_LOADED } from '../types.ts';
 import type { DieRequest } from '../types.ts';
 import { keepHostError, outOfSteps, stopForLoad } from './host.ts';
 import { addId, firstId, headId, newThrown, nextThrown } from './thrown.ts';
+import type { Read } from './trace.ts';
 import type { Die, Run, Scope } from './types.ts';
 
 type SymbolsNode = Extract<FormulaNode, { type: 'symbols' }>;
@@ -64,8 +65,12 @@ export interface Outside {
   enter(node: FormulaNode, nextDie: number): void;
   /** The next random number of the source is for the thrown die `thrownId`; null for what was not asked for. Every draw says it. */
   takes(thrownId: number | null): void;
-  /** The roll read a name (its number, or the text of its formula) or the cell of a table. */
-  saw(kind: 'name' | 'table', key: string, value: number | string): void;
+  /** The roll read a name (its number, its formula, or that it has none) or the cell of a table. */
+  saw(kind: 'name' | 'table', read: Read): void;
+  /** The roll is going to pick a row of a table. */
+  picks(target: string): void;
+  /** What was being rolled failed, and a function may catch the error: the thrown dice from `first` up to `end` that took no number never will. */
+  failed(first: number, end: number): void;
   /**
    * The next piece of work of this attempt. When it has a state, the groups and the random numbers it took are skipped:
    * the attempt goes on from there. `key` says what the work is; it is the same in every attempt.

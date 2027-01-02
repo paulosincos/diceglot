@@ -9,6 +9,7 @@ import { DiceError } from './errors.ts';
 import { evalCounts, evaluateFormula, sourceOf } from './evaluator/index.ts';
 import type { Outside, Work } from './evaluator/index.ts';
 import { fromProgram, isFromProgram, NO_CONTEXT, show } from './evaluator/host.ts';
+import type { Read } from './evaluator/trace.ts';
 import { message } from './messages.ts';
 import type { FormulaNode } from './ast.ts';
 import type { Known } from './parts/known.ts';
@@ -138,6 +139,7 @@ class Table implements Outside {
     this.worksAt = 0;
     this.given = 0;
     this.attempt = attempt;
+    this.known?.begin();
   }
 
   recall(key: readonly unknown[]): Work {
@@ -188,8 +190,17 @@ class Table implements Outside {
     this.known?.enter(node, nextDie);
   }
 
-  saw(kind: 'name' | 'table', key: string, value: number | string): void {
-    this.known?.saw(kind, key, value);
+  saw(kind: 'name' | 'table', read: Read): void {
+    this.known?.saw(kind, read);
+  }
+
+  picks(target: string): void {
+    this.known?.picks(target);
+  }
+
+  /** An attempt that only stopped goes on in the next one, and its dice still wait for their numbers. */
+  failed(first: number, end: number): void {
+    if (!this.attempt.stopped) this.known?.failed(first, end);
   }
 
   takes(thrownId: number | null): void {

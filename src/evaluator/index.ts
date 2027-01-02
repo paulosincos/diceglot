@@ -19,7 +19,7 @@ import { insideKey, rollSaved, tooDeepIn } from './saved.ts';
 import { commentOf, lineOf, totalOf, totalsOf, valueText } from './summary.ts';
 import { rollSymbols } from './symbols.ts';
 import { rollTable } from './tables.ts';
-import { branch, chainTrace, deeper, enter, REACH, formulaTrace, nameTrace, numberTrace, omitted, parenTrace, textIndex, unaryTrace } from './trace.ts';
+import { branch, chainTrace, deeper, enter, REACH, formulaTrace, nameTrace, nothingRead, numberTrace, omitted, parenTrace, textIndex, unaryTrace } from './trace.ts';
 import type { Branch, Link } from './trace.ts';
 import type { Die, Evaluated, Pool, ReadCell, ReadFormula, Run, Scope, Unit } from './types.ts';
 import { addNote, chargeRead, fixedTotal, numberValue, numeric, plainNumber, spendSteps } from './values.ts';
@@ -204,15 +204,23 @@ function binary(node: BinaryNode, scope: Scope, level: number, traced: boolean):
 function rollName(node: Extract<FormulaNode, { type: 'name' }>, scope: Scope, alone: boolean, level: number, traced: boolean): Evaluated {
   const { run, rules } = scope;
   const found = resolveName(run, node.name);
-  if (found === undefined) throw new DiceError(message('unknownName', { name: node.name }));
+  if (found === undefined) {
+    // Safeguard S66 (docs/safeguards.md): a function may catch this error, and an edit has to know that the name changed.
+    run.outside?.saw('name', nothingRead(node.name, null));
+    throw new DiceError(message('unknownName', { name: node.name }));
+  }
   if (typeof found === 'number') {
-    run.outside?.saw('name', node.name, found);
+    run.outside?.saw('name', [node.name, found]);
     if (!Number.isFinite(found)) throw new DiceError(message('notFinite'));
     addNumberSnippet(scope, node, found);
     return { ...plainNumber(found), trace: traced ? nameTrace(node.start, node.end, numberValue(found === 0 ? 0 : found), node.name, null) : null };
   }
-  if ('error' in found) throw new DiceError(message('savedFormula', { name: node.name, message: textMessage(found.error) }));
-  run.outside?.saw('name', node.name, found.formula);
+  if ('error' in found) {
+    // A program in JavaScript may give an error that is not a text, and that JSON may not take.
+    run.outside?.saw('name', nothingRead(node.name, typeof (found.error as unknown) === 'string' ? found.error : null));
+    throw new DiceError(message('savedFormula', { name: node.name, message: textMessage(found.error) }));
+  }
+  run.outside?.saw('name', [node.name, found.formula, found.notation]);
 
   // Safeguard S4 (docs/safeguards.md): saved formulas nest at most 10 deep, which also stops a cycle.
   // Safeguard S3 (docs/safeguards.md): count each use of a saved formula.

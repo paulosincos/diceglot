@@ -840,10 +840,10 @@ export interface PartRolled {
     draws: number[];
     faces: number[];
     free: number;
-    names: [name: string, value: number | string][];
+    names: [name: string, value: number | string, notation?: string][];
     notation: string;
     rollId: string;
-    tables: [target: string, cell: string][];
+    tables: [target: string, cell: string, formula?: string | null, notation?: string][];
     terms: string[];
     text: string;
     thrown: number[][];
