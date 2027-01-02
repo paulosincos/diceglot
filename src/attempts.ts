@@ -9,12 +9,13 @@ import { DiceError } from './errors.ts';
 import { evalCounts, evaluateFormula, sourceOf } from './evaluator/index.ts';
 import type { Outside, Work } from './evaluator/index.ts';
 import { fromProgram, isFromProgram, NO_CONTEXT, show } from './evaluator/host.ts';
+import type { Read } from './evaluator/trace.ts';
 import { message } from './messages.ts';
 import type { FormulaNode } from './ast.ts';
 import type { Known } from './parts/known.ts';
 import { readersOf } from './readers.ts';
 import { isThenable, NOT_LOADED } from './types.ts';
-import type { DieRequest, LoadContext, Outcome, PartRolled, Settings } from './types.ts';
+import type { DieRequest, LoadContext, Outcome, Settings } from './types.ts';
 
 /** The sum of the steps of every attempt of a call is at most this many times `limits.steps` (Safeguard S34, docs/safeguards.md). */
 const STEPS_FACTOR = 4;
@@ -188,7 +189,7 @@ class Table implements Outside {
     this.known?.enter(node, nextDie);
   }
 
-  saw(kind: 'name' | 'table', read: PartRolled['names'][number]): void {
+  saw(kind: 'name' | 'table', read: Read): void {
     this.known?.saw(kind, read);
   }
 

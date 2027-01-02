@@ -17,7 +17,7 @@ import { numberOfFace } from '../attempts.ts';
 import type { DieRequest, DieTrace, Outcome, PartDie, PartRolled } from '../types.ts';
 import { compareReads, typesOfDraws } from './arrange.ts';
 import type { Arranged, Loose, Seat } from './arrange.ts';
-import type { NameRead } from '../evaluator/trace.ts';
+import type { Read } from '../evaluator/trace.ts';
 import type { Notation } from '../notation.ts';
 import { digitsOf, flat, listType, positionsOf, rangeType, thrownFor, thrownOf } from './terms.ts';
 
@@ -40,7 +40,7 @@ interface Part {
   changed: boolean;
   /**
    * The type of the die that had each of its numbers (`typesOfDraws`), when it may roll other dice: it `changed`, or nobody can
-   * tell if a name is what it was. Then the type of each die is compared. Null when it rolls the same dice as before.
+   * tell if a name or a table is what it was. Then the type of each die is compared. Null when it rolls the same dice as before.
    */
   types: readonly (string | null)[] | null;
   /** The thrown dice it had, when it did not change: the ones of the formula, and the ones that explosions made. */
@@ -142,7 +142,7 @@ export class Known {
   /** The dice that took a random number of a part that did not change, by their number in this roll. */
   private readonly shown = new Map<number, Shown>();
   /** What each list of names, or of tables, had for a name. */
-  private readonly values = new Map<object, Map<string, NameRead[]>>();
+  private readonly values = new Map<object, Map<string, Read[]>>();
   /** The numbers of `kept` that a die got by its face. */
   private readonly given = new Set<number>();
   private next = 0;
@@ -220,7 +220,7 @@ export class Known {
   }
 
   /** What each name of a list had. Safeguard S19 (docs/safeguards.md): the list is read once, and not for each name of the formula. */
-  private valuesOf(reads: readonly NameRead[]): ReadonlyMap<string, readonly NameRead[]> {
+  private valuesOf(reads: readonly Read[]): ReadonlyMap<string, readonly Read[]> {
     let found = this.values.get(reads);
     if (!found) {
       found = new Map();
@@ -235,7 +235,7 @@ export class Known {
   }
 
   /** The roll read a name or a table. When a part that did not change finds another thing there, its numbers are for other dice. */
-  saw(kind: 'name' | 'table', read: NameRead): void {
+  saw(kind: 'name' | 'table', read: Read): void {
     const part = this.current;
     if (!part?.arranged.whole) return;
     const { names, tables } = part.arranged.read.rolled as NonNullable<Arranged['read']['rolled']>;
@@ -244,10 +244,14 @@ export class Known {
     if (part.arranged.joined && before.length === 0) return;
     const was = before.find((one) => compareReads(one, read) !== 'other');
     if (was && compareReads(was, read) === 'same') return;
-    // Nobody can tell if it changed: a part of a version before 2.7.0 does not say the notation of a formula, and the trace does
-    // not have a name whose error a function caught. The part stays, and the types are compared when they are known.
-    if (was || (before.length === 0 && read[2] === null)) {
+    // Nobody can tell if it changed: a part of 2.6.0 or before says only the text of a formula, and the trace does not have what
+    // gave an error that a function caught. Then the types are compared when they are known. When they are not, the part stays,
+    // unless it reads now what it did not read before.
+    if (was || before.length === 0) {
       part.types ??= typesOfDraws(part.arranged.read, this.notations);
+      // A result with an error of a row cannot be edited, so that one is always new.
+      const isError = kind === 'name' ? read[2] === null : read[3] === '';
+      if (part.types === null && !was && !isError) part.broken = true;
       return;
     }
     part.changed = true;

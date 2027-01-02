@@ -12,7 +12,7 @@
  * roll alive until the end (Safeguard S30, docs/safeguards.md).
  */
 import type { Operator, FormulaNode, SymbolId } from '../ast.ts';
-import type { DieRef, PartRolled, ResultValue, TraceFormula, TraceNode } from '../types.ts';
+import type { DieRef, ResultValue, TraceFormula, TraceNode } from '../types.ts';
 import type { Die, Run } from './types.ts';
 
 /** Something that makes a node of the trace, once, at the end of the roll. */
@@ -173,6 +173,21 @@ export function groupTrace(start: number, end: number, value: ResultValue, args:
   return () => ({ kind: 'group', start, end, value, args: args.map((arg) => arg()), targets: targets.map((target) => target()), units });
 }
 
+/** What a roll read in a name or in a table, as the parts of an edit keep it (`PartRolled`). */
+export type Read = readonly [key: string, value: number | string, formula?: string | null, notation?: string];
+
+/**
+ * What a name was when it has no number and no formula: the error that `resolve` gave for it, or null when nobody knew it. The null
+ * at the end says so, and no formula is the same, whatever its text is (Safeguard S66, docs/safeguards.md).
+ */
+export const nothingRead = (name: string, error: string | null): [name: string, value: string, formula: null] => [name, JSON.stringify({ error }), null];
+
+/**
+ * What a table was when it gave an error: nothing that a cell can be. An error of the row is another thing (`'row'`): picking it took
+ * a number.
+ */
+export const noCell = (target: string, error: '' | 'row'): Read => [target, '', null, error];
+
 /** The evaluations of one argument of a call: the ones that are part of the tree, and how many were left out. */
 export interface ArgTrace {
   start: number;
@@ -184,15 +199,6 @@ export interface ArgTrace {
 
 /** A name that a function asked for: its number, its formula or its error. */
 export type AskedName = NonNullable<Extract<TraceNode, { kind: 'call' }>['names']>[number];
-
-/** What a roll read in a name, as the parts of an edit keep it. */
-export type NameRead = PartRolled['names'][number];
-
-/**
- * What a name was when it was no number and no formula: the error that `resolve` gave for it, or null when nobody knew it. With no
- * notation, it is never the same as a formula, whatever the text is (Safeguard S66, docs/safeguards.md).
- */
-export const nothingRead = (name: string, error: string | null): NameRead => [name, JSON.stringify({ error }), null];
 
 export function callTrace(start: number, end: number, value: ResultValue, name: string, args: readonly ArgTrace[], dice: DieRef[], names: readonly AskedName[] = []): Branch {
   return () => ({

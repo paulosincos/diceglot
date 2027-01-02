@@ -844,7 +844,7 @@ export interface PartRolled {
     names: [name: string, value: number | string, notation?: string | null][];
     notation: string;
     rollId: string;
-    tables: [target: string, cell: string][];
+    tables: [target: string, cell: string, formula?: string | null, notation?: string][];
     terms: string[];
     text: string;
     thrown: number[][];

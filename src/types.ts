@@ -240,12 +240,15 @@ export interface PartRolled {
   /** The first number that no thrown die of the whole result has: a new die gets a number from here on. */
   free: number;
   /**
-   * The names it read, each with its number, or with the text of its formula and the notation of it. The notation is null when
-   * the name had no formula, and `value` then says why. A formula with no notation is from a version before 2.7.0.
+   * The names it read, each with its number, or with the text of its formula and the notation of it. The notation is null when a
+   * function asked for a name that had no formula, and `value` then says why. A formula with no notation is from 2.6.0 or before.
    */
   names: [name: string, value: number | string, notation?: string | null][];
-  /** The tables it used, each with the text of its cell. */
-  tables: [target: string, cell: string][];
+  /**
+   * The tables it used, each with the text of its cell, and the formula that the cell was rolled as: its text and its notation, or
+   * null when it was none. A cell with only its text is from 2.6.0 or before.
+   */
+  tables: [target: string, cell: string, formula?: string | null, notation?: string][];
   /** Does it have dice, or a table, that only exist while its text does not change? */
   block: boolean;
 }

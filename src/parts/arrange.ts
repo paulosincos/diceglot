@@ -12,7 +12,7 @@
  */
 import { DiceError } from '../errors.ts';
 import { evalCounts, evaluateFormula } from '../evaluator/index.ts';
-import type { NameRead } from '../evaluator/trace.ts';
+import type { Read } from '../evaluator/trace.ts';
 import { message } from '../messages.ts';
 import type { Notation } from '../notation.ts';
 import { readersOf } from '../readers.ts';
@@ -484,7 +484,7 @@ export function typesOfDraws({ dice, rolled }: ReadPart, notations: readonly Not
 }
 
 /** Did the part read another saved formula in a name that a part before it read? A name is one thing in a roll, so one of the two changed: the parts come from two results. */
-function contradicts({ rolled }: ReadPart, names: ReadonlyMap<string, NameRead>): boolean {
+function contradicts({ rolled }: ReadPart, names: ReadonlyMap<string, Read>): boolean {
   return (rolled as NonNullable<typeof rolled>).names.some((read) => {
     const before = names.get(read[0]);
     return before !== undefined && compareReads(before, read) === 'other' && (typeof before[1] === 'string' || typeof read[1] === 'string');
@@ -492,14 +492,13 @@ function contradicts({ rolled }: ReadPart, names: ReadonlyMap<string, NameRead>)
 }
 
 /**
- * Did two reads of a name find the same thing? A formula is its text and its notation. `maybe`: one of them is of a version before
- * 2.7.0, which did not keep the notation, and the texts are the same.
+ * Did two reads of a name, or of a table, find the same thing? A formula is its text and its notation. `maybe`: one of them is of
+ * 2.6.0 or before, which kept only the text, and the texts are the same.
  */
-export function compareReads([, value, notation]: NameRead, [, other, otherNotation]: NameRead): 'same' | 'maybe' | 'other' {
+export function compareReads([, value, formula, notation]: Read, [, other, otherFormula, otherNotation]: Read): 'same' | 'maybe' | 'other' {
   if (value !== other) return 'other';
-  if (notation === otherNotation) return 'same';
-  // What had no formula has a null, and no version before 2.7.0 kept it.
-  return (notation === undefined && otherNotation !== null) || (otherNotation === undefined && notation !== null) ? 'maybe' : 'other';
+  if (formula === otherFormula && notation === otherNotation) return 'same';
+  return formula === undefined || otherFormula === undefined ? 'maybe' : 'other';
 }
 
 /** Counts the dice written in the parts that are rolled. Safeguard S1 (docs/safeguards.md): no list is made for dice that the roll cannot have. */
@@ -519,7 +518,7 @@ function counter({ limits }: Settings): (part: ReadPart) => void {
 function arrangeJoined({ parts, settings }: ReadParts): Arranged[] {
   const shapes = new Shapes(settings, parts, 1);
   const count = counter(settings);
-  const names = new Map<string, NameRead>();
+  const names = new Map<string, Read>();
   let start = true;
   return parts.map((read, i): Arranged => {
     // A part that is out of the formula changes nothing for the others.
