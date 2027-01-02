@@ -177,3 +177,11 @@ A limit of a notation that is in another package is in the documentation of that
 - **What we did:** `explode` and `reroll` have `'all'` when `among` is left out (D84).
 - **To change it:** make it `'kept'` in the next major version.
 - **Status:** open
+
+### C22. The parts of 2.6.0 do not say the notation of a saved formula, nor the formula of a cell
+
+- **We wanted:** an edit that always sees when only the notation of a saved formula, or the formula of a cell, changed, as now (D117).
+- **What stopped it:** a program may have parts of 2.6.0 saved as JSON, and they have only the text. To roll their dice again when nothing changed would break what works, and to refuse them would too.
+- **What we did:** the same text is taken as the same formula, and the type of each die is compared when it can be told (S66). What is left, as in 2.6.0, is a part with a table, a part with dice of more than one type whose numbers do not say whose they are, and dice of symbols. A result of 2.6.0 has all of it in its `trace`, so it has no limit.
+- **To change it:** refuse, in the next major version, a formula with no notation and a cell with only its text.
+- **Status:** open

@@ -151,7 +151,7 @@ A list of parts goes wherever a formula goes: `roll`, `tryRoll`, `rollTotal`, `r
 
 ## Names, tables and calculated dice
 
-A part that did not change gives exactly the same again, with its saved formulas, its tables, its `(1d4)d6` and what your own functions rolled. If a saved formula or a table is not what it was, its dice are rolled again. If a number is not what it was, the new one is used, and the dice stay while they are of the same type: with another `n`, `(n)d6` keeps its dice, and `1d(n)` is rolled again. The dice of `(n+1d20+1d6)*1` stay too.
+A part that did not change gives exactly the same again, with its saved formulas, its tables, its `(1d4)d6` and what your own functions rolled. If a saved formula or a table is not what it was, its dice are rolled again. A saved formula is its text and its notation, so the same text in another notation is another one, and a cell of a table is its text and the formula that it is rolled as. If a number is not what it was, the new one is used, and the dice stay while they are of the same type: with another `n`, `(n)d6` keeps its dice, and `1d(n)` is rolled again. The dice of `(n+1d20+1d6)*1` stay too.
 
 There is one rare case. In a part with dice of more than one type, some of them thrown again or exploded, or with a table, the engine may not be able to tell which die had each random number. Then the dice that come after the number that changed are rolled again, while `preview`, which does not ask for the number, shows them as `kept`.
 
@@ -178,6 +178,8 @@ The result is one part again.
 - with no `trace`: roll with `detail: 'full'`, which is the default;
 - made with `average`, because no die was rolled;
 - so big that its trace left nodes out ([limits](configuration.md#limits)).
+
+Results and parts that you saved with an older version can still be edited. The parts of 2.6.0 or before do not say the notation of a saved formula, nor the formula of a cell. When only that changed, the dice of a name are rolled again if they are of another type, as far as the engine can tell, and the dice of a table stay. A saved result says both, so `edit` of it does not have this limit. The other way does not work: 2.6.0 refuses parts of a newer version that have a saved formula or a table.
 
 `edit` reads the formula with the functions, the modifiers and the limits of the engine. When they are not in the global configuration, use the methods of the engine that rolled: `engine.edit(outcome)`.
 

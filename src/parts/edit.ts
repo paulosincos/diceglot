@@ -8,7 +8,7 @@ import { DiceError } from '../errors.ts';
 import type { ReadFormula } from '../evaluator/index.ts';
 import type { Notation } from '../notation.ts';
 import { nodeText, traceChildren } from '../trace.ts';
-import type { DieTrace, Outcome, PartDie, RollPart, TraceNode } from '../types.ts';
+import type { DieTrace, Outcome, PartDie, PartRolled, RollPart, TraceNode } from '../types.ts';
 import { isOutcome } from './outcome.ts';
 import { MixedParts, signed } from './read.ts';
 import { flat, listType, positionsOf, rangeType, sumOf, typesIn, writtenIn } from './terms.ts';
@@ -42,8 +42,8 @@ interface Fallen {
   readonly dice: readonly DieTrace[];
   /** How many random numbers it took. */
   readonly draws: number;
-  readonly names: [string, number | string][];
-  readonly tables: [string, string][];
+  readonly names: PartRolled['names'];
+  readonly tables: PartRolled['tables'];
   /** Does it have dice, or a table, that no written term can take? */
   readonly block: boolean;
 }
@@ -119,9 +119,9 @@ export function fallenIn(outcome: Outcome, root: TraceNode, terms: readonly Writ
       block = true;
     } else if (node.kind === 'name') {
       if (node.formula) inside = outcome.texts[node.formula.text];
-      names.push([node.name, node.formula ? outcome.texts[node.formula.text] : (node.value as { value: number }).value]);
+      names.push(node.formula ? [node.name, outcome.texts[node.formula.text], node.formula.notation] : [node.name, (node.value as { value: number }).value]);
     } else if (node.kind === 'table') {
-      tables.push([node.target, outcome.texts[node.cell]]);
+      tables.push(node.formula ? [node.target, outcome.texts[node.cell], outcome.texts[node.formula.text], node.formula.notation] : [node.target, outcome.texts[node.cell], null]);
       // Picking the row takes one number.
       draws++;
       block = true;

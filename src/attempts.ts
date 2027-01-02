@@ -9,6 +9,7 @@ import { DiceError } from './errors.ts';
 import { evalCounts, evaluateFormula, sourceOf } from './evaluator/index.ts';
 import type { Outside, Work } from './evaluator/index.ts';
 import { fromProgram, isFromProgram, NO_CONTEXT, show } from './evaluator/host.ts';
+import type { Read } from './evaluator/trace.ts';
 import { message } from './messages.ts';
 import type { FormulaNode } from './ast.ts';
 import type { Known } from './parts/known.ts';
@@ -188,8 +189,8 @@ class Table implements Outside {
     this.known?.enter(node, nextDie);
   }
 
-  saw(kind: 'name' | 'table', key: string, value: number | string): void {
-    this.known?.saw(kind, key, value);
+  saw(kind: 'name' | 'table', read: Read): void {
+    this.known?.saw(kind, read);
   }
 
   takes(thrownId: number | null): void {

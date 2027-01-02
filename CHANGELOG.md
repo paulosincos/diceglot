@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed: when a roll is edited and only the notation of a saved formula changed, its dice are rolled again (S66, D117). Before, the same text in a notation where it is another die kept the old face, such as a 6 of a d6 on a d8.
+- Fixed: when a roll is edited and the formula of a table cell changed, but not its text, its dice are rolled again (S66, D117). Before, a cell `Goblin` that went from `1d6` to `1d8` kept the face of the d6.
+- Fixed: when a roll is edited and a name or a table now has an error, a function that catches it does not get the old die for another one (S66). Before, a d6 could become a d12 with the same number.
+- Fixed: when a function catches the error of a saved formula that cannot be read, and nothing changed, an edit keeps the dice. Before, they were rolled again.
+- Results and parts saved with 2.6.0 can still be edited. Their parts do not say the notation of a saved formula, nor the formula of a cell, so the first two corrections do not reach all of them (C22). 2.6.0 does not take the new parts that have a saved formula or a table.
+
 ## 2.6.0
 
 2027-01-01
