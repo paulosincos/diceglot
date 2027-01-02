@@ -119,7 +119,7 @@ error?.code; // → 'part'
 error?.text; // → 'Part 2: The die at position 2 needs its faces, such as d6.'
 ```
 
-`preview` does not call `resolve`, `table` or `rollDice`. To count the dice of a function, such as `repeat`, it runs the function a few times, with random numbers of its own, and `unknown` is true when they do not give the same dice. The dice that a function throws by itself, as `bonus` does, are in the preview too. There, a name that the function asks for with [`ctx.resolve`](extending.md#functions) is the number it was, or 1.
+`preview` does not call `resolve`, `table` or `rollDice`. To count the dice of a function, such as `repeat`, it runs the function a few times, with random numbers of its own, and `unknown` is true when they do not give the same dice. The dice that a function throws by itself, as `bonus` does, are in the preview too. There, a name that the function asks for with [`ctx.resolve`](extending.md#functions) is the number it was. When it was not a number, or it is new, `unknown` is true.
 
 It cannot know if a die will explode or be rolled again. And when `unknown` is true, the part has something else that only the roll tells, such as a saved formula, a table or `(1d4)d6`, or a function that lets a die say how many dice there are, as in `repeat(1d4, 2d6)`, or [one call rolls the whole sum](#when-one-call-rolls-the-whole-sum).
 

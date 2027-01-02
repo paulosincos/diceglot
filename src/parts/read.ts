@@ -258,6 +258,8 @@ function inPart(e: unknown, places: readonly PartPlace[]): unknown {
   const at = typeof pos === 'number' ? places.findIndex(({ start, end }) => pos > start && pos <= end) : -1;
   if (at < 0) return e;
   const { code, vars } = (e as DiceError).detail;
+  // The text of a code of another package is not here (D86), so its error keeps its place in the whole formula.
+  if (code.includes('/')) return e;
   // The person did not write the parentheses of the engine, so they do not count.
   const { start, wrapped } = places[at];
   const own = Math.max(1, (pos as number) - start - (wrapped ? 1 : 0));

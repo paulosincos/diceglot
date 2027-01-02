@@ -396,6 +396,8 @@ export type TraceNode =
         value: number | null;
         /** The saved formula: its text is `outcome.texts[formula]`. Null when the name has none. */
         formula: number | null;
+        /** The text of the `{ error }` that `resolve` gave. Null when there was none. */
+        error: string | null;
       }[];
     })
   /** A name: a number, or a saved formula. */

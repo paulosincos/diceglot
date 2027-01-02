@@ -144,8 +144,8 @@ export interface FunctionContext {
   throwDice(faces: readonly (number | readonly number[])[]): RolledDie[];
   /**
    * What `resolve` of the configuration knows about a name: its number, or its saved formula, which is not rolled.
-   * Undefined when nobody knows it. With `rollAsync` the roll waits for the name, so this never gives a `Promise`. To roll
-   * the name, use an argument that has it.
+   * Undefined when nobody knows it, and `{ error }` when `resolve` gave one, which the function gives to `fail`. With
+   * `rollAsync` the roll waits for the name, so this never gives a `Promise`. To roll the name, use an argument that has it.
    */
   resolve(name: string): Resolved | undefined;
   /** A message the user can read. */

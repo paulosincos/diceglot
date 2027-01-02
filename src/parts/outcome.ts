@@ -35,7 +35,9 @@ function isNode(node: unknown, { dice, texts }: { dice: readonly unknown[]; text
   const isIn = (list: readonly unknown[]) => (at: unknown): boolean => isPlace(at) && at < list.length;
   const isRef = (die: unknown): boolean => isObject(die) && isIn(dice)(die.id);
   // No formula is longer than this ceiling, so a longer text was never read. Safeguard S19 (docs/safeguards.md): it may be looked at once for each node.
-  const isFormula = (formula: unknown): boolean => isObject(formula) && isIn(texts)(formula.text) && texts[formula.text as number].length <= MAX_LIMITS.length && isText(formula.notation) && isObject(formula.root);
+  const isShort = (at: unknown): at is number => isIn(texts)(at) && texts[at as number].length <= MAX_LIMITS.length;
+  const isFormula = (formula: unknown): boolean => isObject(formula) && isShort(formula.text) && isText(formula.notation) && isObject(formula.root);
+  const isAsked = (asked: unknown): boolean => isObject(asked) && isText(asked.name) && orNull(asked.value, Number.isFinite) && orNull(asked.formula, isShort) && orNull(asked.error, isText);
   switch (node.kind) {
     case 'number':
       return true;
@@ -50,7 +52,7 @@ function isNode(node: unknown, { dice, texts }: { dice: readonly unknown[]; text
     case 'group':
       return Array.isArray(node.args) && Array.isArray(node.targets);
     case 'call':
-      return all(node.dice, isRef) && all(node.args, (arg) => isObject(arg) && Array.isArray(arg.evaluations) && isPlace(arg.omitted));
+      return all(node.dice, isRef) && all(node.args, (arg) => isObject(arg) && Array.isArray(arg.evaluations) && isPlace(arg.omitted)) && (node.names === undefined || all(node.names, isAsked));
     case 'name':
       return isText(node.name) && (node.formula === null ? isObject(node.value) && Number.isFinite(node.value.value) : isFormula(node.formula));
     case 'table':

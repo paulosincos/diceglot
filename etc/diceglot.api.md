@@ -1354,6 +1354,7 @@ export type TraceNode =
         name: string;
         value: number | null;
         formula: number | null;
+        error: string | null;
     }[];
 })
 /** A name: a number, or a saved formula. */

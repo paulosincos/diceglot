@@ -203,7 +203,7 @@ A notation can do what no node does, such as variables. Give it a function of it
 - `ctx.throwDice` rolls dice, and `ctx.resolve` says what a name is;
 - an argument with a `table` or a `name` rolls it each time that the function asks. Put each name of the formula in an argument, even when the function uses only `ctx.resolve`: a table looks at the names of the tree to know if a cell is a formula or a text.
 
-The breakdown shows the text of the call with all its dice, and [an edit](editing-a-roll.md) of that text rolls all of them again. So use the nodes of the tree for what they can do.
+The breakdown shows the text of the call with all its dice, and [an edit](editing-a-roll.md) of that text rolls all of them again. So use the nodes of the tree for what they can do. In a list of parts, the text of the next part comes after it, so say `closed: true` for a formula that would read it as a piece of its own.
 
 ## What helps to write one
 

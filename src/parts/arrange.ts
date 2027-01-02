@@ -56,7 +56,7 @@ export interface Arranged {
   readonly seats: readonly Seat[];
   /** The places of each term, by turn. */
   readonly turns: readonly (readonly (readonly Seat[])[])[];
-  /** Do its own dice say how many dice it has? */
+  /** Do its own dice say how many dice it has, or a name that a function asks for and that is not a known number? */
   readonly varies: boolean;
   /** The types of the dice that its functions throw by themselves: they are in no term, so no die that fell can take their places. */
   readonly own: readonly string[];
@@ -103,6 +103,8 @@ interface Known {
   readonly shape: Shape;
   /** Do the dice themselves say how many there are, as in `repeat(1d4, 2d6)`? Then the shape is only one of the ones it may have. */
   readonly varies: boolean;
+  /** Did a function ask for a name that is not a known number? Then the shape is the one for a 1. */
+  readonly guessed: boolean;
   /** The types of the dice that its functions throw by themselves. */
   readonly own: readonly string[];
 }
@@ -132,6 +134,8 @@ class Shapes {
   private readonly known = new Map<string, Known>();
   private room: number;
   private readonly trials: number;
+  /** Did a function ask for a name that no part had as a number? */
+  private guessed = false;
 
   /** `trials`: how many times a part with a function is tried. In a list that is joined, nobody asks if the dice vary. */
   constructor(settings: Settings, parts: readonly ReadPart[], trials = TRIALS) {
@@ -146,14 +150,17 @@ class Shapes {
       detail: 'full',
       rollDice: undefined,
       symbolName: undefined,
-      resolve: (name) => names.get(name) ?? 1,
+      resolve: (name) => {
+        this.guessed ||= !names.has(name);
+        return names.get(name) ?? 1;
+      },
       table: () => ({ pick: (random) => (random(), { text: '1' }) }),
     };
   }
 
   of(part: ReadPart, same: boolean): Known {
     const { alone, written, text } = part;
-    let known: Known | undefined = { shape: writtenShape(written.terms), varies: false, own: [] };
+    let known: Known | undefined = { shape: writtenShape(written.terms), varies: false, guessed: false, own: [] };
     if (alone !== null && written.calls) {
       known = this.known.get(text);
       if (!known) this.known.set(text, (known = this.tried(text, alone)));
@@ -168,14 +175,15 @@ class Shapes {
   private tried(text: string, alone: NonNullable<ReadPart['alone']>): Known {
     let first: Dice | null = null;
     let agree = 0;
+    this.guessed = false;
     for (let n = 0; n < this.trials && this.room > 0; n++) {
       const dice = this.try(text, alone, trial(n));
       if (dice === null) continue;
-      if (first && !sameDice(first, dice)) return { ...first, varies: true };
+      if (first && !sameDice(first, dice)) return { ...first, varies: true, guessed: this.guessed };
       first ??= dice;
       agree++;
     }
-    return { ...(first ?? { shape: writtenShape(alone.written.terms), own: [] }), varies: agree < 2 };
+    return { ...(first ?? { shape: writtenShape(alone.written.terms), own: [] }), varies: agree < 2, guessed: this.guessed };
   }
 
   /** One trial; null when it fails. */
@@ -198,7 +206,7 @@ class Shapes {
 
 type Seated = Pick<Arranged, 'seats' | 'turns' | 'varies' | 'own'>;
 
-function seatsOf({ shape, varies, own }: Known, terms: readonly WrittenTerm[]): Seated {
+function seatsOf({ shape, varies, guessed, own }: Known, terms: readonly WrittenTerm[]): Seated {
   const turns: Seat[][][] = terms.map(() => []);
   const seats = shape.filter(({ term }) => term < terms.length).map(({ term, turn }) => {
     const here = (turns[term][turn] ??= []);
@@ -206,7 +214,7 @@ function seatsOf({ shape, varies, own }: Known, terms: readonly WrittenTerm[]): 
     here.push(seat);
     return seat;
   });
-  return { seats, turns, varies, own };
+  return { seats, turns, varies: varies || guessed, own };
 }
 
 /** How many dice each term has. */
@@ -217,14 +225,14 @@ const sizesOf = (turns: Arranged['turns']): number[] => turns.map((term) => term
  * so a term that the part had before is rolled as many times as it was, and each time keeps its dice. Safeguard S1
  * (docs/safeguards.md): not when this makes more places than `room`, because the list may be made by hand.
  */
-function seatsAgain(seated: Seated, old: readonly OldTerm[], terms: readonly WrittenTerm[], room: number): Seated {
+function seatsAgain(known: Known, seated: Seated, old: readonly OldTerm[], terms: readonly WrittenTerm[], room: number): Seated {
   const matched = matchTerms(old, terms, sizesOf(seated.turns));
   const times = matched.map((term, k) => (term ? [...term.turns.keys()].reduce((most, turn) => Math.max(most, turn + 1), 0) : seated.turns[k].length));
   const last = times.reduce((most, count) => Math.max(most, count), 0);
   if (last * terms.length > room || times.reduce((sum, count, k) => sum + count * terms[k].count, 0) > room) return seated;
   const shape: { term: number; turn: number }[] = [];
   for (let turn = 0; turn < last; turn++) times.forEach((count, term) => void (turn < count && shape.push(...Array.from({ length: terms[term].count }, () => ({ term, turn })))));
-  return seatsOf({ ...seated, shape }, terms);
+  return seatsOf({ ...known, shape }, terms);
 }
 
 // The dice
@@ -530,9 +538,10 @@ export function arrange(list: ReadParts, mode: Redistribute): Arranged[] {
     if (same[i] && (mode !== 'all' || read.rolled?.block)) return { read, whole: true, seats: [], turns: [], varies: false, own: [], joined: false, discarded: [] };
     count(read);
     const { terms } = read.written;
-    let seated = seatsOf(shapes.of(read, same[i]), terms);
-    if (seated.varies && !same[i]) {
-      seated = seatsAgain(seated, olds[i], terms, places);
+    const known = shapes.of(read, same[i]);
+    let seated = seatsOf(known, terms);
+    if (known.varies && !same[i]) {
+      seated = seatsAgain(known, seated, olds[i], terms, places);
       places -= Math.min(places, seated.seats.length);
     }
     return { read, whole: false, ...seated, joined: false, discarded: [] };

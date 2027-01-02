@@ -185,6 +185,14 @@ export interface ArgTrace {
 /** A name that a function asked for: its number, or the place of the text of its formula in `outcome.texts`. */
 export type AskedName = NonNullable<Extract<TraceNode, { kind: 'call' }>['names']>[number];
 
+/**
+ * What an edit compares to know if a name that a function asked for is still what it was: its number, its formula, the error that
+ * `resolve` gave for it, or an empty text when nobody knew it (Safeguard S66, docs/safeguards.md).
+ */
+export function askedValue({ value, error }: Pick<AskedName, 'value' | 'error'>, formula: string | null): number | string {
+  return value ?? formula ?? (error === null ? '' : JSON.stringify({ error }));
+}
+
 export function callTrace(start: number, end: number, value: ResultValue, name: string, args: readonly ArgTrace[], dice: DieRef[], names: readonly AskedName[] = []): Branch {
   return () => ({
     kind: 'call',

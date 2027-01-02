@@ -6,6 +6,7 @@
 import type { Formula, FormulaNode, Rules, Symbols } from '../ast.ts';
 import { DiceError } from '../errors.ts';
 import type { ReadFormula } from '../evaluator/index.ts';
+import { askedValue } from '../evaluator/trace.ts';
 import type { Notation } from '../notation.ts';
 import { nodeText, traceChildren } from '../trace.ts';
 import type { DieTrace, Outcome, PartDie, RollPart, TraceNode } from '../types.ts';
@@ -107,7 +108,7 @@ export function fallenIn(outcome: Outcome, root: TraceNode, terms: readonly Writ
         heads.push({ term, turn, type: type ?? (digits === null ? rangeType(die.min, die.max) : `d${digits}%`), die, explosions: own });
       }
     } else if (node.kind === 'call') {
-      for (const { name, value, formula } of node.names ?? []) names.push([name, value ?? (formula === null ? '' : outcome.texts[formula])]);
+      for (const asked of node.names ?? []) names.push([asked.name, askedValue(asked, asked.formula === null ? null : outcome.texts[asked.formula])]);
       for (const { id } of node.dice) {
         const die = outcome.dice[id];
         dice.push(die);
