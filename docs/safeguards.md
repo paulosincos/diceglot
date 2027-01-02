@@ -735,11 +735,11 @@ Rules:
 - **Kind:** security
 - **Rule:** `ci.yml` has only `contents: read`. `publish.yml` has only `contents: read`, and its job `publish` has `id-token: write` too: it runs no code of a package, only `npm publish` of what another job packed. `pages.yml` has only `contents: read`, `pages: write` and `id-token: write`. No workflow uses `pull_request_target`.
 - **Why:** A workflow with more permissions could be used to change the repository or the package from a pull request.
-- **Evidence:** The permissions are at the top of each file (2026-12-20; `pages.yml`, 2026-12-21), and only the job `publish` has its own (2027-01-01). Before D111, the development dependencies and the tests ran with `id-token: write`, so any of them could publish. Pages needs `pages: write` and `id-token: write` to deploy, and runs only on the main branch, on a release and by hand, never on a pull request.
+- **Evidence:** The permissions are at the top of each file (2026-12-20; `pages.yml`, 2026-12-21), and only the job `publish` has its own (2027-01-01). Before D111, the development dependencies and the tests ran with `id-token: write`, so any of them could publish. Pages needs `pages: write` and `id-token: write` to deploy, and runs only on the main branch: after a push, after the workflow `Publish` and by hand, never on a pull request.
 - **Where:** `.github/workflows/ci.yml`, `.github/workflows/publish.yml`, `.github/workflows/pages.yml`
 - **Guarded by:** `tests/safeguards-cases.test.ts` "the workflows ask for the least permissions"
 - **Changing it:** A decision that names S61, and a check of what the new permission can do from a pull request of a fork.
-- **Decisions:** D5, D111
+- **Decisions:** D5, D111, D116
 - **Status:** active
 
 ### S62. The output of the playground makes only what is open
